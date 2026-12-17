@@ -727,6 +727,8 @@ typedef enum {
   AJ_HERO_TAMANHO,
   AJ_HERO_PASTA_DETALHES, // Device-local folder hero details, append-only; on by default.
   AJ_NUVIO_CLEAN, // Nuvio Clean Legacy: skip scenes / mute words (cleanstream.c). Device-local, append-only; on by default.
+  AJ_ABERTURA_NC,  // Nuvio Clean Legacy: Nuvio Clean's opening animation (cleanabertura.c). Device-local, append-only; on.
+  AJ_SOM_ABERTURA, // Nuvio Clean Legacy: its sound, 0 Shimmer, 1 Chime, 2 Off. Device-local, append-only.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -778,6 +780,7 @@ _Static_assert(sizeof V_FUNDO_DIN_COR / sizeof *V_FUNDO_DIN_COR == sizeof FUNDO_
 static const char *V_QUALIDADE[] = { "Automática", "4K", "1080p", "720p" };
 static const char *V_LIGA[]      = { "Ligado", "Desligado" };
 static const char *V_LIGA_AUTO[] = { "Ligado", "Desligado", "Automático" };
+static const char *V_SOM_ABERTURA[] = { "Cintilar", "Sininho", "Desligado" };   // Nuvio Clean Legacy
 // Estilo da fileira de formato do player; o indice e o PLR_FMT_* de ajustes.h
 // e o gravado em "plrFormatoLocal".
 static const char *V_PLR_FORMATO[] = { "Texto", "Pílula", "Marcas", "Selos", "Desligado" };
@@ -1866,6 +1869,8 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Tamanho do destaque", V_HERO_TAMANHO, 3),       // local: heroSizeLocal
   ESC("Mostrar detalhes da pasta no destaque", V_LIGA, 2),
   ESC("Nuvio Clean", V_LIGA, 2),                     // local: nuvioCleanLocal (Nuvio Clean Legacy)
+  ESC("Abertura Nuvio Clean", V_LIGA, 2),            // local: aberturaNuvioCleanLocal
+  ESC("Som da abertura", V_SOM_ABERTURA, 3),         // local: somAberturaLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2200,6 +2205,8 @@ static const char *CHAVE[] = {
   "heroSizeLocal",
   "heroFolderDetailsLocal",
   "nuvioCleanLocal",
+  "aberturaNuvioCleanLocal",
+  "somAberturaLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3605,6 +3612,8 @@ int ajustes_hero_ano(void)     { return lig(AJ_HERO_ANO); }
 int ajustes_hero_duracao(void) { return lig(AJ_HERO_DURACAO); }
 int ajustes_hero_pasta_detalhes(void) { return lig(AJ_HERO_PASTA_DETALHES); }
 int ajustes_nuvio_clean(void) { return lig(AJ_NUVIO_CLEAN); }
+int ajustes_abertura_nc(void) { return lig(AJ_ABERTURA_NC); }
+int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
 float ajustes_hero_escala_logo(void) { static const float e[3] = { 1.0f, 1.25f, 1.5f }; return e[ajustes_hero_tamanho()]; }
@@ -6169,7 +6178,7 @@ static int somenteDesteAparelho(int op) {
 // memoria, rede e idioma da interface ficam. Segredos nunca estao em valor[].
 static int soNaTv(int op) {
   switch (op) {
-    case AJ_ICONE_APP: case AJ_LOGO_APP: case AJ_ABERTURA:
+    case AJ_ICONE_APP: case AJ_LOGO_APP: case AJ_ABERTURA: case AJ_ABERTURA_NC: case AJ_SOM_ABERTURA:
     case AJ_IDIOMA: case AJ_FONTE_UI: case AJ_ANIM:
     case AJ_RESOLUCAO: case AJ_TEX_MB: case AJ_QUALIDADE_IMG: case AJ_GPU_EFEITOS:
     case AJ_MEDIDOR: case AJ_ENVIO_AUTO: case AJ_AVANCADAS: case AJ_ITENS_FILEIRA:
@@ -7735,6 +7744,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_AUD_LINGUA: return "Faixa de áudio escolhida quando o arquivo tem mais de uma. Sem esse idioma no arquivo, vale o segundo idioma, depois o idioma original do título.";
     case AJ_AUD_LINGUA2: return "Usado quando o arquivo não tem o idioma de áudio principal. \"Da conta\" segue o que está no seu perfil.";
     case AJ_PAUSA_OVERLAY: return "Ao pausar, sobe uma ficha com a sinopse e os dados do que você está vendo.";
+    case AJ_ABERTURA_NC: return "A abertura do Nuvio Clean cada vez que o app aparece na tela: o logo se desenha em luz, o nome sobe e tudo se aproxima. Qualquer botão pula. Vale só nesta TV.";
+    case AJ_SOM_ABERTURA: return "O som que toca com a abertura do Nuvio Clean. Só no Android por enquanto.";
     case AJ_NUVIO_CLEAN: return cleanstream_tem_servidor() ? "Pula cenas marcadas e silencia palavrões, com os dados do servidor do Nuvio Clean." : "Indisponível nesta versão";
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
     case AJ_PULAR_RESUMO: return "Pula o resumo do episódio anterior sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado.";
@@ -10817,7 +10828,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_COR_LOGO: case AJ_FONTE_UI: case AJ_VIDRO: case AJ_VIDRO_CONTORNO: case AJ_FOCO_ACENTO:
     case AJ_RELOGIO: case AJ_RELOGIO_POS: case AJ_SAIDA_PLAYER: case AJ_RELOGIO_12H:
     case AJ_TAMANHO_UI: case AJ_ESCALA_TEXTO: case AJ_DET_ESPACO: case AJ_TAMANHO_AJUSTES: case AJ_LAYOUT_AJUSTES: case AJ_INTERFACE_MODO: case AJ_TECLADO_ANDROID: case AJ_FUNDO: case AJ_VIDRO_OPAC: case AJ_VIDRO_FOSCO: case AJ_VIDRO_QUALIDADE:
-    case AJ_AVANCADAS: case AJ_LOGO_APP: case AJ_ABERTURA:
+    case AJ_AVANCADAS: case AJ_LOGO_APP: case AJ_ABERTURA: case AJ_ABERTURA_NC: case AJ_SOM_ABERTURA:
     case AJ_ESMAECER: case AJ_BRILHO_PLAYER: case AJ_HDR_UI: case AJ_MANTER_VIDEO:
     case AJ_DESCANSO_ESTILO: case AJ_DESCANSO_FONTE:
       return AJPV_INTERFACE;

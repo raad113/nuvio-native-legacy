@@ -22,6 +22,11 @@ int android_interface_mobile_auto(void);
 int android_toque_cancelado(const SDL_Event *e);
 // Orientacao do player em tela cheia; mini/trailer ficam com a navegacao.
 void android_player_tela_cheia(int ativa);
+// Nuvio Clean Legacy: o som da abertura (0 Cintilar, 1 Sininho) e se ela pode tocar agora
+// (0 = o app volta de algo que ele mesmo abriu).
+void android_som_abertura(int estilo);
+int  android_abertura_permitida(void);
+
 #endif
 // Pede ao Android uma superficie de w x h pixels (SurfaceHolder.setFixedSize)
 // e espera ela chegar, ANTES do SDL_CreateWindow: no Android a janela do SDL
@@ -69,6 +74,10 @@ char *android_http(const char *verbo, const char *url, const char *cabs,
                    const char *corpo, int prazoMs, int *status, int *retryAfter, long *n,
                    char *erro, size_t nErro);
 void android_quadro(void);
+// Nuvio Clean Legacy: o som da abertura (0 Cintilar, 1 Sininho) e se ela pode tocar agora
+// (0 = o app volta de algo que ele mesmo abriu).
+void android_som_abertura(int estilo);
+int  android_abertura_permitida(void);
 #endif
 #endif
 

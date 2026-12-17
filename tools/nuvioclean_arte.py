@@ -67,7 +67,7 @@ def camadas(lado=512, ss=4):
         for x in range(lado):
             d = math.hypot(x - lado / 2, y - lado / 2) / (lado / 2)
             a = max(0.0, 1 - d) ** 2
-            bp[x, y] = hexc(TEAL, int(255 * a))
+            bp[x, y] = (255, 255, 255, int(255 * a))   # white: tinted when drawn (GFX_MARCA)
     for nome, im in (("marca-cheia", cheia), ("miolo", miolo), ("seta", seta)):
         im.resize((lado, lado), Image.LANCZOS).save(os.path.join(MARCAS, "nuvioclean-%s.png" % nome))
     brilho.save(os.path.join(MARCAS, "nuvioclean-brilho.png"))
@@ -78,12 +78,23 @@ def logos():
     # the play mark is the part left of the first fully transparent column
     a = palavra.split()[3]; w, h = palavra.size; corte = None
     for x in range(w):
-        if max(a.crop((x, 0, x + 1, h)).getdata()) == 0:
+        if a.crop((x, 0, x + 1, h)).getbbox() is None:
             corte = x; break
     simbolo = palavra.crop((0, 0, corte, h)); simbolo = simbolo.crop(simbolo.getbbox())
     texto = palavra.crop((corte, 0, w, h)); texto = texto.crop(texto.getbbox())
     simbolo.save(os.path.join(MARCAS, "logo-nuvioclean-simbolo.png"))
     palavra.save(os.path.join(MARCAS, "logo-nuvioclean-horizontal.png"))
+    # the two words alone, for the opening ("nuvio" white, "clean" mint): split at the widest gap
+    ta = texto.split()[3]; tw, th = texto.size; vazias = [ta.crop((x, 0, x + 1, th)).getbbox() is None for x in range(tw)]
+    melhor, ini = (0, 0), None
+    for x, v in enumerate(vazias + [False]):
+        if v and ini is None: ini = x
+        if not v and ini is not None:
+            if x - ini > melhor[1] - melhor[0]: melhor = (ini, x)
+            ini = None
+    nuvio = texto.crop((0, 0, melhor[0], th)); clean = texto.crop((melhor[1], 0, tw, th))
+    nuvio.crop(nuvio.getbbox()).save(os.path.join(MARCAS, "nuvioclean-palavra-nuvio.png"))
+    clean.crop(clean.getbbox()).save(os.path.join(MARCAS, "nuvioclean-palavra-clean.png"))
     # stacked: the mark over "nuvio clean"
     k = 1.6
     sb = simbolo.resize((int(simbolo.width * k), int(simbolo.height * k)), Image.LANCZOS)

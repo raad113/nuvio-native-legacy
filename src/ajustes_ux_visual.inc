@@ -218,7 +218,8 @@ static const char *ajVisualIcone(int op) {
     case AJ_LEG2_POS: case AJ_LEG2_TAMANHO: case AJ_LEG2_COR: case AJ_LEG2_FUNDO: case AJ_LEG2_BORDA: case AJ_LEG_CONTORNO_COR: return "aj_captions";
     case AJ_ICONE_APP: return "aj_image-plus";
     case AJ_LOGO_APP: return "aj_image";
-    case AJ_ABERTURA: return "aj_clapperboard";
+    case AJ_ABERTURA: case AJ_ABERTURA_NC: return "aj_clapperboard";
+    case AJ_SOM_ABERTURA: return "aj_volume-2";
     case AJ_DISCORD: return "aj_message-square";
     case AJ_ANIM: return "aj_activity";
     case AJ_ENQUETES: return "aj_bell";

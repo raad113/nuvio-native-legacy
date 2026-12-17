@@ -109,6 +109,9 @@ void abertura_tecla(void) {
 }
 
 int abertura_ativa(void) { return estado < 3; }
+static void acabar(void);
+// Nuvio Clean Legacy: a abertura do Nuvio Clean toma o lugar desta (cleanabertura.c).
+void abertura_encerrar(void) { if (estado < 3) acabar(); }
 
 static void acabar(void) {
   estado = 3;

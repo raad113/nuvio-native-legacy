@@ -691,8 +691,36 @@ class NuvioActivity : SDLActivity() {
     // apaga) a despedida da sessao anterior e o C, no arranque.
     private var jaComecou = false
 
+    // NUVIO CLEAN LEGACY: a abertura do Nuvio Clean toca cada vez que o app volta a tela, menos
+    // depois de algo que o proprio app abriu (instalador, escolher arquivo, outro app, ajustes do
+    // Android): o lancamento conta quando o app fica coberto ate 10 s depois (CleanStreamOpening
+    // do Nuvio Clean). O C pergunta em SDL_APP_DIDENTERFOREGROUND (aberturaPermitida).
+    @Volatile private var lancamentoProprioEm = 0L
+    @Volatile private var pularAbertura = false
+    @Volatile private var aberturaOk = true
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        lancamentoProprioEm = SystemClock.elapsedRealtime()
+        super.startActivityForResult(intent, requestCode, options)
+    }
+    fun aberturaPermitida(): Boolean = aberturaOk
+    // O som da abertura (0 Cintilar, 1 Sininho); chamado pelo C, de qualquer fio.
+    fun somAbertura(estilo: Int) {
+        val res = when (estilo) { 0 -> R.raw.nuvio_clean_opening; 1 -> R.raw.nuvio_clean_welcome; else -> return }
+        runOnUiThread {
+            try {
+                android.media.MediaPlayer.create(this, res)?.apply {
+                    setOnCompletionListener { it.release() }
+                    start()
+                }
+            } catch (e: Exception) { Log.w("nuvio", "[abertura] som: ${e.message}") }
+        }
+    }
+
     override fun onStart() {
         super.onStart()
+        aberturaOk = !pularAbertura
+        pularAbertura = false
+        lancamentoProprioEm = 0L
         if (jaComecou) {
             val f = despedida()
             if (f.exists()) {
@@ -714,6 +742,10 @@ class NuvioActivity : SDLActivity() {
     }
 
     override fun onStop() {
+        val agora = SystemClock.elapsedRealtime()
+        pularAbertura = isChangingConfigurations ||
+            (lancamentoProprioEm != 0L && agora - lancamentoProprioEm in 0..10_000L)
+        lancamentoProprioEm = 0L
         checkpoint()
         val ini = SystemClock.elapsedRealtime()
         try {

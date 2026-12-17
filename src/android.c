@@ -650,3 +650,24 @@ Java_space_nuvio_nativelegacy_NuvioActivity_nativeRecUrl(JNIEnv *env, jobject ac
 
 #endif
 
+
+// NUVIO CLEAN LEGACY: a abertura do Nuvio Clean (cleanabertura.c). Metodos da NuvioActivity.
+static int abChamar(const char *nome, const char *sig, int arg, int *ret) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  jobject act = (jobject)SDL_AndroidGetActivity();
+  jclass cls; jmethodID m; int ok = 0;
+  if (!env || !act) return 0;
+  cls = (*env)->GetObjectClass(env, act);
+  m = cls ? (*env)->GetMethodID(env, cls, nome, sig) : NULL;
+  if (m) {
+    if (ret) *ret = (int)(*env)->CallBooleanMethod(env, act, m);
+    else (*env)->CallVoidMethod(env, act, m, (jint)arg);
+    ok = 1;
+  }
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); ok = 0; }
+  if (cls) (*env)->DeleteLocalRef(env, cls);
+  (*env)->DeleteLocalRef(env, act);
+  return ok;
+}
+void android_som_abertura(int estilo) { abChamar("somAbertura", "(I)V", estilo, NULL); }
+int android_abertura_permitida(void) { int r = 1; if (!abChamar("aberturaPermitida", "()Z", 0, &r)) r = 1; return r; }

@@ -112,6 +112,7 @@
 #include "idioma.h"
 #include "idiomaauto.h"
 #include "abertura.h"
+#include "cleanabertura.h"   // Nuvio Clean Legacy: a abertura do Nuvio Clean
 #include "logoapp.h"
 // O idioma AUTOMATICO da interface mudou depois do arranque (a conta chegou, ou
 // a TV respondeu o locale). Titulos e generos das fileiras saem no idioma novo,
@@ -1642,6 +1643,9 @@ int main(int argc, char **argv) {
   // no lugar em que o splash do sistema a deixou.
   logoapp_iniciar(dirArte);
   abertura_iniciar(dirArte);
+  // Nuvio Clean Legacy: com a abertura do Nuvio Clean ligada, ela toma o lugar da de cima
+  cleanabertura_iniciar(dirArte);
+  if (ajustes_abertura_nc()) { cleanabertura_comecar(); if (cleanabertura_ativa()) abertura_encerrar(); }
   ajustes_texturas_dir(dirArte);   // materiais CC0 do tema Textura (recorte fraco)
 #ifdef __EMSCRIPTEN__
   // O ARRANQUE CEDE AO NAVEGADOR EM DOIS PONTOS (24/09/2026). Do topo do main
@@ -1972,6 +1976,22 @@ int main(int argc, char **argv) {
       }
       player_ciclo_evento(e.type);
       if (e.type == SDL_APP_DIDENTERFOREGROUND) { atualizacao_retomou(); quadroc_suspendeu(&quadroRel); }
+      // Nuvio Clean Legacy: a abertura a cada volta a tela (nao depois de algo que o app abriu)
+      if (e.type == SDL_APP_DIDENTERFOREGROUND && ajustes_abertura_nc() && cleanabertura_pode_voltar())
+        cleanabertura_comecar();
+      // Qualquer botao (ou toque) pula a abertura e e engolido, inclusive o soltar da tecla
+      { static SDL_Scancode engolir = SDL_SCANCODE_UNKNOWN;
+        if (cleanabertura_ativa() && (e.type == SDL_KEYDOWN || e.type == SDL_FINGERDOWN || e.type == SDL_MOUSEBUTTONDOWN)) {
+          if (e.type == SDL_KEYDOWN) engolir = e.key.keysym.scancode;
+          cleanabertura_pular();
+          continue;
+        }
+        if (cleanabertura_ativa() && (e.type == SDL_FINGERUP || e.type == SDL_MOUSEBUTTONUP)) continue;
+        if (e.type == SDL_KEYDOWN && e.key.repeat && engolir != SDL_SCANCODE_UNKNOWN && e.key.keysym.scancode == engolir) continue;
+        if (e.type == SDL_KEYUP && engolir != SDL_SCANCODE_UNKNOWN && e.key.keysym.scancode == engolir) {
+          engolir = SDL_SCANCODE_UNKNOWN;
+          continue;
+        } }
       // PONTEIRO (Magic Remote, issue #99): mouse, rodinha e os avisos 484/485
       // de cursor do webOS ficam la; o que ele traduz em tecla chega a
       // app_evento como se viesse do D-pad.
@@ -2275,6 +2295,11 @@ int main(int argc, char **argv) {
       abertura_fundo_fica(app_no_login());
       abertura_desenhar(agora, dt, pend);
     }
+    // Nuvio Clean Legacy: a abertura do Nuvio Clean por cima de tudo; ligar o ajuste a mostra
+    { static int ncAntes = -1; int nc = ajustes_abertura_nc();
+      if (ncAntes == 0 && nc == 1) cleanabertura_comecar();
+      ncAntes = nc;
+      if (cleanabertura_ativa()) cleanabertura_desenhar(agora); }
     esmaecer_desenhar(agora);   // o veu da protecao de OLED, UMA passada no fim do quadro
     ponteiro_desenhar();
     // GIF QUE NINGUEM DESENHOU ha 1,5 s sai da memoria (tela de perfis
