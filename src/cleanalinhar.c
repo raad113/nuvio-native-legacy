@@ -1,5 +1,7 @@
 // Ver cleanalinhar.h. Porte linha a linha do CleanStreamAligner.kt (Nuvio Clean).
 #include "cleanalinhar.h"
+#include "js.h"
+#include <stdio.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -225,4 +227,62 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
   }
   free(ini0); free(fim0); free(emp);
   return alinhados;
+}
+
+// --- Lendo a resposta do servidor -----------------------------------------------------------
+int clean_correcoes(const char *json, CleanCorrecao *out, int max) {
+  int n = 0;
+  if (!json) return 0;
+  for (const char *p = js_array(json, NULL, "corrections"); p && n < max; p = js_prox(js_fim(p))) {
+    const char *f = js_fim(p);
+    if (!f || *p != '{') continue;
+    char ref[24] = "";
+    js_texto(p, f, "refId", ref, sizeof ref);
+    if (!clean_ref_id_valido(ref) || !js_tem(p, f, "offsetMs")) continue;
+    memcpy(out[n].ref_id, ref, 17);
+    out[n].desloc_ms = (long)js_num(p, f, "offsetMs", 0);
+    n++;
+  }
+  return n;
+}
+
+static int cmpFala(const void *a, const void *b) {
+  const CleanFala *x = a, *y = b;
+  if (x->ini != y->ini) return x->ini < y->ini ? -1 : 1;
+  return x->fim < y->fim ? -1 : x->fim > y->fim;
+}
+
+int clean_ref_extrair(const char *json, CleanRef *out) {
+  memset(out, 0, sizeof *out);
+  if (!json) return 0;
+  int cap = 1024, n = 0;
+  CleanFala *v = malloc(sizeof *v * (size_t)cap);
+  if (!v) return 0;
+  // js_array so anda em listas de objetos/textos: os pares [ini,fim] sao lidos aqui mesmo
+  const char *p = strstr(json, "\"cues\"");
+  if (p) { p += 6; while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') p++; }
+  if (!p || *p++ != ':') { free(v); return 0; }
+  while (*p == ' ' || *p == '\n' || *p == '\r' || *p == '\t') p++;
+  if (*p++ != '[') { free(v); return 0; }
+  for (;;) {
+    while (*p == ' ' || *p == ',' || *p == '\n' || *p == '\r' || *p == '\t') p++;
+    if (*p != '[') break;
+    char *e; long a = strtol(p + 1, &e, 10);
+    while (*e == ' ' || *e == ',') e++;
+    long b = strtol(e, &e, 10);
+    while (*e == ' ') e++;
+    if (*e != ']') break;
+    p = e + 1;
+    if (a < 0 || b <= a) continue;
+    if (n == cap) { CleanFala *w = realloc(v, sizeof *v * (size_t)(cap *= 2)); if (!w) break; v = w; }
+    v[n].ini = a; v[n].fim = b; n++;
+  }
+  qsort(v, (size_t)n, sizeof *v, cmpFala);
+  int m = 0;
+  for (int i = 0; i < n; i++) if (!m || v[i].ini != v[m - 1].ini || v[i].fim != v[m - 1].fim) v[m++] = v[i];
+  if (m > CLEAN_REF_MAX_FALAS) m = CLEAN_REF_MAX_FALAS;
+  if (m < CLEAN_REF_MIN_FALAS) { free(v); return 0; }
+  out->falas = v; out->n = m;
+  out->dur_ms = (long)js_num(json, NULL, "durationMs", 0);
+  return 1;
 }

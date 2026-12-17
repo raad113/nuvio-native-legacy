@@ -206,10 +206,34 @@ static void palavras(void) {
   assert(como[1] == CLEAN_COMO_EMPRESTADO && v[1].ini_ms - 600000 >= 7600);
 }
 
+// --- Task 3: reading corrections and fingerprints ---
+static void ler_correcoes(void) {
+  CleanCorrecao c[4];
+  assert(clean_correcoes("{\"skips\":[],\"corrections\":[{\"refId\":\"0123456789abcdef\",\"offsetMs\":-1500},{\"refId\":\"bad\",\"offsetMs\":2}]}", c, 4) == 1);
+  assert(!strcmp(c[0].ref_id, "0123456789abcdef") && c[0].desloc_ms == -1500);
+  assert(clean_correcoes("{\"skips\":[]}", c, 4) == 0);
+}
+static void ler_ref(void) {
+  char j[8192]; int k = snprintf(j, sizeof j, "{\"kind\":\"embedded\",\"durationMs\":7000000,\"cues\":[");
+  for (int i = 59; i >= 0; i--) k += snprintf(j + k, sizeof j - (size_t)k, "%s[%d,%d]", i == 59 ? "" : ",", 10000 + i * 5000, i == 30 ? 9000 + i * 5000 : 12000 + i * 5000);
+  k += snprintf(j + k, sizeof j - (size_t)k, ",[20000,22000]]}");   // a duplicate of line 2
+  CleanRef r;
+  assert(clean_ref_extrair(j, &r) == 1);
+  assert(r.n == 59 && r.dur_ms == 7000000 && r.falas[0].ini == 10000 && r.falas[1].ini == 15000);
+  for (int i = 1; i < r.n; i++) assert(r.falas[i].ini > r.falas[i - 1].ini);
+  free(r.falas);
+  k = snprintf(j, sizeof j, "{\"cues\":[");
+  for (int i = 0; i < 40; i++) k += snprintf(j + k, sizeof j - (size_t)k, "%s[%d,%d]", i ? "," : "", i * 5000, i * 5000 + 2000);
+  snprintf(j + k, sizeof j - (size_t)k, "]}");
+  assert(clean_ref_extrair(j, &r) == 0);
+  assert(clean_ref_extrair("not json", &r) == 0);
+}
+
 int main(void) {
+  ler_correcoes(); ler_ref();
   troia(); entre_dois(); um_lado_dentro(); um_lado_fora(); quadros_nao_empresta(); aprendido();
   correcao(); limites(); palavras();
   outra_versao(); outro_arquivo_de_legenda(); outro_filme(); mesma_copia(); poucas_falas(); quadros();
-  printf("ok: cleanalinhar (15 tests)\n");
+  printf("ok: cleanalinhar (17 tests)\n");
   return 0;
 }

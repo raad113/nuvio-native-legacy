@@ -84,9 +84,19 @@ static void escala_quadros(void) {
   assert(clean_cena_ativa(v, 1, 103269, r, 1, 0, &d) == -1);
 }
 
+static void impressao_digital(void) {
+  const char *j = "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"}],"
+                  "\"pending\":[{\"startMs\":508509,\"endMs\":512512},{\"startMs\":600000,\"endMs\":601000,\"refId\":\"XYZ\"},"
+                  "{\"startMs\":700000,\"endMs\":701000,\"refId\":\"8250FA053AD5FD8F\"}]}";
+  CleanItem v[4];
+  assert(clean_extrair(j, v, 4) == 4);
+  assert(!strcmp(v[0].ref_id, "8250fa053ad5fd8f"));
+  assert(v[1].ref_id[0] == 0 && v[2].ref_id[0] == 0 && v[3].ref_id[0] == 0);
+}
 int main(void) {
+  impressao_digital();
   extrai_skips_e_pending(); json_ruim(); margem(); encadeia(); fim_do_filme();
   infantil_e_adulto(); mudo(); escala_quadros();
-  printf("ok: cleanregras (8 tests)\n");
+  printf("ok: cleanregras (9 tests)\n");
   return 0;
 }

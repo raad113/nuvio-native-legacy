@@ -45,4 +45,10 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
                      const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
                      int tem_aprendido, long aprendido_ms, long *mediana_ms);
 
+// `corrections` da resposta de /api/skips ([{refId, offsetMs}]): quantas (0 sem a lista).
+int clean_correcoes(const char *json, CleanCorrecao *out, int max);
+// Uma impressao digital de /api/refs ({cues:[[ini,fim],...], durationMs}): tira ini < 0,
+// fim <= ini e repetidas, ordena, ate 6000. 1 = ok (liberar out->falas); 0 = menos de 50.
+int clean_ref_extrair(const char *json, CleanRef *out);
+
 #endif

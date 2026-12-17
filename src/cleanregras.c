@@ -42,9 +42,18 @@ static int lerLista(const char *j, const char *chave, int confirmada, CleanItem 
     c.disputada = logico(p, f, "disputed", 0);
     c.criancas = logico(p, f, "forChildren", 1);
     c.dur_ms = (long)js_num(p, f, "durationMs", 0);
+    char ref[24] = "";
+    js_texto(p, f, "refId", ref, sizeof ref);
+    if (clean_ref_id_valido(ref)) memcpy(c.ref_id, ref, 17);
     out[n++] = c;
   }
   return n;
+}
+
+int clean_ref_id_valido(const char *s) {
+  if (!s) return 0;
+  for (int i = 0; i < 16; i++) if (!((s[i] >= '0' && s[i] <= '9') || (s[i] >= 'a' && s[i] <= 'f'))) return 0;
+  return s[16] == 0;
 }
 
 static int porInicio(const void *a, const void *b) {

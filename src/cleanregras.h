@@ -27,6 +27,8 @@ typedef struct {
 // Le `skips` e `pending`. Itens com inicio < 0 ou fim <= inicio ficam de fora. Ordenado por
 // inicio. Devolve quantos, ou -1 quando o texto nao e um objeto JSON.
 int clean_extrair(const char *json, CleanItem *out, int max);
+// 1 quando `s` e uma impressao digital valida: exatamente 16 digitos hex minusculos.
+int clean_ref_id_valido(const char *s);
 // A razao de quadros entre esta copia e a marcada (23,976/25, 25/23,976, 24/25, 25/24, a
 // 0,3 %), ou 1,0. Duracoes em segundos; 0 = desconhecida.
 double clean_escala(double dur_copia_s, double dur_marcada_s);
