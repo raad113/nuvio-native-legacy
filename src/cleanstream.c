@@ -92,14 +92,22 @@ static void nomeSalvo(char *dst, size_t n, const char *id) {
 }
 
 // Guarda a resposta e poe o nome no topo do indice; acima de 300, apaga os mais velhos
+// Dois pedidos podem salvar ao mesmo tempo (um titulo novo antes do anterior terminar):
+// uma trava so para o indice, e strtok_r em vez de strtok (que guarda estado global).
+static pthread_mutex_t travaIndice = PTHREAD_MUTEX_INITIALIZER;
+static void salvarLocked(const char *nome, const char *corpo);
 static void salvar(const char *nome, const char *corpo) {
+  pthread_mutex_lock(&travaIndice); salvarLocked(nome, corpo); pthread_mutex_unlock(&travaIndice);
+}
+static void salvarLocked(const char *nome, const char *corpo) {
   if (!dados_gravar(nome, corpo)) return;
   char *idx = dados_ler(CLEAN_INDICE);
   size_t cap = strlen(nome) + 2 + (idx ? strlen(idx) : 0) + 1;
   char *novo = malloc(cap);
   if (!novo) { free(idx); return; }
   int k = snprintf(novo, cap, "%s\n", nome), linhas = 1;
-  for (char *l = idx ? strtok(idx, "\n") : NULL; l; l = strtok(NULL, "\n")) {
+  char *resto = NULL;
+  for (char *l = idx ? strtok_r(idx, "\n", &resto) : NULL; l; l = strtok_r(NULL, "\n", &resto)) {
     if (!*l || !strcmp(l, nome)) continue;
     if (linhas >= CLEAN_SALVOS_MAX) { dados_apagar(l); continue; }
     k += snprintf(novo + k, cap - (size_t)k, "%s\n", l); linhas++;

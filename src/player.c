@@ -5823,12 +5823,23 @@ static unsigned char cleanDispensada[CLEAN_ITENS_MAX];  // "Nao pular"/X nesta r
 static int cleanMudo = 0, cleanAvisado = 0, cleanPausou = 0, cleanContado = 0;
 static long cleanUltimoDestino = -1; static Uint32 cleanUltimoPuloEm = 0;
 static char cleanChave[96];
+static int cleanVolMudo = -1; static Uint32 cleanMudoEm = 0;
+
+// O som volta ao volume do espectador (cacheboost_volume, ate 100 no player; acima de 100 o
+// reforco do processador continua valendo), nunca a 100 fixo. Mudo: 0 no player, aplicado de
+// novo se o espectador mexer no volume ou a fonte reabrir (o backend reaplica o ganho dele).
+static int cleanVolEspectador(void) { int v = cacheboost_volume(); return v < 0 ? 0 : v > 100 ? 100 : v; }
+static void cleanSom(int mudo) {
+  if (mudo) { video_volume(0); cleanVolMudo = cacheboost_volume(); cleanMudoEm = SDL_GetTicks(); }
+  else if (cleanMudo) video_volume(cleanVolEspectador());
+  cleanMudo = mudo;
+}
 
 static void cleanZerar(void) {
   cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
   memset(cleanDispensada, 0, sizeof cleanDispensada);
   cleanAvisado = cleanPausou = cleanContado = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
-  if (cleanMudo) { video_volume(100); cleanMudo = 0; }
+  cleanSom(0);
 }
 static void cleanIniciar(const char *imdb, int t, int e) {
   char chave[96];
@@ -5849,14 +5860,15 @@ static void cleanPular(long destino) {
 // Os botoes do cartao: Pular · Nao pular · X (texto em portugues: a camada de texto traduz)
 static const char *const CLEAN_BOTOES[3] = { "Pular", "N\xc3\xa3o pular", "\xc3\x97" };
 static int cleanTecla(SDL_Keycode k) {
-  if (cleanCartao < 0) return 0;
+  // Com os controles ou o painel de pausa na tela, as teclas sao deles (a barra usa esquerda/direita)
+  if (cleanCartao < 0 || visivel || pausao_visivel()) return 0;
   if (k == SDLK_LEFT) { if (cleanFoco > 0) cleanFoco--; return 1; }
   if (k == SDLK_RIGHT) { if (cleanFoco < 2) cleanFoco++; return 1; }
   if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
     if (cleanFoco == 0) {
       long d = 0;
       double esc = cleanN > 0 ? clean_escala(video_duracao(), cleanItens[cleanCartao].dur_ms / 1000.0) : 1.0;
-      if (clean_cena_ativa(cleanItens, cleanN, (long)(posSeg * 1000.0f), esc, 0, (long)(duracaoSeg * 1000.0f), &d) >= 0) cleanPular(d);
+      if (clean_cena_ativa(cleanItens, cleanN, (long)(posSeg * 1000.0f), esc, 0, (duracaoReal ? (long)(duracaoSeg * 1000.0f) : 0), &d) >= 0) cleanPular(d);
     }
     cleanDispensada[cleanCartao] = 1; cleanCartao = -1; cleanFoco = 0;
     return 1;
@@ -5879,7 +5891,7 @@ static void cleanDesenharCartao(void) {
   float x = NV_VTELA_W - PLR_MARGEM - total, y = (visivel ? transporteBarraY() - 36.0f - h : NV_VTELA_H - 120.0f);
   for (int i = 0; i < 3; i++) {
     GfxRect r = { x, y, w[i], h };
-    int foco = i == cleanFoco, tinta = foco ? plrui_tinta() : 243;
+    int foco = i == cleanFoco && !visivel, tinta = foco ? plrui_tinta() : 243;
     if (foco) plrui_pilula_foco(r, entrada); else plrui_disco_osd(r, entrada);
     t[i] = txt_linha(TXT_G21B, CLEAN_BOTOES[i], tinta, tinta, tinta, 255);
     txt_desenhar_alpha(t[i], x + (w[i] - (float)t[i].w) * 0.5f, y + (h - (float)t[i].h) * 0.5f, entrada);
@@ -5888,10 +5900,10 @@ static void cleanDesenharCartao(void) {
 }
 
 static void cleanQuadro(void) {
-  if (!cleanChave[0] || !cleanstream_ligado()) { if (cleanMudo) { video_volume(100); cleanMudo = 0; } cleanCartao = -1; return; }
+  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanCartao = -1; return; }
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
   int infantil = perfil_infantil_ativo();
-  if (!skipDisponivel()) return;
+  if (!skipDisponivel()) { cleanSom(0); cleanCartao = -1; return; }
   // Avisos, uma vez por titulo
   if (!cleanAvisado && cleanEstado == CLEAN_SALVO) {
     cleanAvisado = 1; player_toast(i18n("Offline · usando os pulos salvos nesta TV"), 4000u);
@@ -5910,14 +5922,15 @@ static void cleanQuadro(void) {
     cleanContado = 1;
     if (!cleanAvisado) player_toast(nota, 4000u);
   }
-  if (cleanN <= 0) { if (cleanMudo) { video_volume(100); cleanMudo = 0; } cleanCartao = -1; return; }
-  long pos = (long)(posSeg * 1000.0f), dur = (long)(duracaoSeg * 1000.0f), destino = 0;
+  if (cleanN <= 0) { cleanSom(0); cleanCartao = -1; return; }
+  long pos = (long)(posSeg * 1000.0f), dur = (duracaoReal ? (long)(duracaoSeg * 1000.0f) : 0), destino = 0;
   long durMarcada = 0;
   for (int i = 0; i < cleanN && !durMarcada; i++) durMarcada = cleanItens[i].dur_ms;
   double esc = clean_escala(video_duracao(), durMarcada / 1000.0);
   // Palavras: mudo enquanto tocam
   int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc);
-  if (mudo != cleanMudo) { video_volume(mudo ? 0 : 100); cleanMudo = mudo; }
+  if (mudo != cleanMudo) cleanSom(mudo);
+  else if (mudo && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
   // Cenas
   int c = clean_cena_ativa(cleanItens, cleanN, pos, esc, infantil, dur, &destino);
   if (c < 0) { cleanCartao = -1; return; }

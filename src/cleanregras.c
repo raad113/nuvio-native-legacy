@@ -100,6 +100,8 @@ int clean_cena_ativa(const CleanItem *v, int n, long pos_ms, double escala, int 
     }
   }
   if (dur_ms > 0 && destino > dur_ms - 1000) destino = dur_ms - 1000;
+  // Perto do fim o destino preso pode cair antes de onde o video ja esta: nao pular para tras
+  if (destino <= pos_ms) return -1;
   if (destino_ms) *destino_ms = destino;
   return achou;
 }

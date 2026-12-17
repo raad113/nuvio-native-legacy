@@ -94,6 +94,23 @@ static void resposta_atrasada_descartada(void) {
   assert(e == CLEAN_OK && n == 0);
 }
 
+// Many titles in a row: answers save side by side; the index must stay one clean name a line
+static void salvamentos_juntos(void) {
+  CleanItem v[8]; int e; char id[16];
+  resposta = 200; atraso = 0;
+  for (int i = 0; i < 40; i++) { snprintf(id, sizeof id, "tt%07d", 100 + i); cleanstream_pedir(id, 0, 0); }
+  esperar(v, 8, &e);
+  usleep(800000);
+  char *idx = dados_ler("cleanstream-salvos.txt");
+  assert(idx);
+  for (char *l = idx, *f; *l; l = f + 1) {
+    f = strchr(l, '\n'); assert(f);
+    assert(f - l == (long)strlen("cleanstream-0123456789abcdef.json"));
+    for (char *m = f + 1, *g; *m; m = g + 1) { g = strchr(m, '\n'); assert(g); assert(g - m != f - l || strncmp(m, l, (size_t)(f - l))); }
+  }
+  free(idx);
+}
+
 static void ligado(void) {
   assert(cleanstream_ligado() == 1);
   cleanstream_definir_ligado(0);
@@ -108,7 +125,7 @@ int main(void) {
   cleanstream_definir_buscador(buscar);
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
-  url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); ligado();
-  printf("ok: cleanstream (4 tests)\n");
+  url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
+  printf("ok: cleanstream (5 tests)\n");
   return 0;
 }

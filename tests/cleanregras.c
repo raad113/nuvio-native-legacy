@@ -47,6 +47,8 @@ static void fim_do_filme(void) {
   CleanItem v[1] = { cena(100000, 200000) }; long d = 0;
   assert(clean_cena_ativa(v, 1, 150000, 1.0, 1, 199000, &d) == 0);
   assert(d == 198000);
+  // Ja depois do ponto preso (199 s - 1 s): nada de pular para tras
+  assert(clean_cena_ativa(v, 1, 198500, 1.0, 1, 199000, &d) == -1);
 }
 static void infantil_e_adulto(void) {
   CleanItem p = cena(10000, 20000); p.confirmada = 0; p.criancas = 0;
