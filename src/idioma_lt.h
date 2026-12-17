@@ -5264,6 +5264,7 @@
   T("Temporadas", "Sezonai"),
   T("Temporadas completas: %d de %d", "Baigti sezonai: %d iš %d"),
   T("Temporadas e desistência", "Sezonai ir atkritimas"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Išmatuoti laikai"),
   T("Tempos, bytes e falhas", "Laikai, baitai ir nesėkmės"),
   T("Tentar de novo", "Bandyti dar kartą"),

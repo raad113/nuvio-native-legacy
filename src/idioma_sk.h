@@ -5264,6 +5264,7 @@
   T("Temporadas", "Série"),
   T("Temporadas completas: %d de %d", "Dokončené série: %d z %d"),
   T("Temporadas e desistência", "Série a odpad divákov"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Namerané časy"),
   T("Tempos, bytes e falhas", "Časy, bajty a zlyhania"),
   T("Tentar de novo", "Skúsiť znova"),

@@ -5264,6 +5264,7 @@
   T("Temporadas", "Σεζόν"),
   T("Temporadas completas: %d de %d", "Ολοκληρωμένες σεζόν: %d από %d"),
   T("Temporadas e desistência", "Σεζόν και εγκατάλειψη"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Χρονισμοί που μετρήθηκαν"),
   T("Tempos, bytes e falhas", "Χρονισμοί, byte και αποτυχίες"),
   T("Tentar de novo", "Δοκίμασε ξανά"),

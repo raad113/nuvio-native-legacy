@@ -5264,6 +5264,7 @@
   T("Temporadas", "Sezone"),
   T("Temporadas completas: %d de %d", "Končane sezone: %d od %d"),
   T("Temporadas e desistência", "Sezone in odpad"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Izmerjeni časi"),
   T("Tempos, bytes e falhas", "Časi, bajti in napake"),
   T("Tentar de novo", "Poskusi znova"),

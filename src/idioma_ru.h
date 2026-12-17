@@ -5263,6 +5263,7 @@
   T("Temporadas", "Сезоны"),
   T("Temporadas completas: %d de %d", "Просмотрено сезонов: %d из %d"),
   T("Temporadas e desistência", "Сезоны и отток"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Измеренное время"),
   T("Tempos, bytes e falhas", "Время, байты и сбои"),
   T("Tentar de novo", "Попробовать снова"),

@@ -5264,6 +5264,7 @@
   T("Temporadas", "Sezonlar"),
   T("Temporadas completas: %d de %d", "Tamamlanan sezonlar: %d / %d"),
   T("Temporadas e desistência", "Sezonlar ve bırakma"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Ölçülen süreler"),
   T("Tempos, bytes e falhas", "Süreler, baytlar ve hatalar"),
   T("Tentar de novo", "Tekrar dene"),

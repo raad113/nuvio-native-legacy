@@ -5264,6 +5264,7 @@
   T("Temporadas", "Musim"),
   T("Temporadas completas: %d de %d", "Musim selesai: %d dari %d"),
   T("Temporadas e desistência", "Musim dan penonton berhenti"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Waktu yang diukur"),
   T("Tempos, bytes e falhas", "Waktu, byte, dan kegagalan"),
   T("Tentar de novo", "Coba lagi"),

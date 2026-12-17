@@ -5263,6 +5263,7 @@
   T("Temporadas", "Sezoane"),
   T("Temporadas completas: %d de %d", "Sezoane complete: %d din %d"),
   T("Temporadas e desistência", "Sezoane și abandon"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Timpi măsurați"),
   T("Tempos, bytes e falhas", "Timpi, octeți și erori"),
   T("Tentar de novo", "Încearcă din nou"),

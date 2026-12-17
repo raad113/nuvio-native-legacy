@@ -5263,6 +5263,7 @@
   T("Temporadas", "Staffeln"),
   T("Temporadas completas: %d de %d", "Komplette Staffeln: %d von %d"),
   T("Temporadas e desistência", "Staffeln und Abbruch"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Gemessene Zeiten"),
   T("Tempos, bytes e falhas", "Zeiten, Bytes und Fehler"),
   T("Tentar de novo", "Erneut versuchen"),

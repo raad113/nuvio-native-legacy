@@ -5263,6 +5263,7 @@
   T("Temporadas", "Saisons"),
   T("Temporadas completas: %d de %d", "Saisons terminées : %d sur %d"),
   T("Temporadas e desistência", "Saisons et abandon"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Temps mesurés"),
   T("Tempos, bytes e falhas", "Temps, octets et échecs"),
   T("Tentar de novo", "Réessayer"),

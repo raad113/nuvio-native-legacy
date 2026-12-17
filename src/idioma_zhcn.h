@@ -5264,6 +5264,7 @@
   T("Temporadas", "季"),
   T("Temporadas completas: %d de %d", "已看完的季：%d / %d"),
   T("Temporadas e desistência", "季度与弃剧"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "测得的耗时"),
   T("Tempos, bytes e falhas", "耗时、字节数和失败次数"),
   T("Tentar de novo", "重试"),

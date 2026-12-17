@@ -5264,6 +5264,7 @@
   T("Temporadas", "Évadok"),
   T("Temporadas completas: %d de %d", "Befejezett évadok: %d / %d"),
   T("Temporadas e desistência", "Évadok és lemorzsolódás"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Mért idők"),
   T("Tempos, bytes e falhas", "Idők, bájtok és hibák"),
   T("Tentar de novo", "Újrapróbálás"),

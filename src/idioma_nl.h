@@ -5264,6 +5264,7 @@
   T("Temporadas", "Seizoenen"),
   T("Temporadas completas: %d de %d", "Voltooide seizoenen: %d van %d"),
   T("Temporadas e desistência", "Seizoenen en afhakers"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Gemeten tijden"),
   T("Tempos, bytes e falhas", "Tijden, bytes en fouten"),
   T("Tentar de novo", "Opnieuw proberen"),

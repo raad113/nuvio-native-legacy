@@ -5264,6 +5264,7 @@
   T("Temporadas", "Temporadas"),
   T("Temporadas completas: %d de %d", "Temporadas completas: %d de %d"),
   T("Temporadas e desistência", "Temporadas e desistência"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Tempos medidos"),
   T("Tempos, bytes e falhas", "Tempos, bytes e falhas"),
   T("Tentar de novo", "Tentar de novo"),

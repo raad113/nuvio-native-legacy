@@ -5264,6 +5264,7 @@
   T("Temporadas", "Säsonger"),
   T("Temporadas completas: %d de %d", "Klara säsonger: %d av %d"),
   T("Temporadas e desistência", "Säsonger och avhopp"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Uppmätta tider"),
   T("Tempos, bytes e falhas", "Tider, byte och fel"),
   T("Tentar de novo", "Försök igen"),

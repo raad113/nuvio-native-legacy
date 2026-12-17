@@ -5264,6 +5264,7 @@
   T("Temporadas", "المواسم"),
   T("Temporadas completas: %d de %d", "المواسم المكتملة: %d من %d"),
   T("Temporadas e desistência", "المواسم والتراجع"),
+  T("Tempos dos pulos alinhados com esta versão do filme", "تمت مطابقة أوقات التخطي مع هذه النسخة من الفيلم"),
   T("Tempos medidos", "الأزمنة المقاسة"),
   T("Tempos, bytes e falhas", "الأزمنة والبايتات والإخفاقات"),
   T("Tentar de novo", "حاول مجددًا"),

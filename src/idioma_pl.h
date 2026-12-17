@@ -5264,6 +5264,7 @@
   T("Temporadas", "Sezony"),
   T("Temporadas completas: %d de %d", "Ukończone sezony: %d z %d"),
   T("Temporadas e desistência", "Sezony i rezygnacje"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Zmierzone czasy"),
   T("Tempos, bytes e falhas", "Czasy, bajty i błędy"),
   T("Tentar de novo", "Spróbuj ponownie"),

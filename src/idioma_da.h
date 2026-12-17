@@ -5264,6 +5264,7 @@
   T("Temporadas", "Sæsoner"),
   T("Temporadas completas: %d de %d", "Færdige sæsoner: %d af %d"),
   T("Temporadas e desistência", "Sæsoner og frafald"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Målte tider"),
   T("Tempos, bytes e falhas", "Tider, bytes og fejl"),
   T("Tentar de novo", "Prøv igen"),

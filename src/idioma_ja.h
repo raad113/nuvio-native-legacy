@@ -5264,6 +5264,7 @@
   T("Temporadas", "シーズン"),
   T("Temporadas completas: %d de %d", "完了したシーズン: %d / %d"),
   T("Temporadas e desistência", "シーズンと離脱"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "計測した時間"),
   T("Tempos, bytes e falhas", "時間、バイト数、失敗"),
   T("Tentar de novo", "もう一度試す"),

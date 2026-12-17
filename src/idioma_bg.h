@@ -5264,6 +5264,7 @@
   T("Temporadas", "Сезони"),
   T("Temporadas completas: %d de %d", "Завършени сезони: %d от %d"),
   T("Temporadas e desistência", "Сезони и отпадане"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Измерени времена"),
   T("Tempos, bytes e falhas", "Времена, байтове и неуспехи"),
   T("Tentar de novo", "Опитай отново"),

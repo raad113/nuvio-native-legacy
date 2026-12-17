@@ -5263,6 +5263,7 @@
   { "Temporadas", "Seasons" },
   { "Temporadas completas: %d de %d", "Seasons complete: %d of %d" },
   { "Temporadas e desistência", "Seasons and drop-off" },
+  { "Tempos dos pulos alinhados com esta versão do filme", "Skip times lined up with this version of the film" },
   { "Tempos medidos", "Measured timings" },
   { "Tempos, bytes e falhas", "Timings, bytes and failures" },
   { "Tentar de novo", "Try again" },

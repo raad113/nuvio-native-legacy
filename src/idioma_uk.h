@@ -5263,6 +5263,7 @@
   T("Temporadas", "Сезони"),
   T("Temporadas completas: %d de %d", "Завершені сезони: %d з %d"),
   T("Temporadas e desistência", "Сезони й відтік"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Виміряний час"),
   T("Tempos, bytes e falhas", "Час, байти й збої"),
   T("Tentar de novo", "Спробувати знову"),

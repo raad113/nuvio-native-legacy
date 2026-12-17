@@ -5264,6 +5264,7 @@
   T("Temporadas", "Các mùa"),
   T("Temporadas completas: %d de %d", "Mùa đã xem hết: %d/%d"),
   T("Temporadas e desistência", "Mùa và tỉ lệ bỏ xem"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Thời gian đã đo"),
   T("Tempos, bytes e falhas", "Thời gian, byte và lỗi"),
   T("Tentar de novo", "Thử lại"),

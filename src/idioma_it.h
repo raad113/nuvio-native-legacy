@@ -5264,6 +5264,7 @@
   T("Temporadas", "Stagioni"),
   T("Temporadas completas: %d de %d", "Stagioni complete: %d su %d"),
   T("Temporadas e desistência", "Stagioni e abbandoni"),
+  T("Tempos dos pulos alinhados com esta versão do filme", ""),
   T("Tempos medidos", "Tempi misurati"),
   T("Tempos, bytes e falhas", "Tempi, byte e errori"),
   T("Tentar de novo", "Riprova"),
