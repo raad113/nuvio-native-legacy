@@ -176,6 +176,8 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 #include "salto.h"
 #include "seekgesto.h"    // .tpk: seek gesture (owner-tuned values, SEEKG_PADRAO)
 #include "video_seekretry.h"
+#include "cleanstream.h"   // Nuvio Clean Legacy: scene skipping and muting (stage 1)
+#include "perfilinfantil.h"
 // Sem tecla por este tempo, o avanco termina: manda a posicao ao pipeline e
 // retoma. 420 ms e maior que o intervalo de repeticao do controle (que na C9
 // fica perto de 100 ms) e menor que o tempo de reacao de quem soltou de
@@ -450,6 +452,10 @@ static double posLegenda(void) {
 // Creditos tambem sao pulaveis — e o "Skip Outro" do web.
 static int skipDisponivel(void), skipLiberado;
 static int trechoPulavel(double *fim) { int tipo; return skipDisponivel() && intro_botao_visivel(fim, &tipo); }
+// Nuvio Clean Legacy (stage 1): definidos na secao NUVIO CLEAN, perto de desenharAcoesEpisodio
+static void cleanIniciar(const char *imdb, int t, int e);
+static void cleanParar(void);
+static int  cleanTecla(SDL_Keycode k);
 static float duracaoSeg = PLR_DUR_PADRAO;
 // O fim ZERO do TheIntroDB quer dizer "ate o fim da midia" (intro.c): mirar
 // fim+0.25 ai seria um salto para o COMECO do arquivo — o alvo resolve o nulo.
@@ -1155,6 +1161,7 @@ void player_definir_episodio(int t, int e) {
       introIdx = idx; introT = introE = 0;
       introTmdb = tmdbDoTocando(&tt, &te);
       intro_pedir_ids(c->imdb, introTmdb, 0, 0, 0.0, 0.0);
+      cleanIniciar(c->imdb, 0, 0);
       credAvisado = credFimAvisado = semProxAvisado = 0; credAvisadoEm = credAvisadoDur = 0;
     }
     return;
@@ -1219,6 +1226,7 @@ void player_definir_episodio(int t, int e) {
       { int tt, te; introTmdb = tmdbDoTocando(&tt, &te);
         if (introTmdb > 0) intro_pedir_ids_mapeados(c->imdb, introTmdb, tt, te, epT, epE, dA, dP);
         else intro_pedir_ids(c->imdb, 0, epT, epE, dA, dP); } }
+    cleanIniciar(c->imdb, epT, epE);
     credAvisado=credFimAvisado=semProxAvisado=0;credAvisadoEm=credAvisadoDur=0;
   }
 }
@@ -2854,7 +2862,7 @@ static void fecharSessao(int manter, int trocaFonte) {
     pausao_fechar();
     reacao_fechar();
     episodios_fechar();
-    if (!manter) { intro_desligar(); introIdx=introT=introE=-1; }
+    if (!manter) { intro_desligar(); introIdx=introT=introE=-1; cleanParar(); }
     seekr_desligar();
     // Antes do legenda_desligar: o fio do mkvass ainda entregaria um lote ao
     // overlay depois do desligamento, e o proximo titulo abriria com a legenda
@@ -4284,6 +4292,8 @@ void player_evento(const SDL_Event *e) {
   // away. Called before any handler returns.
   pausao_activity();
   if (nesteAberto) { nesteAberto = 0; return; }
+  // Nuvio Clean Legacy: the scene card takes the remote while it is on screen
+  if (cleanTecla(k)) return;
 
   // DIGITAR O NUMERO DO CANAL (M7): 1-9 (e o 0 com digitacao em curso) montam o
   // numero; 1,5 s sem tecla ou OK confirma; Voltar cancela so o numero.
@@ -5793,11 +5803,127 @@ static void ponteiroSkip(int a, int b) { (void)a; (void)b; if (!skipDisponivel()
 
 static void desenharAcoesEpisodioCorpo(void);
 // O botao de pular e OSD: camada ampliada (escala.h), na tela virtual.
+static void cleanQuadro(void);
 static void desenharAcoesEpisodio(void){
   ESCALA_INI();
   desenharAcoesEpisodioCorpo();
+  cleanQuadro();   // Nuvio Clean Legacy: skips, mutes and the scene card, every frame
   ESCALA_FIM();
 }
+// === NUVIO CLEAN LEGACY (stage 1): PULAR CENAS E SILENCIAR PALAVROES ===================
+// As regras sao as do Nuvio Clean (cleanregras.c, testadas); a lista vem do servidor
+// (cleanstream.c). Perfil infantil (perfil_infantil_ativo): pula sozinho com um aviso curto.
+// Outros perfis: o cartao "Pular · Nao pular · ✕" embaixo a direita, com o foco do controle
+// (esquerda/direita, OK, Voltar fecha). Palavras marcadas ficam mudas em todos os perfis.
+#define CLEAN_ITENS_MAX 400
+static CleanItem cleanItens[CLEAN_ITENS_MAX];
+static int cleanN, cleanEstado = CLEAN_NADA;
+static int cleanCartao = -1, cleanFoco = 0;            // cena com o cartao aberto; 0 Pular, 1 Nao pular, 2 X
+static unsigned char cleanDispensada[CLEAN_ITENS_MAX];  // "Nao pular"/X nesta reproducao
+static int cleanMudo = 0, cleanAvisado = 0, cleanPausou = 0;
+static long cleanUltimoDestino = -1; static Uint32 cleanUltimoPuloEm = 0;
+static char cleanChave[96];
+
+static void cleanZerar(void) {
+  cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
+  memset(cleanDispensada, 0, sizeof cleanDispensada);
+  cleanAvisado = cleanPausou = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
+  if (cleanMudo) { video_volume(100); cleanMudo = 0; }
+}
+static void cleanIniciar(const char *imdb, int t, int e) {
+  char chave[96];
+  snprintf(chave, sizeof chave, "%s:%d:%d", imdb ? imdb : "", t, e);
+  if (!strcmp(chave, cleanChave)) return;
+  snprintf(cleanChave, sizeof cleanChave, "%s", chave);
+  cleanZerar();
+  if (cleanstream_ligado()) cleanstream_pedir(imdb, t, e); else cleanstream_desligar();
+}
+static void cleanParar(void) { cleanstream_desligar(); cleanZerar(); cleanChave[0] = 0; }
+
+static void cleanPular(long destino) {
+  cleanUltimoDestino = destino; cleanUltimoPuloEm = SDL_GetTicks();
+  pularTrecho((double)destino / 1000.0);
+  if (comVideo) buscarUsuario(posSeg);
+}
+
+// Os botoes do cartao: Pular · Nao pular · X (texto em portugues: a camada de texto traduz)
+static const char *const CLEAN_BOTOES[3] = { "Pular", "N\xc3\xa3o pular", "\xc3\x97" };
+static int cleanTecla(SDL_Keycode k) {
+  if (cleanCartao < 0) return 0;
+  if (k == SDLK_LEFT) { if (cleanFoco > 0) cleanFoco--; return 1; }
+  if (k == SDLK_RIGHT) { if (cleanFoco < 2) cleanFoco++; return 1; }
+  if (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE) {
+    if (cleanFoco == 0) {
+      long d = 0;
+      double esc = cleanN > 0 ? clean_escala(video_duracao(), cleanItens[cleanCartao].dur_ms / 1000.0) : 1.0;
+      if (clean_cena_ativa(cleanItens, cleanN, (long)(posSeg * 1000.0f), esc, 0, (long)(duracaoSeg * 1000.0f), &d) >= 0) cleanPular(d);
+    }
+    cleanDispensada[cleanCartao] = 1; cleanCartao = -1; cleanFoco = 0;
+    return 1;
+  }
+  if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) {
+    cleanDispensada[cleanCartao] = 1; cleanCartao = -1; cleanFoco = 0;
+    return 1;
+  }
+  return 0;
+}
+
+static void cleanDesenharCartao(void) {
+  const float h = 64.0f, gap = 14.0f;
+  TxtLinha t[3]; float w[3], total = 0.0f;
+  for (int i = 0; i < 3; i++) {
+    t[i] = txt_linha(TXT_G21B, CLEAN_BOTOES[i], 255, 255, 255, 255);
+    w[i] = (float)t[i].w + 56.0f;
+    total += w[i] + (i ? gap : 0.0f);
+  }
+  float x = NV_VTELA_W - PLR_MARGEM - total, y = (visivel ? transporteBarraY() - 36.0f - h : NV_VTELA_H - 120.0f);
+  for (int i = 0; i < 3; i++) {
+    GfxRect r = { x, y, w[i], h };
+    int foco = i == cleanFoco, tinta = foco ? plrui_tinta() : 243;
+    if (foco) plrui_pilula_foco(r, entrada); else plrui_disco_osd(r, entrada);
+    t[i] = txt_linha(TXT_G21B, CLEAN_BOTOES[i], tinta, tinta, tinta, 255);
+    txt_desenhar_alpha(t[i], x + (w[i] - (float)t[i].w) * 0.5f, y + (h - (float)t[i].h) * 0.5f, entrada);
+    x += w[i] + gap;
+  }
+}
+
+static void cleanQuadro(void) {
+  if (!cleanChave[0] || !cleanstream_ligado()) { if (cleanMudo) { video_volume(100); cleanMudo = 0; } cleanCartao = -1; return; }
+  cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
+  int infantil = perfil_infantil_ativo();
+  if (!skipDisponivel()) return;
+  // Avisos, uma vez por titulo
+  if (!cleanAvisado && cleanEstado == CLEAN_SALVO) {
+    cleanAvisado = 1; player_toast(i18n("Offline · usando os pulos salvos nesta TV"), 4000u);
+  } else if (!cleanAvisado && cleanEstado == CLEAN_FALHOU) {
+    cleanAvisado = 1; player_toast(i18n("Não foi possível carregar os pulos: as cenas não serão puladas"), 6000u);
+    // Perfil infantil: pausa uma vez, ate alguem apertar Play (regra do Nuvio Clean)
+    if (infantil && !cleanPausou && tocando) { cleanPausou = 1; alternarTocando(); }
+  }
+  if (cleanN <= 0) { if (cleanMudo) { video_volume(100); cleanMudo = 0; } cleanCartao = -1; return; }
+  long pos = (long)(posSeg * 1000.0f), dur = (long)(duracaoSeg * 1000.0f), destino = 0;
+  long durMarcada = 0;
+  for (int i = 0; i < cleanN && !durMarcada; i++) durMarcada = cleanItens[i].dur_ms;
+  double esc = clean_escala(video_duracao(), durMarcada / 1000.0);
+  // Palavras: mudo enquanto tocam
+  int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc);
+  if (mudo != cleanMudo) { video_volume(mudo ? 0 : 100); cleanMudo = mudo; }
+  // Cenas
+  int c = clean_cena_ativa(cleanItens, cleanN, pos, esc, infantil, dur, &destino);
+  if (c < 0) { cleanCartao = -1; return; }
+  if (infantil) {
+    // O mesmo pulo repetido em menos de 3 s: o video ainda nao chegou la, esperar
+    if (destino == cleanUltimoDestino && SDL_GetTicks() - cleanUltimoPuloEm < 3000u) return;
+    cleanPular(destino);
+    player_toast(i18n("Pulou uma cena"), 2500u);
+    return;
+  }
+  if (cleanDispensada[c]) { cleanCartao = -1; return; }
+  if (cleanCartao != c) { cleanCartao = c; cleanFoco = 0; }
+  cleanDesenharCartao();
+}
+// === fim da secao NUVIO CLEAN ==============================================================
+
 static void desenharAcoesEpisodioCorpo(void){
   const CatEp *prox=player_proximo_episodio();double fim;int tipo=0;
   if (!skipDisponivel()) { skipFoco = 0; return; }
