@@ -2381,7 +2381,7 @@ static int valor[] = {
 static const int valorPadrao[] = {
 #include "ajustes_ux_padrao.inc"
 };
-static int performanceAutoVersao, vidroOpacVersao, logoNcVersao;
+static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
@@ -2395,6 +2395,13 @@ static void performanceAutoMigrar(void) {
   // Nuvio Clean Legacy: o dono prefere o logo original do legacy (17/12/2026); o do Nuvio Clean
   // fica como escolha em Aparencia > Logo do app. A versao 1 (3.0.12-3.0.13) tinha trocado o logo
   // para o do Nuvio Clean uma vez: a versao 2 desfaz isso uma vez, e depois a escolha fica.
+  // Nuvio Clean Legacy: "Sincronia por audio" ligada uma vez em cada TV (dono, 17/12/2026): sem
+  // legenda embutida o AutoSync so acerta a legenda pelo audio, e as cenas seguem a legenda.
+  if (syncAudioVersao < 1) {
+    valor[AJ_LEG_SYNC_AUDIO] = 0;
+    syncAudioVersao = 1;
+    gravar();
+  }
   if (logoNcVersao < 2) {
     if (logoNcVersao == 1 && valor[AJ_LOGO_APP] == 2) valor[AJ_LOGO_APP] = 0;
     logoNcVersao = 2;
@@ -4788,7 +4795,7 @@ void ajustes_dir(const char *dir) {
   char caminho[600], linha[96];
   int viuLingua[3] = { 0, 0, 0 };
   int escalaVersao = 0;
-  performanceAutoVersao = vidroOpacVersao = logoNcVersao = 0;
+  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = 0;
   for (unsigned i = 0; i < sizeof performanceAuto / sizeof *performanceAuto; i++)
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   /* viuLingua: [AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_AUD_LINGUA] vistos no
@@ -4892,6 +4899,7 @@ void ajustes_dir(const char *dir) {
     if (!strcmp(chave, "escalaTextoVersaoLocal")) { escalaVersao = v; continue; }
     if (!strcmp(chave, "vidroOpacVersaoLocal")) { vidroOpacVersao = v; continue; }
     if (!strcmp(chave, "logoNuvioCleanVersaoLocal")) { logoNcVersao = v; continue; }
+    if (!strcmp(chave, "syncAudioVersaoLocal")) { syncAudioVersao = v; continue; }
     if (!strcmp(chave, "performanceAutoVersaoLocal")) { performanceAutoVersao = v; continue; }
     // "resolucao_ui" (ate a 2.0.1) virou "resolucaoUi" com Automatica na
     // frente: ver res_migrar. A chave nova, quando existe, vence.
@@ -5251,6 +5259,7 @@ static int gravar(void) {
   fprintf(f, "escalaTextoVersaoLocal 1\n");
   fprintf(f, "vidroOpacVersaoLocal %d\n", vidroOpacVersao);
   fprintf(f, "logoNuvioCleanVersaoLocal %d\n", logoNcVersao);
+  fprintf(f, "syncAudioVersaoLocal %d\n", syncAudioVersao);
   fprintf(f, "performanceAutoVersaoLocal %d\n", performanceAutoVersao);
   if (memoriaEscolhida) fprintf(f, "texturasEscolhaLocal 1\n");
   if (bibliotecaFonteEscolhida) fprintf(f, "bibliotecaFonteEscolhidaLocal 1\n");

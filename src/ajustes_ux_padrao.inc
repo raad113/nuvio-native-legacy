@@ -209,7 +209,7 @@
   2, /* Settings size: 100%, independent of global UI zoom */
   1, /* hide corner logo during trailer: Desligado (V_LIGA: 1 = Desligado) */
   0, /* second subtitle language: Da conta (F04) */
-  1, /* subtitle sync by audio: Desligado (V_LIGA: 1 = Desligado) (F06) */
+  0, /* subtitle sync by audio: Ligado in Nuvio Clean Legacy (V_LIGA: 0 = Ligado) (F06; the owner, 17/12/2026) */
   0, /* seek cache on disk: Desligado (F07; free disk is unknown until the player opens) */
   1, /* experimental trailer zoom, .tpk only: Desligado (V_LIGA: 1 = Desligado) (#241) */
   0, /* plugins: action (state lives in plugins.c, F09) */
