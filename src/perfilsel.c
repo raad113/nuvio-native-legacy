@@ -193,6 +193,7 @@ static float animPin;            // 0..1: o veu e o teclado do PIN
 // Estado do PIN: -1 = nenhum perfil pedindo PIN.
 static char pin[PS_PIN_MAX + 1];
 static int pinLinha;             // Nuvio Clean Legacy: a linha da roda (cleanpinregras.c)
+static int pinAceito;            // PIN certo: a tela do PIN fica (caixas cheias) ate o app seguir
 static int pinErrado, pinRede;
 static float pinTremor;          // s left of the wrong-PIN shake (#289)
 static pthread_t fioPin;
@@ -801,8 +802,8 @@ void perfilsel_iniciar(void) {
   concluido = sair = repetir = 0;
   preparando = 0;
   pinDe = -1;
-  pin[0] = 0;
-  pinLinha = 0;
+  memset(pin, 0, sizeof pin);
+  pinLinha = 0; pinAceito = 0;
   pinErrado = 0;
   pinRede = 0;
   verificando = 0;
@@ -858,7 +859,7 @@ static void escolher(int i) {
   const ContaPerfil *p = perfis_item(i);
   switch (perfis_acao(i)) {
     case PERFIL_ACAO_PIN:
-      pinDe = i; pin[0] = 0; pinLinha = 0; pinErrado = pinRede = 0;
+      pinDe = i; pin[0] = 0; pinLinha = 0; pinAceito = 0; pinErrado = pinRede = 0;
       return;
     case PERFIL_ACAO_ENTRAR:
       if (p) perfis_definir_ativo(p->indice);
@@ -907,11 +908,32 @@ static void pinRoda(int tecla) {
   else if (r == CP_APAGOU) { pin[strlen(pin) - 1] = 0; pinErrado = pinRede = 0; }
   else if (r == CP_FECHAR) pinDe = -1;
 }
+// O resultado da conferencia do PIN (1 certo, -2 sem rede, outro errado), no fio de desenho
+static void pinResultado(int resultado, int reduzida) {
+  if (resultado == 1) {
+    const ContaPerfil *p = perfis_item(pinDe);
+    // Gravar o perfil ativo e do fio de desenho, nunca do fio da rede: e ele
+    // que escreve em disco e que o resto do app le todo quadro.
+    if (p) perfis_definir_ativo(p->indice);
+    // Nuvio Clean Legacy: a tela do PIN fica, com as caixas cheias, ate o app seguir (fechar ja
+    // mostrava os cartoes de perfil por um momento); perfilsel_iniciar limpa o PIN.
+    pinAceito = 1;
+    concluido = 1;
+  } else if (resultado == -2) {
+    pinRede = 1;
+    memset(pin, 0, sizeof pin);
+  } else {
+    pinErrado = 1;
+    memset(pin, 0, sizeof pin);
+    pinTremor = reduzida ? 0.0f : 0.40f;
+  }
+}
 static void pinTocar(int tecla, int b) {
   if (pinDe >= 0 && pinDe == b && !verificando && !preparando) pinRoda(tecla);
 }
 
 static void eventoPin(SDL_Keycode k) {
+  if (pinAceito) return;   // PIN certo: nada muda ate a Home do perfil aparecer
   if (verificando) {
     if (k == SDLK_AC_BACK || k == SDLK_ESCAPE) {
       atomic_fetch_add(&pinGeracao, 1); atomic_store(&resultadoPin, 0);
@@ -1091,22 +1113,7 @@ void perfilsel_atualizar(float dt, Uint32 agora) {
   if (verificando && resultado) {
     atomic_store(&resultadoPin, 0);
     verificando = 0;
-    if (resultado == 1) {
-      const ContaPerfil *p = perfis_item(pinDe);
-      // Gravar o perfil ativo e do fio de desenho, nunca do fio da rede: e ele
-      // que escreve em disco e que o resto do app le todo quadro.
-      if (p) perfis_definir_ativo(p->indice);
-      memset(pin, 0, sizeof pin);
-      pinDe = -1;
-      concluido = 1;
-    } else if (resultado == -2) {
-      pinRede = 1;
-      memset(pin, 0, sizeof pin);
-    } else {
-      pinErrado = 1;
-      memset(pin, 0, sizeof pin);
-      pinTremor = reduzida ? 0.0f : 0.40f;
-    }
+    pinResultado(resultado, reduzida);
   }
   }
   if (foco >= perfis_n()) foco = perfis_n() > 0 ? perfis_n() - 1 : 0;
@@ -1321,7 +1328,7 @@ static void desenhaPin(void) {
 
   // A roda. Depois do 4o numero ela some mas o lugar fica (nada pula na tela).
   { CpDial d; cp_iniciar(&d); d.linha = pinLinha;
-    int livre = n < CP_PIN_LEN && !verificando && !preparando;
+    int livre = n < CP_PIN_LEN && !verificando && !preparando && !pinAceito;
     cleanpin_dial_desenhar(&d, NV_TELA_W * 0.5f, 690.0f, livre ? a : 0.0f, livre ? pinTocar : NULL, pinDe); }
 }
 

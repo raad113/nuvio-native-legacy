@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int perto(float a, float b, float tol) { return fabsf(a - b) <= tol; }
 
@@ -36,8 +37,49 @@ static void contorno(void) {
   assert(meio.x > 40.0f);
 }
 
+// Any button or tap skips the opening and is used up: its key-up and repeats too, and a tap's
+// finger and made-up mouse events until the finger lifts
+static void engolir(void) {
+  CabEngolir e = { 0 };
+  assert(cab_evento(&e, 1, CAB_EV_TECLA_DESCE, 0, 40, 0) == CAB_PULA);
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_DESCE, 0, 40, 1) == CAB_ENGOLE);    // repeat
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_SOBE, 0, 40, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_SOBE, 0, 40, 0) == CAB_PASSA);     // only once
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_DESCE, 0, 41, 0) == CAB_PASSA);
+  // A lost key-up: the next real press of that key clears it (hold-OK keeps working)
+  assert(cab_evento(&e, 1, CAB_EV_TECLA_DESCE, 0, 40, 0) == CAB_PULA);
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_DESCE, 0, 40, 0) == CAB_PASSA);
+  assert(cab_evento(&e, 0, CAB_EV_TECLA_SOBE, 0, 40, 0) == CAB_PASSA);
+  // Touch (SDL sends the made-up mouse press first): the whole tap is swallowed
+  assert(cab_evento(&e, 1, CAB_EV_MOUSE_DESCE, 1, 0, 0) == CAB_PULA);
+  assert(cab_evento(&e, 0, CAB_EV_TOQUE_DESCE, 0, 0, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_MOUSE_SOBE, 1, 0, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_TOQUE_SOBE, 0, 0, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_TOQUE_DESCE, 0, 0, 0) == CAB_PASSA);     // the next tap is a tap
+  // A real mouse click: swallowed down and up
+  assert(cab_evento(&e, 1, CAB_EV_MOUSE_DESCE, 0, 0, 0) == CAB_PULA);
+  assert(cab_evento(&e, 0, CAB_EV_MOUSE_SOBE, 0, 0, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_MOUSE_SOBE, 0, 0, 0) == CAB_PASSA);
+  // Pointer moves and wheel while it plays: swallowed, after: passed
+  assert(cab_evento(&e, 1, CAB_EV_PONTEIRO, 0, 0, 0) == CAB_ENGOLE);
+  assert(cab_evento(&e, 0, CAB_EV_PONTEIRO, 0, 0, 0) == CAB_PASSA);
+}
+
+// "Made with ♥ by Raad": the heart is drawn on its own (fonts other than Inter lack it); Arabic
+// reads right to left, so its first part goes on the right
+static void credito(void) {
+  char e[64], d[64];
+  assert(cab_credito("Made with \xe2\x99\xa5 by Raad", e, sizeof e, d, sizeof d) == 1);
+  assert(!strcmp(e, "Made with") && !strcmp(d, "by Raad"));
+  const char *ar = "\xd8\xb5\xd9\x8f\xd9\x86\xd8\xb9 \xd8\xa8\xd9\x80 \xe2\x99\xa5 \xd8\xa8\xd9\x88\xd8\xa7\xd8\xb3\xd8\xb7\xd8\xa9 \xd8\xb1\xd8\xb9\xd8\xaf";
+  assert(cab_credito(ar, e, sizeof e, d, sizeof d) == 1);
+  assert(!strncmp(e, "\xd8\xa8\xd9\x88", 4) && !strncmp(d, "\xd8\xb5", 2));
+  assert(cab_credito("no heart", e, sizeof e, d, sizeof d) == 0 && !strcmp(e, "no heart"));
+}
+
 int main(void) {
+  engolir(); credito();
   fases(); contorno();
-  printf("ok: cleanaberturaregras (2 tests)\n");
+  printf("ok: cleanaberturaregras (4 tests)\n");
   return 0;
 }

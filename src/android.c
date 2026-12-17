@@ -648,9 +648,6 @@ Java_space_nuvio_nativelegacy_NuvioActivity_nativeRecUrl(JNIEnv *env, jobject ac
   return (*env)->NewStringUTF(env, NV_REC_URL);
 }
 
-#endif
-
-
 // NUVIO CLEAN LEGACY: a abertura do Nuvio Clean (cleanabertura.c). Metodos da NuvioActivity.
 static int abChamar(const char *nome, const char *sig, int arg, int *ret) {
   JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
@@ -671,3 +668,5 @@ static int abChamar(const char *nome, const char *sig, int arg, int *ret) {
 }
 void android_som_abertura(int estilo) { abChamar("somAbertura", "(I)V", estilo, NULL); }
 int android_abertura_permitida(void) { int r = 1; if (!abChamar("aberturaPermitida", "()Z", 0, &r)) r = 1; return r; }
+
+#endif

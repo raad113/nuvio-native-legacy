@@ -5,6 +5,7 @@
 #include "gfx.h"
 #include "layout.h"
 #include "text.h"
+#include "idioma.h"
 #include <SDL2/SDL_image.h>
 #include <math.h>
 #include <stdio.h>
@@ -162,8 +163,19 @@ int cleanabertura_desenhar(Uint32 agora) {
   // "Feito com ♥ por Raad" embaixo
   { float p = cab_fase(t, 1900, 2300, CAB_SAIDA) * A;
     if (p > 0.004f) {
-      TxtLinha l = txt_linha(TXT_G21B, "Feito com \xe2\x99\xa5 por Raad", 255, 255, 255, 255);
-      txt_desenhar_alpha(l, (W - (float)l.w) * 0.5f, H - 40.0f - (float)l.h, 0.7f * p);
+      // O coracao vai a parte, na Inter (so ela tem o glifo; as outras fontes o tirariam)
+      char esq[160], dir[160];
+      int tem = cab_credito(i18n("Feito com \xe2\x99\xa5 por Raad"), esq, sizeof esq, dir, sizeof dir);
+      TxtLinha le = txt_linha_familia(TXT_G21B, esq, 255, 255, 255, 255, TXT_FAMILIA_INTER);
+      TxtLinha lc = txt_linha_familia(TXT_G21B, "\xe2\x99\xa5", 255, 255, 255, 255, TXT_FAMILIA_INTER);
+      TxtLinha ld = txt_linha_familia(TXT_G21B, dir, 255, 255, 255, 255, TXT_FAMILIA_INTER);
+      float gap = 10.0f, total = (float)le.w + (tem ? gap + (float)lc.w + gap + (float)ld.w : 0.0f);
+      float x = (W - total) * 0.5f, y = H - 40.0f - (float)le.h;
+      txt_desenhar_alpha(le, x, y, 0.7f * p);
+      if (tem) {
+        txt_desenhar_alpha(lc, x + le.w + gap, y, 0.7f * p);
+        txt_desenhar_alpha(ld, x + le.w + gap + lc.w + gap, y, 0.7f * p);
+      }
     } }
   return 1;
 }

@@ -1,6 +1,8 @@
 // Ver cleanaberturaregras.h.
 #include "cleanaberturaregras.h"
 #include <math.h>
+#include <stdio.h>
+#include <string.h>
 
 static float bez(float a, float b, float t) { float u = 1.0f - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
 
@@ -62,4 +64,47 @@ CabPonto cab_ponto_em(const CabPonto *v, int n, float f) {
     c += d;
   }
   return v[n - 1];
+}
+
+int cab_evento(CabEngolir *e, int ativa, int tipo, int doToque, int sc, int repete) {
+  if (ativa) {
+    if (tipo == CAB_EV_TECLA_DESCE) { e->tecla = sc; return CAB_PULA; }
+    if (tipo == CAB_EV_TOQUE_DESCE || tipo == CAB_EV_MOUSE_DESCE) { e->toque = 1; return CAB_PULA; }
+    if (tipo == CAB_EV_TECLA_SOBE || tipo == CAB_EV_TOQUE_SOBE || tipo == CAB_EV_MOUSE_SOBE || tipo == CAB_EV_PONTEIRO) {
+      if (tipo == CAB_EV_TECLA_SOBE && sc == e->tecla) e->tecla = 0;
+      if (tipo == CAB_EV_TOQUE_SOBE || (tipo == CAB_EV_MOUSE_SOBE && !doToque)) e->toque = 0;
+      return CAB_ENGOLE;
+    }
+    return CAB_PASSA;
+  }
+  if (e->tecla && sc == e->tecla) {
+    if (tipo == CAB_EV_TECLA_DESCE) { if (repete) return CAB_ENGOLE; e->tecla = 0; return CAB_PASSA; }
+    if (tipo == CAB_EV_TECLA_SOBE) { e->tecla = 0; return CAB_ENGOLE; }
+  }
+  if (e->toque) {
+    if (tipo == CAB_EV_TOQUE_DESCE || tipo == CAB_EV_MOUSE_DESCE || tipo == CAB_EV_PONTEIRO) return CAB_ENGOLE;
+    if (tipo == CAB_EV_TOQUE_SOBE || (tipo == CAB_EV_MOUSE_SOBE && !doToque)) { e->toque = 0; return CAB_ENGOLE; }
+    if (tipo == CAB_EV_MOUSE_SOBE) return CAB_ENGOLE;
+  }
+  return CAB_PASSA;
+}
+
+static void aparar(char *s) {
+  size_t n = strlen(s), i = 0;
+  while (s[i] == ' ') i++;
+  if (i) memmove(s, s + i, n - i + 1);
+  n = strlen(s);
+  while (n && s[n - 1] == ' ') s[--n] = 0;
+}
+
+int cab_credito(const char *s, char *esq, unsigned ne, char *dir, unsigned nd) {
+  const char *c = s ? strstr(s, "\xe2\x99\xa5") : NULL;
+  if (!c) { snprintf(esq, ne, "%s", s ? s : ""); if (nd) dir[0] = 0; return 0; }
+  char a[256], b[256];
+  snprintf(a, sizeof a, "%.*s", (int)(c - s), s); snprintf(b, sizeof b, "%s", c + 3);
+  aparar(a); aparar(b);
+  int arabe = 0;
+  for (const unsigned char *p = (const unsigned char *)s; *p && !arabe; p++) arabe = *p == 0xD8 || *p == 0xD9 || *p == 0xDA || *p == 0xDB;
+  snprintf(esq, ne, "%s", arabe ? b : a); snprintf(dir, nd, "%s", arabe ? a : b);
+  return 1;
 }

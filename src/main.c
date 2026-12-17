@@ -113,6 +113,7 @@
 #include "idiomaauto.h"
 #include "abertura.h"
 #include "cleanabertura.h"   // Nuvio Clean Legacy: a abertura do Nuvio Clean
+#include "cleanaberturaregras.h"
 #include "logoapp.h"
 // O idioma AUTOMATICO da interface mudou depois do arranque (a conta chegou, ou
 // a TV respondeu o locale). Titulos e generos das fileiras saem no idioma novo,
@@ -1979,19 +1980,19 @@ int main(int argc, char **argv) {
       // Nuvio Clean Legacy: a abertura a cada volta a tela (nao depois de algo que o app abriu)
       if (e.type == SDL_APP_DIDENTERFOREGROUND && ajustes_abertura_nc() && cleanabertura_pode_voltar())
         cleanabertura_comecar();
-      // Qualquer botao (ou toque) pula a abertura e e engolido, inclusive o soltar da tecla
-      { static SDL_Scancode engolir = SDL_SCANCODE_UNKNOWN;
-        if (cleanabertura_ativa() && (e.type == SDL_KEYDOWN || e.type == SDL_FINGERDOWN || e.type == SDL_MOUSEBUTTONDOWN)) {
-          if (e.type == SDL_KEYDOWN) engolir = e.key.keysym.scancode;
-          cleanabertura_pular();
-          continue;
-        }
-        if (cleanabertura_ativa() && (e.type == SDL_FINGERUP || e.type == SDL_MOUSEBUTTONUP)) continue;
-        if (e.type == SDL_KEYDOWN && e.key.repeat && engolir != SDL_SCANCODE_UNKNOWN && e.key.keysym.scancode == engolir) continue;
-        if (e.type == SDL_KEYUP && engolir != SDL_SCANCODE_UNKNOWN && e.key.keysym.scancode == engolir) {
-          engolir = SDL_SCANCODE_UNKNOWN;
-          continue;
-        } }
+      // Qualquer botao (ou toque) pula a abertura e e engolido: o soltar, as repeticoes e o toque
+      // inteiro tambem; ponteiro e rodinha nao mexem na Home por baixo (cleanaberturaregras.c)
+      { static CabEngolir engolir;
+        int tipo = e.type == SDL_KEYDOWN ? CAB_EV_TECLA_DESCE : e.type == SDL_KEYUP ? CAB_EV_TECLA_SOBE :
+                   e.type == SDL_FINGERDOWN ? CAB_EV_TOQUE_DESCE : e.type == SDL_FINGERUP ? CAB_EV_TOQUE_SOBE :
+                   e.type == SDL_MOUSEBUTTONDOWN ? CAB_EV_MOUSE_DESCE : e.type == SDL_MOUSEBUTTONUP ? CAB_EV_MOUSE_SOBE :
+                   e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEWHEEL || e.type == SDL_FINGERMOTION ? CAB_EV_PONTEIRO :
+                   e.type == SDL_CONTROLLERBUTTONDOWN ? CAB_EV_TECLA_DESCE : CAB_EV_OUTRO;
+        int doToque = (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) && e.button.which == SDL_TOUCH_MOUSEID;
+        int sc = e.type == SDL_KEYDOWN || e.type == SDL_KEYUP ? (int)e.key.keysym.scancode + 1 : 0;
+        int r = cab_evento(&engolir, cleanabertura_ativa(), tipo, doToque, sc, e.type == SDL_KEYDOWN && e.key.repeat);
+        if (r == CAB_PULA) cleanabertura_pular();
+        if (r != CAB_PASSA) continue; }
       // PONTEIRO (Magic Remote, issue #99): mouse, rodinha e os avisos 484/485
       // de cursor do webOS ficam la; o que ele traduz em tecla chega a
       // app_evento como se viesse do D-pad.

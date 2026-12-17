@@ -702,14 +702,25 @@ class NuvioActivity : SDLActivity() {
         lancamentoProprioEm = SystemClock.elapsedRealtime()
         super.startActivityForResult(intent, requestCode, options)
     }
-    fun aberturaPermitida(): Boolean = aberturaOk
-    // O som da abertura (0 Cintilar, 1 Sininho); chamado pelo C, de qualquer fio.
+    // Tambem nao depois de uma tela do proprio app por cima sem onStop (ditado por voz, pedido de
+    // permissao): no Android 5/6 o SDL avisa "voltou" ja no onResume.
+    fun aberturaPermitida(): Boolean {
+        val l = lancamentoProprioEm
+        if (l != 0L && SystemClock.elapsedRealtime() - l in 0..10_000L) { lancamentoProprioEm = 0L; return false }
+        return aberturaOk
+    }
+    // O som da abertura (0 Cintilar, 1 Sininho); chamado pelo C, de qualquer fio. O player fica
+    // guardado (sem referencia o coletor de lixo podia cortar o som), o anterior para, volume 0,7
+    // (como o CleanStreamWelcomeSound do Nuvio Clean).
+    private var somAtual: android.media.MediaPlayer? = null
     fun somAbertura(estilo: Int) {
         val res = when (estilo) { 0 -> R.raw.nuvio_clean_opening; 1 -> R.raw.nuvio_clean_welcome; else -> return }
         runOnUiThread {
             try {
-                android.media.MediaPlayer.create(this, res)?.apply {
-                    setOnCompletionListener { it.release() }
+                somAtual?.release()
+                somAtual = android.media.MediaPlayer.create(this, res)?.apply {
+                    setVolume(0.7f, 0.7f)
+                    setOnCompletionListener { mp -> mp.release(); if (somAtual === mp) somAtual = null }
                     start()
                 }
             } catch (e: Exception) { Log.w("nuvio", "[abertura] som: ${e.message}") }
@@ -717,10 +728,11 @@ class NuvioActivity : SDLActivity() {
     }
 
     override fun onStart() {
-        super.onStart()
+        // Antes do super: e nele que o SDL volta a rodar o fio nativo, que pergunta logo depois
         aberturaOk = !pularAbertura
         pularAbertura = false
         lancamentoProprioEm = 0L
+        super.onStart()
         if (jaComecou) {
             val f = despedida()
             if (f.exists()) {

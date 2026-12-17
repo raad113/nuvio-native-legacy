@@ -49,6 +49,15 @@ int main(void) {
   eventoPin(SDLK_UP); eventoPin(SDLK_UP); eventoPin(SDLK_UP); assert(pinLinha == 0);
   eventoPin(SDLK_DOWN); eventoPin(SDLK_RETURN); assert(!strcmp(pin, "5") && pinLinha == 1);
   eventoPin(SDLK_ESCAPE); eventoPin(SDLK_ESCAPE); assert(pinDe == -1);
+  // A right PIN: the PIN screen stays (boxes filled) while the profile's Home is prepared
+  perfilAtivar(1, 2); eventoPin(SDLK_1); eventoPin(SDLK_2); eventoPin(SDLK_3); eventoPin(SDLK_4);
+  assert(verificando);
+  for (int i = 0; i < 2000 && !atomic_load(&resultadoPin); i++) usleep(1000);
+  atomic_store(&resultadoPin, 0); verificando = 0;
+  pinResultado(1, 1);
+  assert(concluido && pinDe == 1 && strlen(pin) == 4);
+  eventoPin(SDLK_ESCAPE); eventoPin(SDLK_1); assert(pinDe == 1 && strlen(pin) == 4);   // nothing changes it now
+  pinDe = -1; memset(pin, 0, sizeof pin); pinAceito = 0; concluido = 0;
   puts("perfilsel #289 + wheel: 4th digit verifies, number keys, rows, zero, Back");
   preparando = 1; perfilAtivar(0, 1); assert(!concluido);
   preparando = 0; perfilAtivar(0, 2); assert(!concluido); // alvo antigo/identidade trocada

@@ -33,4 +33,19 @@ float cab_comprimento(const CabPonto *v, int n);
 // O ponto a essa fracao (0..1) do comprimento.
 CabPonto cab_ponto_em(const CabPonto *v, int n, float fracao);
 
+// --- O que fazer com um evento enquanto a abertura toca (ou logo depois) ---
+// Qualquer botao ou toque pula e e engolido: o soltar e as repeticoes da tecla tambem, e o toque
+// inteiro (o SDL manda o clique de mouse inventado antes do dedo) ate o dedo levantar.
+enum { CAB_EV_TECLA_DESCE, CAB_EV_TECLA_SOBE, CAB_EV_TOQUE_DESCE, CAB_EV_TOQUE_SOBE,
+       CAB_EV_MOUSE_DESCE, CAB_EV_MOUSE_SOBE, CAB_EV_PONTEIRO, CAB_EV_OUTRO };
+enum { CAB_PASSA, CAB_ENGOLE, CAB_PULA };
+typedef struct { int tecla; int toque; } CabEngolir;   // tecla 0 = nenhuma
+// `doToque` = o evento de mouse foi inventado a partir de um toque (SDL_TOUCH_MOUSEID).
+int cab_evento(CabEngolir *e, int ativa, int tipo, int doToque, int scancode, int repete);
+
+// "Feito com ♥ por Raad" ja traduzido: o texto antes e depois do coracao, na ordem da tela
+// (arabe le da direita para a esquerda: a primeira parte fica a direita). 0 = sem coracao
+// (tudo em `esq`). O coracao e desenhado a parte: so a Inter tem esse glifo.
+int cab_credito(const char *s, char *esq, unsigned ne, char *dir, unsigned nd);
+
 #endif
