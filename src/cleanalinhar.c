@@ -1,0 +1,153 @@
+// Ver cleanalinhar.h. Porte linha a linha do CleanStreamAligner.kt (Nuvio Clean).
+#include "cleanalinhar.h"
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define JANELAS 3
+static const long JANELA_MS[JANELAS] = { 90000L, 4 * 60000L, 8 * 60000L };
+#define MIN_FALAS_JANELA 15
+#define TOLERANCIA_MS 400L
+#define BIN_MS 200L
+#define MAX_DESLOC_MS (20 * 60000L)
+#define MEIO_BINS 6001                    // MAX_DESLOC_MS / BIN_MS + 1
+#define MIN_PARTE 0.5
+#define MIN_ENCAIXES 10
+#define MIN_VANTAGEM 1.5
+#define TOL_QUADROS 0.003
+#define NESCALAS 5
+static const double ESCALAS[NESCALAS] = { 1.0, 23.976 / 25.0, 25.0 / 23.976, 24.0 / 25.0, 25.0 / 24.0 };
+
+// Math.round do Kotlin (roundToLong): meio para cima, tambem nos negativos
+static long arred(double x) { return (long)floor(x + 0.5); }
+
+long clean_transf_aplicar(CleanTransf t, long ms) {
+  long v = arred((double)ms * t.escala + (double)t.desloc_ms);
+  return v < 0 ? 0 : v;
+}
+
+static long labs_(long x) { return x < 0 ? -x : x; }
+
+// Primeiro indice com v[i] >= alvo
+static int limiteInf(const long *v, int n, long alvo) {
+  int lo = 0, hi = n;
+  while (lo < hi) { int m = (lo + hi) / 2; if (v[m] < alvo) lo = m + 1; else hi = m; }
+  return lo;
+}
+// O valor de v mais perto de alvo (empate: o de antes)
+static long maisPerto(const long *v, int n, long alvo) {
+  int lo = 0, hi = n - 1;
+  while (lo < hi) { int m = (lo + hi) / 2; if (v[m] < alvo) lo = m + 1; else hi = m; }
+  long depois = v[lo], antes = lo > 0 ? v[lo - 1] : depois;
+  return labs_(depois - alvo) < labs_(alvo - antes) ? depois : antes;
+}
+
+static int contar(const long *jan, int nj, const long *loc, int nl, double esc, long desl) {
+  int c = 0;
+  for (int i = 0; i < nj; i++) {
+    long esperado = arred((double)jan[i] * esc + (double)desl);
+    if (labs_(maisPerto(loc, nl, esperado) - esperado) <= TOLERANCIA_MS) c++;
+  }
+  return c;
+}
+
+static int cmpLong(const void *a, const void *b) { long x = *(const long *)a, y = *(const long *)b; return x < y ? -1 : x > y; }
+static int cmpDouble(const void *a, const void *b) { double x = *(const double *)a, y = *(const double *)b; return x < y ? -1 : x > y; }
+
+typedef struct { double esc; long desl; int encaixes; } Candidato;
+
+static int naJanela(const long *jan, int nj, const long *loc, int nl, long t_ms, int *votos, CleanTransf *out) {
+  Candidato cand[2 * NESCALAS]; int nc = 0;
+  const int NB = 2 * MEIO_BINS + 1;
+  for (int s = 0; s < NESCALAS; s++) {
+    double esc = ESCALAS[s];
+    memset(votos, 0, sizeof *votos * (size_t)NB);
+    int algum = 0;
+    for (int i = 0; i < nj; i++) {
+      double esc_r = (double)jan[i] * esc;
+      int de = limiteInf(loc, nl, arred(esc_r - MAX_DESLOC_MS)), ate = limiteInf(loc, nl, arred(esc_r + MAX_DESLOC_MS));
+      for (int k = de; k < ate; k++) {
+        long idx = arred(((double)loc[k] - esc_r) / BIN_MS) + MEIO_BINS;
+        if (idx >= 0 && idx < NB) { votos[idx]++; algum = 1; }
+      }
+    }
+    if (!algum) continue;
+#define NOTA(k) (votos[k] + ((k) > 0 ? votos[(k) - 1] : 0) + ((k) + 1 < NB ? votos[(k) + 1] : 0))
+    int topo = -1, notaTopo = -1;
+    for (int k = 0; k < NB; k++) { if (!votos[k]) continue; int n = NOTA(k); if (n > notaTopo) { notaTopo = n; topo = k; } }
+    int seg = -1, notaSeg = -1;
+    for (int k = 0; k < NB; k++) {
+      if (!votos[k] || (long)abs(k - topo) * BIN_MS <= 2000L) continue;
+      int n = NOTA(k); if (n > notaSeg) { notaSeg = n; seg = k; }
+    }
+#undef NOTA
+    int ks[2] = { topo, seg };
+    for (int j = 0; j < 2; j++) {
+      if (ks[j] < 0) continue;
+      long desl = (long)(ks[j] - MEIO_BINS) * BIN_MS;
+      cand[nc++] = (Candidato){ esc, desl, contar(jan, nj, loc, nl, esc, desl) };
+    }
+  }
+  if (!nc) return 0;
+  int w = 0;
+  for (int i = 1; i < nc; i++) if (cand[i].encaixes > cand[w].encaixes) w = i;
+  // Candidatos que poem a cena em outro lugar competem; quase a mesma razao no mesmo lugar concorda
+  double emW = cand[w].esc * (double)t_ms + (double)cand[w].desl;
+  int vice = 0;
+  for (int i = 0; i < nc; i++)
+    if (fabs(cand[i].esc * (double)t_ms + (double)cand[i].desl - emW) > 2000.0 && cand[i].encaixes > vice) vice = cand[i].encaixes;
+  int preciso = (int)((double)nj * MIN_PARTE); if (preciso < MIN_ENCAIXES) preciso = MIN_ENCAIXES;
+  if (cand[w].encaixes < preciso) return 0;
+  // Algumas falas se encaixam por acaso em qualquer deslocamento: a vantagem tem que sobrar
+  long vao = loc[nl - 1] - loc[0]; if (vao < 1) vao = 1;
+  double porFala = 2.0 * TOLERANCIA_MS * nl / (double)vao; if (porFala > 1.0) porFala = 1.0;
+  double acaso = nj * porFala, viceAcima = vice - acaso; if (viceAcima < 0) viceAcima = 0;
+  if (cand[w].encaixes - acaso < viceAcima * MIN_VANTAGEM) return 0;
+  // Refina com a mediana dos pares que se encaixaram
+  double *res = malloc(sizeof *res * (size_t)nj); int nr = 0;
+  if (!res) return 0;
+  for (int i = 0; i < nj; i++) {
+    double esperado = (double)jan[i] * cand[w].esc + (double)cand[w].desl;
+    double d = (double)maisPerto(loc, nl, arred(esperado)) - esperado;
+    if (fabs(d) <= TOLERANCIA_MS) res[nr++] = d;
+  }
+  qsort(res, (size_t)nr, sizeof *res, cmpDouble);
+  out->escala = cand[w].esc;
+  out->desloc_ms = cand[w].desl + (nr ? arred(res[nr / 2]) : 0);
+  free(res);
+  return 1;
+}
+
+static int mesmasFalas(const CleanRef *a, const CleanRef *b) {
+  if (a->n != b->n) return 0;
+  for (int i = 0; i < a->n; i++) if (a->falas[i].ini != b->falas[i].ini || a->falas[i].fim != b->falas[i].fim) return 0;
+  return 1;
+}
+
+int clean_transf_em(const CleanRef *local, const CleanRef *marcada, long t_ms, CleanTransf *out) {
+  if (!local || !marcada || !out) return 0;
+  if (mesmasFalas(local, marcada)) { out->escala = 1.0; out->desloc_ms = 0; return 1; }
+  if (local->n < MIN_FALAS_JANELA || marcada->n <= 0) return 0;
+  long *loc = malloc(sizeof *loc * (size_t)local->n), *jan = malloc(sizeof *jan * (size_t)marcada->n);
+  int *votos = malloc(sizeof *votos * (size_t)(2 * MEIO_BINS + 1)), achou = 0;
+  if (loc && jan && votos) {
+    for (int i = 0; i < local->n; i++) loc[i] = local->falas[i].ini;
+    qsort(loc, (size_t)local->n, sizeof *loc, cmpLong);
+    for (int j = 0; j < JANELAS && !achou; j++) {
+      int nj = 0;
+      for (int i = 0; i < marcada->n; i++) if (labs_(marcada->falas[i].ini - t_ms) <= JANELA_MS[j]) jan[nj++] = marcada->falas[i].ini;
+      if (nj < MIN_FALAS_JANELA) continue;
+      achou = naJanela(jan, nj, loc, local->n, t_ms, votos, out);
+    }
+  }
+  free(loc); free(jan); free(votos);
+  return achou;
+}
+
+int clean_transf_quadros(long dur_local_ms, long dur_marcada_ms, CleanTransf *out) {
+  if (dur_local_ms <= 0 || dur_marcada_ms <= 0 || !out) return 0;
+  double r = (double)dur_local_ms / (double)dur_marcada_ms;
+  for (int s = 1; s < NESCALAS; s++)
+    if (fabs(r - ESCALAS[s]) / ESCALAS[s] < TOL_QUADROS) { out->escala = ESCALAS[s]; out->desloc_ms = 0; return 1; }
+  return 0;
+}
