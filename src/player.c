@@ -5964,16 +5964,24 @@ static void cleanLeituraPasso(double folga, int sensivel) {
     }
     return;
   }
-  // Fase 2: a legenda mostrada, so depois que o AutoSync a acertou
+  // Fase 2: a legenda mostrada (qualquer idioma), como aparece na tela: com o atraso da pessoa e,
+  // quando o AutoSync a acertou, com o acerto. Sem legenda embutida o AutoSync nao tem com o que
+  // comparar, entao esperar por ele deixava as cenas nos tempos do servidor (O Exterminador,
+  // dono, 17/12/2026). Como o Nuvio Clean (addonTimeline): legenda de addon costuma ser feita
+  // para a versao; quando o AutoSync acertar, manda de novo.
   LegSyncVisao vs = legsync_visao(0);
-  if (vs.fase != LEGSYNC_ACEITA || sensivel || !duracaoReal) return;
+  if (sensivel || !duracaoReal) return;
+  int sincronizada = vs.fase == LEGSYNC_ACEITA;
   int atraso = legsync_offset_ms(legEstilo.atrasoMs);
-  long chave = (long)legenda_geracao() * 100003L + atraso;
+  long chave = ((long)legenda_geracao() * 100003L + atraso) * 2 + sincronizada;
   if (chave == cleanLegendaChave) return;
-  cleanLegendaChave = chave;
   LegendaDocumentoInfo info; memset(&info, 0, sizeof info);
   LegendaDocumento *doc = legenda_documento_ativo(legenda_geracao(), &info);
-  if (!doc) return;
+  if (!doc) return;   // sem legenda na tela (ou ainda baixando): tenta no proximo quadro
+  cleanLegendaChave = chave;
+  printf("[nuvioclean] this copy's timing from the shown subtitle (%s, delay %d ms)\n",
+         sincronizada ? "synced by AutoSync" : "not synced", atraso);
+  fflush(stdout);
   int n = (int)(duracaoSeg / 0.5f) + 1;
   cleanAmostra = malloc(sizeof *cleanAmostra * (size_t)n);
   if (cleanAmostra) {
@@ -5984,7 +5992,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
       cleanAmostra[i] = ultimo = v > ultimo ? v : ultimo;   // sempre crescente
     }
     cleanNAmostra = n;
-    cleanEnviarDoc(doc, "subtitle", cleanTelaDe);
+    cleanEnviarDoc(doc, sincronizada ? "subtitle-synced" : "subtitle", cleanTelaDe);
     free(cleanAmostra); cleanAmostra = NULL; cleanNAmostra = 0;
   }
   legenda_documento_liberar(doc);
