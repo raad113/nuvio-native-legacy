@@ -19,6 +19,7 @@
 #include "perfilcont.h"
 #include "psparede.h"
 #include "psestilos.h"
+#include "cleanpin.h"   // Nuvio Clean Legacy: a roda do PIN
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -191,7 +192,7 @@ static float animPin;            // 0..1: o veu e o teclado do PIN
 
 // Estado do PIN: -1 = nenhum perfil pedindo PIN.
 static char pin[PS_PIN_MAX + 1];
-static int pinFoco;              // indice na grade 3x4; ver PS_PIN_*
+static int pinLinha;             // Nuvio Clean Legacy: a linha da roda (cleanpinregras.c)
 static int pinErrado, pinRede;
 static float pinTremor;          // s left of the wrong-PIN shake (#289)
 static pthread_t fioPin;
@@ -801,7 +802,7 @@ void perfilsel_iniciar(void) {
   preparando = 0;
   pinDe = -1;
   pin[0] = 0;
-  pinFoco = PS_PIN_INICIO;
+  pinLinha = 0;
   pinErrado = 0;
   pinRede = 0;
   verificando = 0;
@@ -857,7 +858,7 @@ static void escolher(int i) {
   const ContaPerfil *p = perfis_item(i);
   switch (perfis_acao(i)) {
     case PERFIL_ACAO_PIN:
-      pinDe = i; pin[0] = 0; pinFoco = PS_PIN_INICIO; pinErrado = pinRede = 0;
+      pinDe = i; pin[0] = 0; pinLinha = 0; pinErrado = pinRede = 0;
       return;
     case PERFIL_ACAO_ENTRAR:
       if (p) perfis_definir_ativo(p->indice);
@@ -894,6 +895,22 @@ static void pinDigito(int digito) {
   if (z + 1 == PS_PIN_LEN) pinVerificar();
 }
 
+// Uma tecla da roda sobre o PIN digitado (o estado da roda e so a linha)
+static void pinRoda(int tecla) {
+  CpDial d; cp_iniciar(&d);
+  d.linha = pinLinha; d.n = (int)strlen(pin);
+  if (d.n > CP_PIN_LEN) d.n = CP_PIN_LEN;
+  memcpy(d.pin, pin, (size_t)d.n); d.pin[d.n] = 0;
+  int r = cp_tecla(&d, tecla);
+  pinLinha = d.linha;
+  if (r == CP_DIGITO || r == CP_COMPLETO) pinDigito(d.pin[d.n - 1] - '0');
+  else if (r == CP_APAGOU) { pin[strlen(pin) - 1] = 0; pinErrado = pinRede = 0; }
+  else if (r == CP_FECHAR) pinDe = -1;
+}
+static void pinTocar(int tecla, int b) {
+  if (pinDe >= 0 && pinDe == b && !verificando && !preparando) pinRoda(tecla);
+}
+
 static void eventoPin(SDL_Keycode k) {
   if (verificando) {
     if (k == SDLK_AC_BACK || k == SDLK_ESCAPE) {
@@ -902,34 +919,20 @@ static void eventoPin(SDL_Keycode k) {
     }
     return;
   }
-  if (k == SDLK_AC_BACK || k == SDLK_ESCAPE) {
-    if (pin[0]) { pin[strlen(pin) - 1] = 0; pinErrado = pinRede = 0; }
-    else pinDe = -1;
-    return;
-  }
-  // The remote's number keys type straight in, wherever the focus is.
+  // Nuvio Clean Legacy: a roda. Cima/baixo trocam a linha; esquerda, OK e direita entram o
+  // numero da esquerda, do meio e da direita; baixo no 7 8 9 entra 0; Voltar apaga um (vazio:
+  // fecha). As regras sao de cleanpinregras.c (testadas).
+  if (k == SDLK_AC_BACK || k == SDLK_ESCAPE) { pinRoda(CP_VOLTAR); return; }
+  // The remote's number keys type straight in.
   if (k >= SDLK_0 && k <= SDLK_9) { pinDigito((int)(k - SDLK_0)); return; }
   if (k >= SDLK_KP_1 && k <= SDLK_KP_9) { pinDigito((int)(k - SDLK_KP_1) + 1); return; }
   if (k == SDLK_KP_0) { pinDigito(0); return; }
   if (k == SDLK_BACKSPACE) { if (pin[0]) { pin[strlen(pin) - 1] = 0; pinErrado = pinRede = 0; } return; }
-  if (k == SDLK_LEFT) {
-    if (pinFoco % PS_TECLA_COLS > 0 && pinFoco - 1 != PS_PIN_VAZIO) pinFoco--;
-    return;
-  }
-  if (k == SDLK_RIGHT) { if (pinFoco % PS_TECLA_COLS < PS_TECLA_COLS - 1) pinFoco++; return; }
-  if (k == SDLK_UP)    { if (pinFoco >= PS_TECLA_COLS) pinFoco -= PS_TECLA_COLS; return; }
-  if (k == SDLK_DOWN)  {
-    if (pinFoco + PS_TECLA_COLS < PS_TECLA_COLS * PS_TECLA_LINS) {
-      pinFoco += PS_TECLA_COLS;
-      if (pinFoco == PS_PIN_VAZIO) pinFoco = PS_PIN_ZERO;   // "7" goes down to "0"
-    }
-    return;
-  }
-  if (k != SDLK_RETURN && k != SDLK_KP_ENTER) return;
-
-  if (pinFoco == PS_PIN_APAGAR) { if (pin[0]) pin[strlen(pin) - 1] = 0; return; }
-  if (pinFoco == PS_PIN_VAZIO) return;
-  pinDigito(pinFoco == PS_PIN_ZERO ? 0 : pinFoco + 1);
+  if (k == SDLK_UP) pinRoda(CP_CIMA);
+  else if (k == SDLK_DOWN) pinRoda(CP_BAIXO);
+  else if (k == SDLK_LEFT) pinRoda(CP_ESQ);
+  else if (k == SDLK_RIGHT) pinRoda(CP_DIR);
+  else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) pinRoda(CP_OK);
 }
 
 static void perfilFocar(int slot, int indice) {
@@ -947,12 +950,6 @@ static void perfilAtivar(int slot, int indice) {
     foco = slot;
     escolher(slot);
   }
-}
-static void pinFocar(int tecla, int b) {
-  (void)b;
-  if (pinDe >= 0 && !verificando && !preparando &&
-      tecla >= 0 && tecla < PS_TECLA_COLS * PS_TECLA_LINS && tecla != PS_PIN_VAZIO)
-    pinFoco = tecla;
 }
 static void perfisRetentar(int a, int b) {
   (void)a; (void)b;
@@ -1285,46 +1282,32 @@ static TxtLinha pinTitulo(const char *nome) {
 }
 
 static void desenhaPin(void) {
-  static const char *ROT[PS_TECLA_COLS * PS_TECLA_LINS] =
-    { "1","2","3", "4","5","6", "7","8","9", "","0","←" };
   const ContaPerfil *p = perfis_item(pinDe);
-  float largura = PS_TECLA_COLS * PS_TECLA + (PS_TECLA_COLS - 1) * PS_TECLA_GAP;
-  float x0 = (NV_TELA_W - largura) * 0.5f;
-  float y0 = 540.0f;
   float a = animPin;
-  int i;
-  size_t n = strlen(pin), mostrar;
+  size_t n = strlen(pin);
   // PIN e uma camada modal: toque no fundo nao pode escolher outro perfil.
   ponteiro_camada();
   ponteiro_alvo(0, 0, NV_TELA_W, NV_TELA_H, NULL, NULL, 0, 0);
 
+  // Nuvio Clean Legacy: o veu e mais leve que o do teclado antigo, para os cartazes do fundo
+  // aparecerem atraves do vidro da roda (como no Nuvio Clean)
   { GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-    gfx_cor(tela, 0.0f, 0.02f, 0.02f, 0.025f, 0.88f * a); }
+    gfx_cor(tela, 0.0f, 0.02f, 0.02f, 0.025f, 0.62f * a); }
   if (!p) return;
 
   // Quem esta sendo destravado, com a cara dele. Sem o avatar aqui o teclado
   // pode ser o de qualquer perfil, e num teclado numerico nao ha nada na tela
   // que diga de quem e a fechadura.
-  { GfxRect av = { (NV_TELA_W - 132.0f) * 0.5f, 176.0f, 132.0f, 132.0f };
+  { GfxRect av = { (NV_TELA_W - 132.0f) * 0.5f, 136.0f, 132.0f, 132.0f };
     disco(av, p, 1.0f, a, 1); }
 
   { TxtLinha l = pinTitulo(p->nome);
-    txt_desenhar_alpha(l, (NV_TELA_W - l.w) * 0.5f, 344.0f, a); }
+    txt_desenhar_alpha(l, (NV_TELA_W - l.w) * 0.5f, 300.0f, a); }
 
-  // Pontos, nunca os digitos: alguem passando na sala nao precisa ler o PIN.
-  // Discos e nao asteriscos — o '*' da fonte fica na ALTURA DAS MAIUSCULAS, ou
-  // seja flutuando no alto da linha, e a fila lia como sujeira em vez de senha.
-  mostrar = n > 4 ? n : 4;
-  if (mostrar > PS_PIN_MAX) mostrar = PS_PIN_MAX;
-  { float total = (float)mostrar * PS_PONTO_PASSO - (PS_PONTO_PASSO - PS_PONTO);
-    float px = (NV_TELA_W - total) * 0.5f;
-    // Wrong PIN: the dots shake sideways and settle (decaying sine, 0.4 s).
-    if (pinTremor > 0.0f) px += sinf(pinTremor * 50.0f) * 18.0f * (pinTremor / 0.40f);
-    size_t k;
-    for (k = 0; k < mostrar; k++) {
-      GfxRect d = { px + (float)k * PS_PONTO_PASSO, 434.0f, PS_PONTO, PS_PONTO };
-      gfx_rect(d, 0, GFX_DISCO, 0, 0, 0, 0, 1, 1, 1, (k < n ? 0.96f : 0.20f) * a);
-    } }
+  // As caixas do codigo: linhas brancas e pontos, nunca os numeros. Mudam na hora (sem anel nem
+  // cross-fade). PIN errado: tremem de lado e assentam (seno que decai, 0,4 s).
+  { float tremor = pinTremor > 0.0f ? sinf(pinTremor * 50.0f) * 18.0f * (pinTremor / 0.40f) : 0.0f;
+    cleanpin_caixas_desenhar((int)(n > CP_PIN_LEN ? CP_PIN_LEN : n), NV_TELA_W * 0.5f, 370.0f, tremor, a); }
 
   { const char *aviso = NULL;
     int cr = 236, cg = 108, cb = 108;
@@ -1333,32 +1316,13 @@ static void desenhaPin(void) {
     else if (pinErrado){ aviso = "PIN incorreto"; }
     if (aviso) {
       TxtLinha l = txt_linha(TXT_BODY, aviso, cr, cg, cb, 255);
-      txt_desenhar_alpha(l, (NV_TELA_W - l.w) * 0.5f, 486.0f, a);
+      txt_desenhar_alpha(l, (NV_TELA_W - l.w) * 0.5f, 444.0f, a);
     } }
 
-  for (i = 0; i < PS_TECLA_COLS * PS_TECLA_LINS; i++) {
-    int col = i % PS_TECLA_COLS, lin = i / PS_TECLA_COLS;
-    GfxRect r = { x0 + col * (PS_TECLA + PS_TECLA_GAP),
-                  y0 + lin * (PS_TECLA + PS_TECLA_GAP), PS_TECLA, PS_TECLA };
-    int f = (i == pinFoco && !verificando);
-    if (i == PS_PIN_VAZIO) continue;
-    if (pinDe >= 0 && !verificando && !preparando)
-      ponteiro_alvo(r.x, r.y, r.w, r.h, pinFocar, NULL, i, pinDe);
-    TxtLinha l;
-    // FOCO EM SUPERFICIE: fundo ESCURO (--focus-bg #303030) com texto branco e
-    // o anel de 4px por fora. Esta tela fazia o contrario — pilula branca com
-    // texto preto —, que e exatamente o padrao que a nota de NV_COR_FOCO em
-    // layout.h descreve como o errado e manda nao repetir.
-    if (f) {
-      gfx_cor(r, NV_RAIO_PILL, NV_COR_FOCO_R, NV_COR_FOCO_G, NV_COR_FOCO_B, a);
-      float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
-      gfx_anel_fora(r, NV_RAIO_PILL, 0.0f, NV_ANEL_FOCO, ar, ag, ab, a);
-    } else {
-      gfx_cor(r, NV_RAIO_PILL, 1.0f, 1.0f, 1.0f, 0.09f * a);
-    }
-    l = txt_linha(TXT_TITULO3, ROT[i], f ? 255 : 214, f ? 255 : 216, f ? 255 : 224, 255);
-    txt_desenhar_alpha(l, r.x + (r.w - l.w) * 0.5f, r.y + (r.h - l.h) * 0.5f, a);
-  }
+  // A roda. Depois do 4o numero ela some mas o lugar fica (nada pula na tela).
+  { CpDial d; cp_iniciar(&d); d.linha = pinLinha;
+    int livre = n < CP_PIN_LEN && !verificando && !preparando;
+    cleanpin_dial_desenhar(&d, NV_TELA_W * 0.5f, 690.0f, livre ? a : 0.0f, livre ? pinTocar : NULL, pinDe); }
 }
 
 void perfilsel_desenhar(Uint32 agora) {
@@ -1387,7 +1351,7 @@ void perfilsel_desenhar(Uint32 agora) {
     if (modo == PS_FUNDO_FILMES || modo == PS_FUNDO_LUZ || modo == PS_FUNDO_PROJETOR) {
       PSCena cena;
       montarCena(&cena, reduzida);
-      psestilos_desenhar(&cena, modo, a * (pinDe >= 0 ? 0.30f : 1.0f));
+      psestilos_desenhar(&cena, modo, a * (pinDe >= 0 ? 0.60f : 1.0f));
     } else {
       float cob = modo == PS_FUNDO_ARTE ? ambDesenhar(a) : 0.0f;
       // "Profile art": where the art does not cover (no art and no avatar, or
@@ -1397,9 +1361,9 @@ void perfilsel_desenhar(Uint32 agora) {
         PSCena cena;
         montarCena(&cena, reduzida);
         psestilos_desenhar(&cena, PS_FUNDO_LUZ,
-                           a * (1.0f - cob) * (pinDe >= 0 ? 0.30f : 1.0f));
+                           a * (1.0f - cob) * (pinDe >= 0 ? 0.60f : 1.0f));
       } else if (modo != PS_FUNDO_LISTRAS && modo != PS_FUNDO_ARTE && cob < 0.999f)
-        muralDesenhar(a * (1.0f - cob) * (pinDe >= 0 ? 0.30f : 1.0f), reduzida);
+        muralDesenhar(a * (1.0f - cob) * (pinDe >= 0 ? 0.60f : 1.0f), reduzida);
     } }
 
   { TxtLinha t = txt_linha(TXT_TITULO1, "Quem está assistindo?", 255, 255, 255, 255);

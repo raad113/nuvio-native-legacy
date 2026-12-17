@@ -8,6 +8,7 @@
 #include "montagem_cedo.c"
 #undef main
 #include "perfis.h"
+#include "cleanpinregras.h"   // Nuvio Clean Legacy: picker.inc has the wheel's key step
 #include <stdatomic.h>
 
 void fil_definir_perfil(int p) { (void)p; }

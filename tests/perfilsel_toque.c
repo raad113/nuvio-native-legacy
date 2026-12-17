@@ -2,6 +2,10 @@
 #include <assert.h>
 #include <unistd.h>
 #include "../src/perfilsel.c"
+#include "../src/cleanpinregras.c"   // Nuvio Clean Legacy: the PIN wheel rules
+// The wheel is drawn by cleanpin.c; this test only presses keys
+void cleanpin_caixas_desenhar(int n, float cx, float y, float t, float a) { (void)n; (void)cx; (void)y; (void)t; (void)a; }
+void cleanpin_dial_desenhar(const CpDial *d, float cx, float cy, float a, void (*alvo)(int, int), int b) { (void)d; (void)cx; (void)cy; (void)a; (void)alvo; (void)b; }
 
 static ContaPerfil ps[2] = {{.indice = 1}, {.indice = 2, .temPin = 1}};
 static int selecionado = 1, total = 2;
@@ -19,35 +23,33 @@ int main(void) {
   perfilFocar(1, 2); assert(foco == 1);
   perfilAtivar(1, 2); assert(pinDe == 1 && selecionado == 1 && !concluido);
   perfilAtivar(0, 1); assert(selecionado == 1 && pinDe == 1 && !concluido);
-  pinFocar(0, 1); eventoPin(SDLK_RETURN); assert(!strcmp(pin, "1"));
-  pinFocar(PS_PIN_ZERO, 1); eventoPin(SDLK_RETURN); assert(!strcmp(pin, "10"));
-  pinFocar(PS_PIN_APAGAR, 1); eventoPin(SDLK_RETURN); assert(!strcmp(pin, "1"));
-  verificando = 1; int anterior = pinFoco;
-  pinFocar(3, 1); assert(pinFoco == anterior);
-  verificando = 0; eventoPin(SDLK_ESCAPE); eventoPin(SDLK_ESCAPE); assert(pinDe == -1);
+  // Nuvio Clean Legacy: the wheel. It starts on 1 2 3; OK = middle, Left/Right = sides.
+  eventoPin(SDLK_LEFT); assert(!strcmp(pin, "1"));
+  eventoPin(SDLK_DOWN); eventoPin(SDLK_DOWN); assert(pinLinha == 2);
+  eventoPin(SDLK_DOWN); assert(!strcmp(pin, "10"));          // below 7 8 9: zero
+  eventoPin(SDLK_ESCAPE); assert(!strcmp(pin, "1"));         // Back deletes one
+  verificando = 1; pinTocar(CP_OK, 1); assert(!strcmp(pin, "1"));   // ignored while checking
+  verificando = 0; pinTocar(CP_DIR, 1); assert(!strcmp(pin, "19"));  // a tap on the right number
+  eventoPin(SDLK_ESCAPE); eventoPin(SDLK_ESCAPE); eventoPin(SDLK_ESCAPE); assert(pinDe == -1);
 
   // #289: no OK key; the 4th digit verifies by itself, number keys type.
-  perfilAtivar(1, 2); assert(pinDe == 1 && pinFoco == PS_PIN_INICIO);
+  perfilAtivar(1, 2); assert(pinDe == 1 && pinLinha == 0);
   eventoPin(SDLK_1); eventoPin(SDLK_KP_2); eventoPin(SDLK_3);
   assert(!strcmp(pin, "123") && !verificando && atomic_load(&verificacoes) == 0);
   eventoPin(SDLK_BACKSPACE); assert(!strcmp(pin, "12"));
   eventoPin(SDLK_3);
-  pinFocar(PS_PIN_ZERO, 1); eventoPin(SDLK_RETURN);   // 4th digit from the pad
+  eventoPin(SDLK_DOWN); eventoPin(SDLK_DOWN); eventoPin(SDLK_DOWN);   // 4th digit from the wheel: 0
   assert(verificando);
   for (int i = 0; i < 2000 && !atomic_load(&resultadoPin); i++) usleep(1000);
   assert(atomic_load(&verificacoes) == 1 && !strcmp(pinVisto, "1230"));
   assert(atomic_load(&resultadoPin) == -1);   // stub says wrong
   eventoPin(SDLK_5); assert(strlen(pin) <= PS_PIN_LEN);  // ignored while checking
   verificando = 0; atomic_store(&resultadoPin, 0); pin[0] = 0;
-  // The blank cell is never focusable: down from "7" lands on "0", left from
-  // "0" stays, and touch on it does nothing.
-  pinFoco = 6; eventoPin(SDLK_DOWN); assert(pinFoco == PS_PIN_ZERO);
-  eventoPin(SDLK_LEFT); assert(pinFoco == PS_PIN_ZERO);
-  pinFocar(PS_PIN_VAZIO, 1); assert(pinFoco == PS_PIN_ZERO);
-  eventoPin(SDLK_RIGHT); assert(pinFoco == PS_PIN_APAGAR);
-  eventoPin(SDLK_7); eventoPin(SDLK_RETURN); assert(pin[0] == 0);  // delete
-  eventoPin(SDLK_ESCAPE); assert(pinDe == -1);
-  puts("perfilsel #289: 4th digit verifies, number keys, no OK key, blank cell skipped");
+  // Up stops at 1 2 3; the wheel stays on its row after a number
+  eventoPin(SDLK_UP); eventoPin(SDLK_UP); eventoPin(SDLK_UP); assert(pinLinha == 0);
+  eventoPin(SDLK_DOWN); eventoPin(SDLK_RETURN); assert(!strcmp(pin, "5") && pinLinha == 1);
+  eventoPin(SDLK_ESCAPE); eventoPin(SDLK_ESCAPE); assert(pinDe == -1);
+  puts("perfilsel #289 + wheel: 4th digit verifies, number keys, rows, zero, Back");
   preparando = 1; perfilAtivar(0, 1); assert(!concluido);
   preparando = 0; perfilAtivar(0, 2); assert(!concluido); // alvo antigo/identidade trocada
   perfilAtivar(0, 1); assert(concluido && selecionado == 1);

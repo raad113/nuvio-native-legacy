@@ -39,7 +39,7 @@ gc=(-Wl,--gc-sections)
 if [ "$(uname -s)" = Darwin ]; then gc=(-Wl,-dead_strip); fi
 cc "${flags[@]}" tests/pinrows.c src/perfis.c src/jsw.c src/homeestado.c src/catalogo.c \
   src/progresso.c src/cwordem.c src/cotacat.c src/js.c src/metaprov.c src/colecoes.c \
-  src/redeurl.c src/catordem.c "${gc[@]}" -o "$work/test"
+  src/redeurl.c src/catordem.c src/cleanpinregras.c "${gc[@]}" -o "$work/test"
 result=0
 for scenario in plain switch boot; do
   mkdir "$work/$scenario"
