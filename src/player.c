@@ -5820,14 +5820,14 @@ static CleanItem cleanItens[CLEAN_ITENS_MAX];
 static int cleanN, cleanEstado = CLEAN_NADA;
 static int cleanCartao = -1, cleanFoco = 0;            // cena com o cartao aberto; 0 Pular, 1 Nao pular, 2 X
 static unsigned char cleanDispensada[CLEAN_ITENS_MAX];  // "Nao pular"/X nesta reproducao
-static int cleanMudo = 0, cleanAvisado = 0, cleanPausou = 0;
+static int cleanMudo = 0, cleanAvisado = 0, cleanPausou = 0, cleanContado = 0;
 static long cleanUltimoDestino = -1; static Uint32 cleanUltimoPuloEm = 0;
 static char cleanChave[96];
 
 static void cleanZerar(void) {
   cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
   memset(cleanDispensada, 0, sizeof cleanDispensada);
-  cleanAvisado = cleanPausou = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
+  cleanAvisado = cleanPausou = cleanContado = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
   if (cleanMudo) { video_volume(100); cleanMudo = 0; }
 }
 static void cleanIniciar(const char *imdb, int t, int e) {
@@ -5899,6 +5899,16 @@ static void cleanQuadro(void) {
     cleanAvisado = 1; player_toast(i18n("Não foi possível carregar os pulos: as cenas não serão puladas"), 6000u);
     // Perfil infantil: pausa uma vez, ate alguem apertar Play (regra do Nuvio Clean)
     if (infantil && !cleanPausou && tocando) { cleanPausou = 1; alternarTocando(); }
+  }
+  // Ao comecar: quantas cenas e palavras vieram (como o Nuvio Clean), uma vez por titulo
+  if (!cleanContado && (cleanEstado == CLEAN_OK || cleanEstado == CLEAN_SALVO)) {
+    int cenas = 0, palavras = 0;
+    for (int i = 0; i < cleanN; i++) { if (cleanItens[i].audio) palavras++; else cenas++; }
+    char nota[96];
+    if (cenas + palavras == 0) snprintf(nota, sizeof nota, "%s", i18n("Nuvio Clean · nenhuma cena marcada"));
+    else snprintf(nota, sizeof nota, i18n("Nuvio Clean · %d cenas · %d palavras"), cenas, palavras);
+    cleanContado = 1;
+    if (!cleanAvisado) player_toast(nota, 4000u);
   }
   if (cleanN <= 0) { if (cleanMudo) { video_volume(100); cleanMudo = 0; } cleanCartao = -1; return; }
   long pos = (long)(posSeg * 1000.0f), dur = (long)(duracaoSeg * 1000.0f), destino = 0;
