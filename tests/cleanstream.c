@@ -3,6 +3,7 @@
 //
 //   bash tests/cleanstream.sh
 #include "../src/cleanstream.h"
+#include "../src/cleanalinhar.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,7 +29,15 @@ static int resposta = 200;
 static const char *corpoResposta = "{\"skips\":[{\"startMs\":1000,\"endMs\":2000,\"channel\":\"both\"}],\"pending\":[]}";
 static char ultimaUrl[1024];
 static int atraso = 0;
+// /api/refs/<id> answers (NULL = 404); slow refs keep a placement run busy
+static const char *refId[4]; static char *refCorpo[4]; static int refsLentas = 0;
 static int buscar(const char *url, char **corpo, int *status) {
+  const char *r = strstr(url, "/api/refs/");
+  if (r) {
+    if (refsLentas) usleep(400000);
+    for (int i = 0; i < 4; i++) if (refId[i] && !strcmp(r + 10, refId[i]) && refCorpo[i]) { *status = 200; *corpo = strdup(refCorpo[i]); return 200; }
+    *status = 404; *corpo = NULL; return 404;
+  }
   snprintf(ultimaUrl, sizeof ultimaUrl, "%s", url);
   if (atraso) usleep(300000);
   *status = resposta; *corpo = resposta == 200 ? strdup(corpoResposta) : NULL;
@@ -119,6 +128,108 @@ static void ligado(void) {
   assert(cleanstream_ligado() == 1);
 }
 
+// --- stage 2a: lining up ---
+static CleanFala A[600], B[600];
+static int filmeA(void) {   // 600 lines, 2-5 s gaps, from 30 s
+  unsigned long x = 7; long t = 30000;
+  for (int i = 0; i < 600; i++) { x = x * 6364136223846793005UL + 1; A[i].ini = t; A[i].fim = t + 1000 + (long)((x >> 33) % 3000); t = A[i].fim + 300 + (long)((x >> 40) % 5000); }
+  return 600;
+}
+static char *refJson(const CleanFala *v, int n) {
+  char *j = malloc((size_t)n * 32 + 64); int k = sprintf(j, "{\"durationMs\":0,\"cues\":[");
+  for (int i = 0; i < n; i++) k += sprintf(j + k, "%s[%ld,%ld]", i ? "," : "", v[i].ini, v[i].fim);
+  sprintf(j + k, "]}");
+  return j;
+}
+static const char *TROIA =
+  "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"}],"
+  "\"pending\":[{\"startMs\":508509,\"endMs\":512512},{\"startMs\":903159,\"endMs\":931048}]}";
+static int esperarAlinhado(int antes) {
+  for (int i = 0; i < 300; i++) { int m = 0, a = cleanstream_alinhado(&m); if (a > antes) return a; usleep(10000); }
+  return -1;
+}
+static void enviarLocal(long d) {
+  int n = filmeA();
+  for (int i = 0; i < n; i++) { B[i].ini = A[i].ini + d; B[i].fim = A[i].fim + d; }
+  cleanstream_local(B, n, "embedded");
+}
+
+static void refs_e_local(void) {
+  CleanItem v[8]; int e;
+  int n = filmeA(); refId[0] = "8250fa053ad5fd8f"; refCorpo[0] = refJson(A, n);
+  corpoResposta = TROIA; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0);
+  esperar(v, 8, &e);
+  int a = esperarAlinhado(0); assert(a >= 1);        // a first run without this copy's times
+  assert(cleanstream_quer_local() == 1);
+  enviarLocal(30000);
+  assert(esperarAlinhado(a) > a);
+  int m = 0; cleanstream_alinhado(&m); assert(m >= 29600);
+  int k = cleanstream_itens(v, 8, &e); assert(k == 3);
+  for (int i = 0; i < 3; i++) assert(v[i].ini_ms >= 455374 + 29600 && (i || v[i].ini_ms <= 455374 + 30400));
+  char rel[4096]; assert(cleanstream_relato(rel, sizeof rel) > 0);
+  assert(strstr(rel, "borrowed") && strstr(rel, "fingerprint") && strstr(rel, "embedded"));
+  assert(!strstr(rel, "srv.example"));
+}
+
+static void local_titulo_velho(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = TROIA; resposta = 200; refsLentas = 1;
+  cleanstream_pedir("tt0332452", 0, 0);
+  esperar(v, 8, &e);
+  enviarLocal(30000);
+  corpoResposta = "{\"skips\":[{\"startMs\":100000,\"endMs\":104000}],\"pending\":[]}";
+  cleanstream_pedir("tt0000777", 0, 0);
+  refsLentas = 0;
+  esperar(v, 8, &e);
+  usleep(1200000);
+  int k = cleanstream_itens(v, 8, &e);
+  assert(k == 1 && v[0].ini_ms == 100000);
+  assert(cleanstream_quer_local() == 0);
+}
+
+static void ref_404(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"},"
+                  "{\"startMs\":2000000,\"endMs\":2004000,\"refId\":\"00000000000000ff\"}],\"pending\":[]}";
+  cleanstream_pedir("tt0000888", 0, 0);
+  esperar(v, 8, &e);
+  int a = esperarAlinhado(0);
+  enviarLocal(30000);
+  assert(esperarAlinhado(a) > a);
+  int k = cleanstream_itens(v, 8, &e);
+  assert(k == 2 && v[0].ini_ms > 480000 && v[1].ini_ms == 2000000);
+}
+
+static void aprendido_fica(void) {
+  CleanItem v[8]; int e;
+  dados_gravar("cleanstream-desloc.txt", "outra 500\nK1 -2000\n");
+  corpoResposta = "{\"skips\":[{\"startMs\":100000,\"endMs\":104000,\"refId\":\"00000000000000ff\"}],"
+                  "\"pending\":[{\"startMs\":400000,\"endMs\":404000}]}";
+  cleanstream_pedir("tt0000999", 0, 0);
+  cleanstream_copia("K1");
+  esperar(v, 8, &e);
+  int a = esperarAlinhado(0);
+  cleanstream_duracao(7000000);                       // a run that lines nothing up
+  esperarAlinhado(a);
+  int k = cleanstream_itens(v, 8, &e);
+  assert(k == 2 && v[0].ini_ms == 100000 && v[1].ini_ms == 398000);
+  char *f = dados_ler("cleanstream-desloc.txt");
+  assert(f && strstr(f, "K1 -2000") && strstr(f, "outra 500"));
+  free(f);
+  // A run that lines something up replaces it, newest first
+  corpoResposta = TROIA;
+  cleanstream_pedir("tt0332452", 0, 0);
+  cleanstream_copia("K1");
+  esperar(v, 8, &e);
+  a = esperarAlinhado(0);
+  enviarLocal(30000);
+  esperarAlinhado(a); usleep(100000);
+  f = dados_ler("cleanstream-desloc.txt");
+  assert(f && !strncmp(f, "K1 ", 3) && !strstr(f, "K1 -2000") && strstr(f, "outra 500"));
+  free(f);
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -126,6 +237,7 @@ int main(void) {
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
-  printf("ok: cleanstream (5 tests)\n");
+  refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica();
+  printf("ok: cleanstream (9 tests)\n");
   return 0;
 }

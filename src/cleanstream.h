@@ -10,6 +10,7 @@
 #define NV_CLEANSTREAM_H
 #include <stddef.h>
 #include "cleanregras.h"
+#include "cleanalinhar.h"
 
 enum { CLEAN_NADA, CLEAN_CARREGANDO, CLEAN_OK, CLEAN_SALVO, CLEAN_FALHOU, CLEAN_SEM_SERVIDOR };
 
@@ -28,5 +29,22 @@ int  cleanstream_tem_servidor(void);
 void cleanstream_definir_buscador(int (*f)(const char *url, char **corpo, int *status));
 void cleanstream_definir_base(const char *base);
 void cleanstream_definir_intervalo_ms(unsigned ms);
+
+// --- Stage 2a: por os itens nesta copia (cleanalinhar.c) ---
+// Depois de cleanstream_pedir (um titulo novo limpa tudo isto). Cada mudanca abaixo refaz o
+// posicionamento num fio; cleanstream_itens passa a dar os tempos desta copia.
+// 1 quando a lista tem item com impressao digital ou correcoes: vale ler as falas desta copia.
+int  cleanstream_quer_local(void);
+// As falas desta copia (copiadas); `fonte` "embedded" ou "subtitle". Menos de 50 = nenhuma.
+void cleanstream_local(const CleanFala *v, int n, const char *fonte);
+// A chave desta copia (um hash; nunca o link) para o deslocamento aprendido.
+void cleanstream_copia(const char *chave);
+// A duracao desta copia, quando conhecida.
+void cleanstream_duracao(long dur_ms);
+// Quantos posicionamentos ja foram publicados para este titulo (0 = os tempos do servidor);
+// *movido_ms = maior mudanca do ultimo.
+int  cleanstream_alinhado(int *movido_ms);
+// As linhas de registro do ultimo posicionamento (sem links nem endereco).
+int  cleanstream_relato(char *dst, size_t n);
 
 #endif

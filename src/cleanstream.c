@@ -1,6 +1,8 @@
 // Nuvio Clean Legacy: a lista de pulos do servidor. Ver cleanstream.h.
 #include "cleanstream.h"
 #include "dados.h"
+#include "cleanalinhar.h"
+#include <stdint.h>
 #include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -22,10 +24,24 @@
 #define CLEAN_LIGADO "cleanstream-ligado.txt"
 #define CLEAN_TENTATIVAS 9
 
+#define CLEAN_COR_MAX 32
+#define CLEAN_DESLOC "cleanstream-desloc.txt"
+#define CLEAN_DESLOC_MAX 300
+
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static unsigned geracao;
 static CleanItem itens[CLEAN_MAX];
 static int nItens, estado = CLEAN_NADA;
+// Stage 2a: a lista como veio (brutos) e o que ajuda a por cada item nesta copia. `itens`
+// e o resultado publicado. Tudo da geracao atual (um titulo novo limpa).
+static CleanItem brutos[CLEAN_MAX];
+static int nBrutos, nCor;
+static CleanCorrecao cors[CLEAN_COR_MAX];
+static CleanFala *localFalas; static int nLocal; static char localFonte[16];
+static long durLocal;
+static char chaveCopia[64]; static int temAprendido; static long aprendido;
+static int rodadas, movido;           // posicionamentos publicados nesta geracao; maior mudanca
+static char relato[4096];
 static char base[512] = NV_CLEANSTREAM_URL;
 static unsigned intervaloMs = 60000;
 #ifdef NV_CLEANSTREAM_TESTE
@@ -116,14 +132,21 @@ static void salvarLocked(const char *nome, const char *corpo) {
   free(novo); free(idx);
 }
 
-static void publicar(unsigned g, const CleanItem *v, int n, int e) {
+static void disparar(unsigned g);
+static void publicar(unsigned g, const CleanItem *v, int n, int e, const char *json) {
+  int vale_ = 0;
+  CleanCorrecao c[CLEAN_COR_MAX];
+  int nc = json ? clean_correcoes(json, c, CLEAN_COR_MAX) : 0;
   pthread_mutex_lock(&trava);
   if (g == geracao) {
     if (n > CLEAN_MAX) n = CLEAN_MAX;
-    if (n > 0) memcpy(itens, v, sizeof *v * (size_t)n);
-    nItens = n < 0 ? 0 : n; estado = e;
+    if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); memcpy(brutos, v, sizeof *v * (size_t)n); }
+    nItens = nBrutos = n < 0 ? 0 : n; estado = e;
+    nCor = nc; if (nc) memcpy(cors, c, sizeof *c * (size_t)nc);
+    vale_ = nBrutos > 0;
   }
   pthread_mutex_unlock(&trava);
+  if (vale_) disparar(g);
 }
 static int vale(unsigned g) { int v; pthread_mutex_lock(&trava); v = (g == geracao); pthread_mutex_unlock(&trava); return v; }
 
@@ -135,8 +158,8 @@ static int tentar(Pedido *p, CleanItem *v) {
   if (buscar) buscar(p->url, &corpo, &status);
   if (status >= 200 && status <= 299 && corpo) {
     int n = clean_extrair(corpo, v, CLEAN_MAX);
-    if (n >= 0) { salvar(p->nome, corpo); free(corpo); publicar(p->g, v, n, CLEAN_OK); return 1; }
-  } else if (status == 404) { free(corpo); publicar(p->g, v, 0, CLEAN_OK); return 1; }
+    if (n >= 0) { salvar(p->nome, corpo); publicar(p->g, v, n, CLEAN_OK, corpo); free(corpo); return 1; }
+  } else if (status == 404) { free(corpo); publicar(p->g, v, 0, CLEAN_OK, NULL); return 1; }
   free(corpo);
   return 0;
 }
@@ -148,10 +171,10 @@ static void *trabalhar(void *arg) {
   if (!tentar(p, v) && vale(p->g)) {
     char *salvo = dados_ler(p->nome);
     int n = salvo ? clean_extrair(salvo, v, CLEAN_MAX) : -1;
+    if (n >= 0) publicar(p->g, v, n, CLEAN_SALVO, salvo);
     free(salvo);
-    if (n >= 0) publicar(p->g, v, n, CLEAN_SALVO);
-    else {
-      publicar(p->g, v, 0, CLEAN_FALHOU);
+    if (n < 0) {
+      publicar(p->g, v, 0, CLEAN_FALHOU, NULL);
       for (int i = 0; i < CLEAN_TENTATIVAS && vale(p->g); i++) {
         usleep(intervaloMs * 1000u);
         if (!vale(p->g) || tentar(p, v)) break;
@@ -162,11 +185,197 @@ static void *trabalhar(void *arg) {
   return NULL;
 }
 
+// === STAGE 2a: POR CADA ITEM NESTA COPIA =====================================================
+static void limparGeracaoLocked(void) {
+  nBrutos = nCor = 0; free(localFalas); localFalas = NULL; nLocal = 0; localFonte[0] = 0;
+  durLocal = 0; chaveCopia[0] = 0; temAprendido = 0; aprendido = 0; rodadas = movido = 0; relato[0] = 0;
+}
+
+// Impressoes digitais baixadas nesta sessao (nunca mudam). Sem despejo: os ponteiros ficam validos.
+#define CLEAN_REFS_MAX 64
+static pthread_mutex_t travaRefs = PTHREAD_MUTEX_INITIALIZER;
+static struct { char id[17]; CleanRef ref; } refsCache[CLEAN_REFS_MAX];
+static int nRefsCache;
+static const CleanRef *obterRef(const char *b, const char *id) {
+  pthread_mutex_lock(&travaRefs);
+  for (int i = 0; i < nRefsCache; i++) if (!strcmp(refsCache[i].id, id)) { pthread_mutex_unlock(&travaRefs); return &refsCache[i].ref; }
+  pthread_mutex_unlock(&travaRefs);
+  char url[600]; size_t lb = strlen(b);
+  snprintf(url, sizeof url, "%.*s/api/refs/%s", (int)(lb && b[lb - 1] == '/' ? lb - 1 : lb), b, id);
+  char *corpo = NULL; int status = 0;
+  if (buscar) buscar(url, &corpo, &status);
+  CleanRef r; int ok = status >= 200 && status <= 299 && corpo && clean_ref_extrair(corpo, &r);
+  free(corpo);
+  if (!ok) return NULL;
+  const CleanRef *out = NULL;
+  pthread_mutex_lock(&travaRefs);
+  for (int i = 0; i < nRefsCache && !out; i++) if (!strcmp(refsCache[i].id, id)) out = &refsCache[i].ref;
+  if (!out && nRefsCache < CLEAN_REFS_MAX) { memcpy(refsCache[nRefsCache].id, id, 17); refsCache[nRefsCache].ref = r; out = &refsCache[nRefsCache++].ref; r.falas = NULL; }
+  pthread_mutex_unlock(&travaRefs);
+  free(r.falas);     // ja estava (outro fio baixou junto) ou cache cheio: esta copia sobra
+  return out;        // cache cheio: NULL (o item fica como no stage 1)
+}
+
+// Deslocamento aprendido por copia: "<chave> <ms>" por linha, o mais novo primeiro
+static pthread_mutex_t travaDesloc = PTHREAD_MUTEX_INITIALIZER;
+static int lerDesloc(const char *chave, long *ms) {
+  int achou = 0; size_t k = strlen(chave);
+  pthread_mutex_lock(&travaDesloc);
+  char *s = dados_ler(CLEAN_DESLOC), *resto = NULL;
+  for (char *l = s ? strtok_r(s, "\n", &resto) : NULL; l && !achou; l = strtok_r(NULL, "\n", &resto))
+    if (!strncmp(l, chave, k) && l[k] == ' ') { *ms = strtol(l + k + 1, NULL, 10); achou = 1; }
+  free(s);
+  pthread_mutex_unlock(&travaDesloc);
+  return achou;
+}
+static void gravarDesloc(const char *chave, long ms) {
+  size_t k = strlen(chave);
+  pthread_mutex_lock(&travaDesloc);
+  char *s = dados_ler(CLEAN_DESLOC), *resto = NULL;
+  size_t cap = k + 32 + (s ? strlen(s) : 0) + 1;
+  char *novo = malloc(cap);
+  if (novo) {
+    int n = snprintf(novo, cap, "%s %ld\n", chave, ms), linhas = 1;
+    for (char *l = s ? strtok_r(s, "\n", &resto) : NULL; l && linhas < CLEAN_DESLOC_MAX; l = strtok_r(NULL, "\n", &resto)) {
+      if (!*l || (!strncmp(l, chave, k) && l[k] == ' ')) continue;
+      n += snprintf(novo + n, cap - (size_t)n, "%s\n", l); linhas++;
+    }
+    dados_gravar(CLEAN_DESLOC, novo);
+    free(novo);
+  }
+  free(s);
+  pthread_mutex_unlock(&travaDesloc);
+}
+
+static const char *comoTexto(int c) {
+  switch (c) {
+    case CLEAN_COMO_DIGITAL: return "by fingerprint";
+    case CLEAN_COMO_CORRECAO: return "by shared correction";
+    case CLEAN_COMO_QUADROS: return "by frame rate";
+    case CLEAN_COMO_EMPRESTADO: return "borrowed from nearby scenes";
+    case CLEAN_COMO_APRENDIDO: return "shift learned last time";
+    default: return "not moved";
+  }
+}
+static void tempo(char *d, size_t n, long ms) { ms /= 1000; snprintf(d, n, "%ld:%02ld:%02ld", ms / 3600, ms / 60 % 60, ms % 60); }
+
+// Uma rodada de cada vez (travaPos); cada uma tira a foto do estado ao comecar, entao a ultima
+// usa o mais novo. So publica se o titulo ainda e o mesmo.
+static pthread_mutex_t travaPos = PTHREAD_MUTEX_INITIALIZER;
+static void posicionar(unsigned g) {
+  CleanItem *v = malloc(sizeof *v * CLEAN_MAX); unsigned char como[CLEAN_MAX];
+  CleanCorrecao c[CLEAN_COR_MAX]; CleanFala *loc = NULL; CleanRef local = { 0 };
+  char b[512], chave[64], fonte[16]; int n, nc, tem; long ap, dur;
+  if (!v) return;
+  pthread_mutex_lock(&trava);
+  if (g != geracao || nBrutos <= 0) { pthread_mutex_unlock(&trava); free(v); return; }
+  n = nBrutos; memcpy(v, brutos, sizeof *v * (size_t)n);
+  nc = nCor; memcpy(c, cors, sizeof *c * (size_t)nc);
+  if (nLocal > 0 && (loc = malloc(sizeof *loc * (size_t)nLocal))) { memcpy(loc, localFalas, sizeof *loc * (size_t)nLocal); local.falas = loc; local.n = nLocal; }
+  snprintf(b, sizeof b, "%s", base); snprintf(chave, sizeof chave, "%s", chaveCopia); snprintf(fonte, sizeof fonte, "%s", localFonte);
+  tem = temAprendido; ap = aprendido; dur = durLocal;
+  pthread_mutex_unlock(&trava);
+  // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez
+  CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX]; int nr = 0;
+  for (int i = 0; i < n + nc; i++) {
+    const char *id = i < n ? v[i].ref_id : c[i - n].ref_id;
+    int ja = !id[0];
+    for (int k = 0; k < nr && !ja; k++) ja = !strcmp(refs[k].ref_id, id);
+    if (!ja) { refs[nr].ref_id = id; refs[nr].ref = obterRef(b, id); nr++; }
+  }
+  CleanItem *orig = malloc(sizeof *orig * (size_t)n);
+  if (!orig) { free(v); free(loc); return; }
+  memcpy(orig, v, sizeof *v * (size_t)n);
+  long med = 0;
+  int alin = clean_posicionar(v, n, como, local.n ? &local : NULL, dur, refs, nr, c, nc, tem, ap, &med);
+  int mov = 0;
+  for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
+  char rel[sizeof relato]; int k = snprintf(rel, sizeof rel, "Align: this copy %s, %d fingerprint(s), %d correction(s), learned shift %s%ld ms\n",
+    local.n ? fonte : "no fingerprint", nr, nc, tem ? "" : "none ", tem ? ap : 0L);
+  if (local.n) k += snprintf(rel + k, sizeof rel - (size_t)k, "  this copy: %d lines\n", local.n);
+  for (int i = 0; i < n && i < 40 && k < (int)sizeof rel - 120; i++) {
+    char a[16], d[16]; tempo(a, sizeof a, orig[i].ini_ms); tempo(d, sizeof d, v[i].ini_ms);
+    k += snprintf(rel + k, sizeof rel - (size_t)k, "  %s %s -> %s (%s)\n", orig[i].audio ? "word" : "scene", a, d, comoTexto(como[i]));
+  }
+  pthread_mutex_lock(&trava);
+  if (g == geracao) {
+    memcpy(itens, v, sizeof *v * (size_t)n); nItens = n;
+    rodadas++; movido = mov; memcpy(relato, rel, sizeof rel);
+  }
+  pthread_mutex_unlock(&trava);
+  if (alin > 0 && chave[0] && vale(g)) gravarDesloc(chave, med);
+  free(orig); free(v); free(loc);
+}
+static void *posicionarFio(void *arg) {
+  unsigned g = (unsigned)(uintptr_t)arg;
+  pthread_mutex_lock(&travaPos);
+  if (vale(g)) posicionar(g);
+  pthread_mutex_unlock(&travaPos);
+  return NULL;
+}
+static void disparar(unsigned g) {
+  pthread_t fio;
+  if (pthread_create(&fio, NULL, posicionarFio, (void *)(uintptr_t)g) == 0) pthread_detach(fio);
+}
+static void dispararAtual(void) {
+  pthread_mutex_lock(&trava);
+  unsigned g = geracao; int tem = nBrutos > 0;
+  pthread_mutex_unlock(&trava);
+  if (tem) disparar(g);
+}
+
+int cleanstream_quer_local(void) {
+  pthread_mutex_lock(&trava);
+  int q = nCor > 0;
+  for (int i = 0; i < nBrutos && !q; i++) q = brutos[i].ref_id[0] != 0;
+  pthread_mutex_unlock(&trava);
+  return q;
+}
+void cleanstream_local(const CleanFala *v, int n, const char *fonte) {
+  CleanFala *c = NULL;
+  if (n >= CLEAN_REF_MIN_FALAS && v) {
+    if (n > CLEAN_REF_MAX_FALAS) n = CLEAN_REF_MAX_FALAS;
+    if ((c = malloc(sizeof *c * (size_t)n))) memcpy(c, v, sizeof *c * (size_t)n);
+  }
+  pthread_mutex_lock(&trava);
+  free(localFalas); localFalas = c; nLocal = c ? n : 0;
+  snprintf(localFonte, sizeof localFonte, "%s", fonte ? fonte : "");
+  pthread_mutex_unlock(&trava);
+  dispararAtual();
+}
+void cleanstream_copia(const char *chave) {
+  long ms = 0; int tem = chave && chave[0] && lerDesloc(chave, &ms);
+  pthread_mutex_lock(&trava);
+  snprintf(chaveCopia, sizeof chaveCopia, "%s", chave ? chave : "");
+  temAprendido = tem; aprendido = ms;
+  pthread_mutex_unlock(&trava);
+  dispararAtual();
+}
+void cleanstream_duracao(long dur_ms) {
+  pthread_mutex_lock(&trava);
+  int mudou = dur_ms != durLocal; durLocal = dur_ms;
+  pthread_mutex_unlock(&trava);
+  if (mudou) dispararAtual();
+}
+int cleanstream_alinhado(int *movido_ms) {
+  pthread_mutex_lock(&trava);
+  int r = rodadas; if (movido_ms) *movido_ms = movido;
+  pthread_mutex_unlock(&trava);
+  return r;
+}
+int cleanstream_relato(char *dst, size_t n) {
+  pthread_mutex_lock(&trava);
+  int k = snprintf(dst, n, "%s", relato);
+  pthread_mutex_unlock(&trava);
+  return k;
+}
+
 void cleanstream_pedir(const char *imdb, int t, int e) {
   Pedido *p = calloc(1, sizeof *p);
   if (!p) return;
   pthread_mutex_lock(&trava);
   p->g = ++geracao; nItens = 0;
+  limparGeracaoLocked();
   int ok = cleanstream_montar_url(p->url, sizeof p->url, base, imdb, t, e);
   estado = !base[0] ? CLEAN_SEM_SERVIDOR : ok ? CLEAN_CARREGANDO : CLEAN_NADA;
   pthread_mutex_unlock(&trava);
@@ -181,6 +390,7 @@ void cleanstream_pedir(const char *imdb, int t, int e) {
 void cleanstream_desligar(void) {
   pthread_mutex_lock(&trava);
   ++geracao; nItens = 0; estado = CLEAN_NADA;
+  limparGeracaoLocked();
   pthread_mutex_unlock(&trava);
 }
 
