@@ -27,13 +27,21 @@ Nuvio Clean on Reshaped solves this by comparing subtitle line times
    has no readable built-in text track, the subtitle being shown is used once
    AutoSync has synced it (its document's times as drawn, plus the viewer's
    subtitle delay). Neither = no local fingerprint; frame rate only.
-3. **Borrowing (the owner's choice).** A scene without a fingerprint that nothing
-   else placed takes the shift of the nearest scenes that were lined up. Unlike
-   Nuvio Clean, scenes lined up **by fingerprint count too**, and **one** lined-up
-   scene is enough (Nuvio Clean needed 3 placed scenes without fingerprints).
-   Between two lined-up scenes the shift is interpolated by time; before the
-   first or after the last, the nearest one's shift is used. Frame-rate-only
-   placements do not count as lined up.
+3. **Borrowing (the owner's choices, 17 December 2026).** An item without a
+   fingerprint that nothing else placed takes the shift of lined-up items (scenes
+   or word mutes lined up **by fingerprint or by a shared correction**; frame-rate
+   placements and borrowed ones never lend). **One** lined-up item is enough
+   (Nuvio Clean needed 3).
+   - Between two lined-up items (one before it, one after it), at any distance:
+     the shift is interpolated by time.
+   - Otherwise (only on one side): only when the nearest lined-up item is within
+     **10 minutes** (by the item's start times on the marked copy); then its shift.
+   - Farther than that with nothing on the other side: the item keeps stage 1's
+     placement (server time plus frame rate).
+   Troy (fingerprinted scene at 7:35; others at 8:28, 12:09, 12:31, 15:03, 15:38):
+   all five borrow. Tests cover: both sides far apart (interpolated), one side at
+   9:59 (borrows), one side at 10:01 (does not), frame-rate-only neighbours (no
+   borrowing).
 4. Shared timing corrections (`corrections` in the skip answer, each with an
    `offsetMs` and the `refId` of the copy it was made on) place scenes without a
    fingerprint as in Nuvio Clean's `corrected()`: the first correction whose copy
@@ -49,6 +57,19 @@ Nuvio Clean on Reshaped solves this by comparing subtitle line times
 7. Each lining-up writes a few log lines (this copy's source and line count, each
    scene's old and new time and how it was placed), the base for stage 5's sync
    report. No server address, link or key in them.
+
+## Settled after the review (builder's calls, marked as such)
+
+- **Word mutes** (`channel: "audio"`) are lined up exactly like scenes (fingerprint,
+  correction, frame rate, borrowing), can lend their shift, and count in the
+  learned-shift median and the 1 s note. (Call: Nuvio Clean treats them the same.)
+- **Learned shift**: used only for items without a fingerprint, as a plain offset
+  instead of the frame-rate factor, from the start of playback. When this
+  playback's lining up places at least one item, its result replaces the learned
+  shift (and is saved); when it places nothing (no readable track, network
+  failure, fingerprint not fetched), the learned shift stays in force and is not
+  overwritten. Items with a fingerprint never use it. (Call: a failed run must not
+  wipe out a shift that was right last time.)
 
 ## Non-goals
 
