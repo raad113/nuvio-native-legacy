@@ -24,3 +24,7 @@ keys (account, TMDB, Simkl, Trakt id) and the signing key (the owner's choice, D
 ## Stage 2a: lining scenes up (December 2026)
 
 Scenes are placed on the viewer's copy from subtitle line times: the built-in subtitle track is read slowly in the background (or the shown subtitle once AutoSync synced it), fingerprints come from the skip server (`/api/refs/<id>`), then shared corrections, frame rate, and borrowing from lined-up scenes (within 10 minutes, or between two at any distance). The shift found for a copy is kept on the TV for its next playback. Code: `src/cleanalinhar.c` (tested by `tests/cleanalinhar.sh`), `src/cleanstream.c`, the NUVIO CLEAN section of `src/player.c`.
+
+## New look (December 2026)
+
+Nuvio Clean's logo (Appearance > Logo do app, "Nuvio Clean", switched on once per TV), its opening animation with the Shimmer/Chime sound (`src/cleanabertura.c`, rules in `src/cleanaberturaregras.c`; Appearance > "Abertura Nuvio Clean" and "Som da abertura") and the round PIN wheel on the profile PIN (`src/cleanpin.c`, rules in `src/cleanpinregras.c`), over the profile screen's own poster background. Art: `python3 tools/nuvioclean_arte.py` (outputs committed).
