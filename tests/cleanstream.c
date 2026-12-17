@@ -160,6 +160,9 @@ static void refs_e_local(void) {
   corpoResposta = TROIA; resposta = 200;
   cleanstream_pedir("tt0332452", 0, 0);
   esperar(v, 8, &e);
+  usleep(100000);
+  assert(cleanstream_alinhado(NULL) == 0);             // #5: no run before this copy's length is known
+  cleanstream_duracao(9000000);
   int a = esperarAlinhado(0); assert(a >= 1);        // a first run without this copy's times
   assert(cleanstream_quer_local() == 1);
   enviarLocal(30000);
@@ -193,6 +196,7 @@ static void ref_404(void) {
   corpoResposta = "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"},"
                   "{\"startMs\":2000000,\"endMs\":2004000,\"refId\":\"00000000000000ff\"}],\"pending\":[]}";
   cleanstream_pedir("tt0000888", 0, 0);
+  cleanstream_duracao(9000000);
   esperar(v, 8, &e);
   int a = esperarAlinhado(0);
   enviarLocal(30000);
@@ -208,10 +212,9 @@ static void aprendido_fica(void) {
                   "\"pending\":[{\"startMs\":400000,\"endMs\":404000}]}";
   cleanstream_pedir("tt0000999", 0, 0);
   cleanstream_copia("K1");
-  esperar(v, 8, &e);
-  int a = esperarAlinhado(0);
   cleanstream_duracao(7000000);                       // a run that lines nothing up
-  esperarAlinhado(a);
+  esperar(v, 8, &e);
+  esperarAlinhado(0);
   int k = cleanstream_itens(v, 8, &e);
   assert(k == 2 && v[0].ini_ms == 100000 && v[1].ini_ms == 398000);
   char *f = dados_ler("cleanstream-desloc.txt");
@@ -221,13 +224,54 @@ static void aprendido_fica(void) {
   corpoResposta = TROIA;
   cleanstream_pedir("tt0332452", 0, 0);
   cleanstream_copia("K1");
+  cleanstream_duracao(9000000);
   esperar(v, 8, &e);
-  a = esperarAlinhado(0);
+  int a = esperarAlinhado(0);
   enviarLocal(30000);
   esperarAlinhado(a); usleep(100000);
   f = dados_ler("cleanstream-desloc.txt");
   assert(f && !strncmp(f, "K1 ", 3) && !strstr(f, "K1 -2000") && strstr(f, "outra 500"));
   free(f);
+}
+
+// #1/#2: a new copy (source switch) drops the old copy's line times, length and key
+static void nova_copia(void) {
+  CleanItem v[8]; int e;
+  int n = filmeA(); refId[0] = "8250fa053ad5fd8f"; free(refCorpo[0]); refCorpo[0] = refJson(A, n);
+  corpoResposta = TROIA;
+  cleanstream_pedir("tt0332452", 0, 0);
+  cleanstream_copia("C1"); cleanstream_duracao(9000000);
+  esperar(v, 8, &e);
+  int a = esperarAlinhado(0);
+  enviarLocal(30000);
+  a = esperarAlinhado(a);
+  cleanstream_itens(v, 8, &e); assert(v[0].ini_ms > 480000);
+  cleanstream_nova_copia("C2");
+  cleanstream_duracao(9000000);
+  a = esperarAlinhado(a);
+  cleanstream_itens(v, 8, &e);
+  assert(v[0].ini_ms == 455374);                       // the old copy's times no longer apply
+}
+// #3: more than 64 fingerprints in one app session still line up
+static void muitas_impressoes(void) {
+  CleanItem v[8]; int e; char id[17], corpo[256], t[16];
+  int n = filmeA(); free(refCorpo[0]); refCorpo[0] = refJson(A, n);
+  for (int i = 0; i < 70; i++) {
+    snprintf(id, sizeof id, "%016x", 0x1000 + i);
+    refId[0] = id;
+    snprintf(corpo, sizeof corpo, "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"%s\"}],\"pending\":[]}", id);
+    corpoResposta = corpo;
+    snprintf(t, sizeof t, "tt%07d", 2000 + i);
+    cleanstream_pedir(t, 0, 0);
+    cleanstream_duracao(9000000);
+    esperar(v, 8, &e);
+    int a = esperarAlinhado(0);
+    enviarLocal(30000);
+    assert(esperarAlinhado(a) > a);
+    cleanstream_itens(v, 8, &e);
+    if (v[0].ini_ms < 480000) { fprintf(stderr, "title %d not lined up\n", i); assert(0); }
+  }
+  refId[0] = "8250fa053ad5fd8f";
 }
 
 int main(void) {
@@ -237,7 +281,7 @@ int main(void) {
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
-  refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica();
-  printf("ok: cleanstream (9 tests)\n");
+  refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes();
+  printf("ok: cleanstream (11 tests)\n");
   return 0;
 }

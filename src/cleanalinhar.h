@@ -33,14 +33,16 @@ typedef struct { char ref_id[17]; long desloc_ms; } CleanCorrecao;   // correcao
 typedef struct { const char *ref_id; const CleanRef *ref; } CleanRefDe; // ref NULL = nao baixada
 // Emprestimo de um lado so: ate 10 min da cena alinhada mais perto (pelo inicio na copia marcada)
 #define CLEAN_EMPRESTA_MAX_MS 600000L
+#define CLEAN_SEM_MEDIANA (-2147483647L)
 
 // Reescreve v[i].ini_ms/fim_ms com os tempos desta copia e diz como em como[i]. Com
 // impressao digital: pelas falas, senao por quadros (ref->dur_ms ou v.dur_ms), senao igual.
-// Sem: correcao compartilhada cuja copia se alinha com esta, depois o deslocamento aprendido
-// (so quando nada se alinhou nesta vez), quadros, emprestimo (entre dois alinhados a qualquer
+// Sem: correcao compartilhada cuja copia se alinha com esta, quadros, depois o deslocamento
+// aprendido (so quando nada se alinhou nesta vez), emprestimo (entre dois alinhados a qualquer
 // distancia; de um lado so ate 10 min). Emprestam so os alinhados por falas ou correcao.
 // Inicio >= 0, fim >= inicio + 500. Devolve quantos se alinharam (DIGITAL + CORRECAO); com
-// algum, *mediana_ms = mediana do deslocamento dos itens sem impressao digital.
+// algum, *mediana_ms = mediana do deslocamento dos itens sem impressao digital (sem nenhum
+// desses: CLEAN_SEM_MEDIANA). Item sem durationMs usa a primeira duracao conhecida da lista.
 int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *local, long dur_local_ms,
                      const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
                      int tem_aprendido, long aprendido_ms, long *mediana_ms);

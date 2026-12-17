@@ -177,14 +177,16 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
   Emprestador *emp = malloc(sizeof *emp * (size_t)n);
   if (!ini0 || !fim0 || !emp) { free(ini0); free(fim0); free(emp); return 0; }
   int alinhados = 0, nemp = 0;
-  for (int i = 0; i < n; i++) { ini0[i] = v[i].ini_ms; fim0[i] = v[i].fim_ms; como[i] = CLEAN_COMO_NADA; }
+  long durLista = 0;   // itens sem durationMs usam a da lista (como o stage 1 fazia)
+  for (int i = 0; i < n; i++) { ini0[i] = v[i].ini_ms; fim0[i] = v[i].fim_ms; como[i] = CLEAN_COMO_NADA; if (!durLista) durLista = v[i].dur_ms; }
+  if (mediana_ms) *mediana_ms = CLEAN_SEM_MEDIANA;
   // 1. Com impressao digital
   for (int i = 0; i < n; i++) {
     if (!v[i].ref_id[0]) continue;
     const CleanRef *r = acharRef(refs, nrefs, v[i].ref_id);
     CleanTransf t;
     if (local && r && clean_transf_em(local, r, ini0[i], &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_DIGITAL; }
-    else if (clean_transf_quadros(dur_local_ms, r && r->dur_ms > 0 ? r->dur_ms : v[i].dur_ms, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; }
+    else if (clean_transf_quadros(dur_local_ms, r && r->dur_ms > 0 ? r->dur_ms : v[i].dur_ms ? v[i].dur_ms : durLista, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; }
   }
   // 2. Sem: correcao compartilhada
   for (int i = 0; i < n && local; i++) {
@@ -204,8 +206,8 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
   for (int i = 0; i < n; i++) {
     if (v[i].ref_id[0] || como[i] != CLEAN_COMO_NADA) continue;
     CleanTransf t;
+    if (clean_transf_quadros(dur_local_ms, v[i].dur_ms ? v[i].dur_ms : durLista, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; continue; }
     if (!alinhados && tem_aprendido) { deslocar(&v[i], aprendido_ms, ini0[i], fim0[i]); como[i] = CLEAN_COMO_APRENDIDO; continue; }
-    if (clean_transf_quadros(dur_local_ms, v[i].dur_ms, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; continue; }
     if (!nemp) continue;
     long x = ini0[i];
     const Emprestador *antes = NULL, *depois = NULL;

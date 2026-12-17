@@ -41,6 +41,7 @@ static CleanFala *localFalas; static int nLocal; static char localFonte[16];
 static long durLocal;
 static char chaveCopia[64]; static int temAprendido; static long aprendido;
 static int rodadas, movido;           // posicionamentos publicados nesta geracao; maior mudanca
+static unsigned versaoBase;           // muda a cada lista nova ou copia nova: rodada velha nao publica
 static char relato[4096];
 static char base[512] = NV_CLEANSTREAM_URL;
 static unsigned intervaloMs = 60000;
@@ -142,6 +143,7 @@ static void publicar(unsigned g, const CleanItem *v, int n, int e, const char *j
     if (n > CLEAN_MAX) n = CLEAN_MAX;
     if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); memcpy(brutos, v, sizeof *v * (size_t)n); }
     nItens = nBrutos = n < 0 ? 0 : n; estado = e;
+    rodadas = 0; versaoBase++;        // tempos do servidor de novo ate a proxima rodada
     nCor = nc; if (nc) memcpy(cors, c, sizeof *c * (size_t)nc);
     vale_ = nBrutos > 0;
   }
@@ -196,6 +198,17 @@ static void limparGeracaoLocked(void) {
 static pthread_mutex_t travaRefs = PTHREAD_MUTEX_INITIALIZER;
 static struct { char id[17]; CleanRef ref; } refsCache[CLEAN_REFS_MAX];
 static int nRefsCache;
+static unsigned refsGeracao;
+// Uma rodada por vez (travaPos) e os ponteiros so vivem dentro dela: a cada titulo novo o
+// cache recomeca, entao ele nunca enche numa sessao longa.
+static void refsNovoTitulo(unsigned g) {
+  pthread_mutex_lock(&travaRefs);
+  if (refsGeracao != g) {
+    for (int i = 0; i < nRefsCache; i++) free(refsCache[i].ref.falas);
+    nRefsCache = 0; refsGeracao = g;
+  }
+  pthread_mutex_unlock(&travaRefs);
+}
 static const CleanRef *obterRef(const char *b, const char *id) {
   pthread_mutex_lock(&travaRefs);
   for (int i = 0; i < nRefsCache; i++) if (!strcmp(refsCache[i].id, id)) { pthread_mutex_unlock(&travaRefs); return &refsCache[i].ref; }
@@ -265,17 +278,21 @@ static pthread_mutex_t travaPos = PTHREAD_MUTEX_INITIALIZER;
 static void posicionar(unsigned g) {
   CleanItem *v = malloc(sizeof *v * CLEAN_MAX); unsigned char como[CLEAN_MAX];
   CleanCorrecao c[CLEAN_COR_MAX]; CleanFala *loc = NULL; CleanRef local = { 0 };
-  char b[512], chave[64], fonte[16]; int n, nc, tem; long ap, dur;
+  char b[512], chave[64], fonte[16]; int n, nc, tem; long ap, dur; unsigned ver;
   if (!v) return;
   pthread_mutex_lock(&trava);
-  if (g != geracao || nBrutos <= 0) { pthread_mutex_unlock(&trava); free(v); return; }
+  // Sem a duracao desta copia nao ha quadros: o player segue com os tempos do servidor e a
+  // escala do stage 1 ate ela chegar (cleanstream_duracao refaz a rodada)
+  if (g != geracao || nBrutos <= 0 || durLocal <= 0) { pthread_mutex_unlock(&trava); free(v); return; }
+  ver = versaoBase;
   n = nBrutos; memcpy(v, brutos, sizeof *v * (size_t)n);
   nc = nCor; memcpy(c, cors, sizeof *c * (size_t)nc);
   if (nLocal > 0 && (loc = malloc(sizeof *loc * (size_t)nLocal))) { memcpy(loc, localFalas, sizeof *loc * (size_t)nLocal); local.falas = loc; local.n = nLocal; }
   snprintf(b, sizeof b, "%s", base); snprintf(chave, sizeof chave, "%s", chaveCopia); snprintf(fonte, sizeof fonte, "%s", localFonte);
   tem = temAprendido; ap = aprendido; dur = durLocal;
   pthread_mutex_unlock(&trava);
-  // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez
+  // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez por titulo
+  refsNovoTitulo(g);
   CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX]; int nr = 0;
   for (int i = 0; i < n + nc; i++) {
     const char *id = i < n ? v[i].ref_id : c[i - n].ref_id;
@@ -298,12 +315,12 @@ static void posicionar(unsigned g) {
     k += snprintf(rel + k, sizeof rel - (size_t)k, "  %s %s -> %s (%s)\n", orig[i].audio ? "word" : "scene", a, d, comoTexto(como[i]));
   }
   pthread_mutex_lock(&trava);
-  if (g == geracao) {
+  if (g == geracao && ver == versaoBase) {
     memcpy(itens, v, sizeof *v * (size_t)n); nItens = n;
     rodadas++; movido = mov; memcpy(relato, rel, sizeof rel);
   }
   pthread_mutex_unlock(&trava);
-  if (alin > 0 && chave[0] && vale(g)) gravarDesloc(chave, med);
+  if (alin > 0 && med != CLEAN_SEM_MEDIANA && chave[0] && vale(g)) gravarDesloc(chave, med);
   free(orig); free(v); free(loc);
 }
 static void *posicionarFio(void *arg) {
@@ -350,6 +367,16 @@ void cleanstream_copia(const char *chave) {
   temAprendido = tem; aprendido = ms;
   pthread_mutex_unlock(&trava);
   dispararAtual();
+}
+void cleanstream_nova_copia(const char *chave) {
+  long ms = 0; int tem = chave && chave[0] && lerDesloc(chave, &ms);
+  pthread_mutex_lock(&trava);
+  free(localFalas); localFalas = NULL; nLocal = 0; localFonte[0] = 0; durLocal = 0;
+  snprintf(chaveCopia, sizeof chaveCopia, "%s", chave ? chave : "");
+  temAprendido = tem; aprendido = ms;
+  if (nBrutos > 0) memcpy(itens, brutos, sizeof *itens * (size_t)nBrutos);
+  nItens = nBrutos; rodadas = movido = 0; relato[0] = 0; versaoBase++;
+  pthread_mutex_unlock(&trava);
 }
 void cleanstream_duracao(long dur_ms) {
   pthread_mutex_lock(&trava);

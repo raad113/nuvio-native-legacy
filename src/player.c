@@ -5854,6 +5854,7 @@ static int cleanLeituraFase;            // 0 esperando, 1 lendo a embutida, 2 us
 static Uint32 cleanLeituraDesde;
 static long cleanLegendaChave = -1;     // a legenda mostrada ja enviada (geracao e atraso)
 static int cleanAlinhadoVisto, cleanNotou, cleanDurEnviada;
+static uint64_t cleanUrlVista;          // hash do link em uso: outro link = outra copia
 
 // A chave desta copia para o deslocamento aprendido: hash do titulo e do nome do arquivo
 // (o ultimo pedaco do link, sem a consulta). So o hash sai daqui.
@@ -5876,11 +5877,8 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
   cleanAlinhadoVisto = cleanNotou = cleanDurEnviada = 0;
-  if (cleanstream_ligado()) {
-    cleanstream_pedir(imdb, t, e);
-    char copia[24]; cleanChaveCopia(copia, sizeof copia, chave, comVideo ? video_url_atual() : "");
-    cleanstream_copia(copia);
-  } else cleanstream_desligar();
+  cleanUrlVista = 0;   // a chave da copia sai quando a fonte comecar (cleanLeituraPasso)
+  if (cleanstream_ligado()) cleanstream_pedir(imdb, t, e); else cleanstream_desligar();
 }
 static void cleanParar(void) {
   if (cleanLeitor) legref_cancelar(cleanLeitor);
@@ -5916,7 +5914,23 @@ static double cleanTelaDe(double s) {
 }
 
 static void cleanLeituraPasso(double folga, int sensivel) {
-  if (!cleanChave[0] || !cleanstream_ligado() || cleanLeituraFase == 3) return;
+  if (!cleanChave[0] || !cleanstream_ligado()) return;
+  // A fonte que toca define a copia: na primeira vez e a cada troca de fonte (outra copia do
+  // mesmo titulo), esquece as falas, a duracao e o resultado da anterior e le de novo
+  { const char *u = comVideo ? video_url_atual() : NULL;
+    if (u && u[0]) {
+      uint64_t h = 1469598103934665603ULL;
+      for (const char *p = u; *p; p++) { h ^= (unsigned char)*p; h *= 1099511628211ULL; }
+      if (h != cleanUrlVista) {
+        cleanUrlVista = h;
+        char copia[24]; cleanChaveCopia(copia, sizeof copia, cleanChave, u);
+        cleanstream_nova_copia(copia);
+        if (cleanLeitor) legref_cancelar(cleanLeitor);
+        cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
+        cleanDurEnviada = 0; cleanAlinhadoVisto = 0;
+      }
+    } }
+  if (!cleanUrlVista || cleanLeituraFase == 3) { if (cleanUrlVista && duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); } return; }
   if (duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); }
   if (cleanLeituraFase == 0) {
     if (!cleanstream_quer_local()) return;

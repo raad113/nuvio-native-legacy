@@ -158,9 +158,11 @@ static void um_lado_fora(void) { um_lado(700001, 0); }
 static void quadros_nao_empresta(void) {
   long durMarcada = 7200000L, durLocal = (long)(durMarcada * 23.976 / 25.0);
   CleanItem v[2] = { item(100000, 104000, REF1), item(400000, 404000, 0) };
-  v[0].dur_ms = durMarcada;
+  // The marked copy's length comes only with the fingerprint (no item has its own), so the
+  // item without one has no frame rate of its own and could only borrow
+  CleanRef so = { NULL, 0, durMarcada };
   unsigned char como[2]; long med = 0;
-  CleanRefDe refs[1] = { { REF1, NULL } };   // fingerprint not fetched
+  CleanRefDe refs[1] = { { REF1, &so } };
   assert(clean_posicionar(v, 2, como, NULL, durLocal, refs, 1, NULL, 0, 0, 0, &med) == 0);
   assert(como[0] == CLEAN_COMO_QUADROS && como[1] == CLEAN_COMO_NADA && v[1].ini_ms == 400000);
 }
@@ -229,11 +231,38 @@ static void ler_ref(void) {
   assert(clean_ref_extrair("not json", &r) == 0);
 }
 
+// --- Final review fixes ---
+static void quadros_sem_duracao_propria(void) {        // #4: the list's known length covers items without one
+  long durMarcada = 7200000L, durLocal = (long)(durMarcada * 23.976 / 25.0);
+  CleanItem v[2] = { item(100000, 104000, 0), item(400000, 404000, 0) };
+  v[0].dur_ms = durMarcada;
+  unsigned char como[2]; long med = 0;
+  clean_posicionar(v, 2, como, NULL, durLocal, NULL, 0, NULL, 0, 0, 0, &med);
+  assert(como[0] == CLEAN_COMO_QUADROS && como[1] == CLEAN_COMO_QUADROS);
+  assert(v[1].ini_ms == clean_transf_aplicar((CleanTransf){ 23.976 / 25.0, 0 }, 400000));
+}
+static void aprendido_depois_de_quadros(void) {        // #6: frame rate wins over the learned shift
+  long durMarcada = 7200000L, durLocal = (long)(durMarcada * 23.976 / 25.0);
+  CleanItem v[1] = { item(400000, 404000, 0) }; v[0].dur_ms = durMarcada;
+  unsigned char como[1]; long med = 0;
+  clean_posicionar(v, 1, como, NULL, durLocal, NULL, 0, NULL, 0, 1, -2000, &med);
+  assert(como[0] == CLEAN_COMO_QUADROS);
+}
+static void sem_mediana_sem_itens_livres(void) {       // #6: nothing without a fingerprint = no median
+  CleanRef m, l; copias(30000, &m, &l);
+  CleanRefDe refs[1] = { { REF1, &m } };
+  CleanItem v[1] = { item(455374, 459374, REF1) };
+  unsigned char como[1]; long med = 12345;
+  assert(clean_posicionar(v, 1, como, &l, 0, refs, 1, NULL, 0, 0, 0, &med) == 1);
+  assert(med == CLEAN_SEM_MEDIANA);
+}
+
 int main(void) {
+  quadros_sem_duracao_propria(); aprendido_depois_de_quadros(); sem_mediana_sem_itens_livres();
   ler_correcoes(); ler_ref();
   troia(); entre_dois(); um_lado_dentro(); um_lado_fora(); quadros_nao_empresta(); aprendido();
   correcao(); limites(); palavras();
   outra_versao(); outro_arquivo_de_legenda(); outro_filme(); mesma_copia(); poucas_falas(); quadros();
-  printf("ok: cleanalinhar (17 tests)\n");
+  printf("ok: cleanalinhar (20 tests)\n");
   return 0;
 }

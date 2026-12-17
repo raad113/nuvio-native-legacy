@@ -39,6 +39,9 @@ int  cleanstream_quer_local(void);
 void cleanstream_local(const CleanFala *v, int n, const char *fonte);
 // A chave desta copia (um hash; nunca o link) para o deslocamento aprendido.
 void cleanstream_copia(const char *chave);
+// Outra fonte do mesmo titulo: esquece as falas, a duracao e o resultado da copia anterior
+// (volta aos tempos do servidor) e passa a usar `chave`.
+void cleanstream_nova_copia(const char *chave);
 // A duracao desta copia, quando conhecida.
 void cleanstream_duracao(long dur_ms);
 // Quantos posicionamentos ja foram publicados para este titulo (0 = os tempos do servidor);
