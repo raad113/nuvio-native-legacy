@@ -1,5 +1,8 @@
 # New look: Nuvio Clean logo, opening animation and PIN wheel (Nuvio Clean Legacy)
 
+**Changed 17 December 2026 (the owner):** the original legacy logo, launcher icon and banner
+stay the default; Nuvio Clean's logo is a choice in Appearance > Logo do app.
+
 ## Why
 
 The owner wants the legacy fork to look like Nuvio Clean: the same logo, the same opening

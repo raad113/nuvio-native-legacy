@@ -105,10 +105,7 @@ def logos():
     marca.save(os.path.join(MARCAS, "logo-nuvioclean-marca.png"))
 
 def android():
-    ic = Image.open(os.path.join(RES, "mipmap-xxxhdpi", "ic_launcher.png")).convert("RGB").resize((192, 192), Image.LANCZOS)
-    ic.save(os.path.join(ANDROID, "mipmap-nodpi", "ic_launcher.png"))
-    bn = Image.open(os.path.join(RES, "drawable-nodpi", "tv_banner.png")).convert("RGBA").resize((320, 180), Image.LANCZOS)
-    bn.save(os.path.join(ANDROID, "drawable-nodpi", "banner.png"))
+    # The launcher icon and banner stay the legacy app's own (the owner's choice, 17 December 2026)
     raw = os.path.join(ANDROID, "raw"); os.makedirs(raw, exist_ok=True)
     for f in ("nuvio_clean_opening.ogg", "nuvio_clean_welcome.ogg"):
         with open(os.path.join(RES, "raw", f), "rb") as i, open(os.path.join(raw, f), "wb") as o:

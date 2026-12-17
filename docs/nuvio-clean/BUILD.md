@@ -27,4 +27,4 @@ Scenes are placed on the viewer's copy from subtitle line times: the built-in su
 
 ## New look (December 2026)
 
-Nuvio Clean's logo (Appearance > Logo do app, "Nuvio Clean", switched on once per TV), its opening animation with the Shimmer/Chime sound (`src/cleanabertura.c`, rules in `src/cleanaberturaregras.c`; Appearance > "Abertura Nuvio Clean" and "Som da abertura") and the round PIN wheel on the profile PIN (`src/cleanpin.c`, rules in `src/cleanpinregras.c`), over the profile screen's own poster background. Art: `python3 tools/nuvioclean_arte.py` (outputs committed).
+Nuvio Clean's logo as a choice (Appearance > Logo do app, "Nuvio Clean"; the original legacy logo, icon and banner stay the default, the owner's choice on 17 December 2026), its opening animation with the Shimmer/Chime sound (`src/cleanabertura.c`, rules in `src/cleanaberturaregras.c`; Appearance > "Abertura Nuvio Clean" and "Som da abertura") and the round PIN wheel on the profile PIN (`src/cleanpin.c`, rules in `src/cleanpinregras.c`), over the profile screen's own poster background. Art: `python3 tools/nuvioclean_arte.py` (outputs committed).

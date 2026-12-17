@@ -2392,11 +2392,12 @@ static void performanceAutoMigrar(void) {
     vidroOpacVersao = 1;
     gravar();
   }
-  // Nuvio Clean Legacy: o logo do Nuvio Clean uma vez em cada TV (o ajustes.txt grava todos os
-  // valores, entao "nunca mexeu" nao se distingue de "escolheu Novo"). Depois, a escolha fica.
-  if (logoNcVersao < 1) {
-    valor[AJ_LOGO_APP] = 2;
-    logoNcVersao = 1;
+  // Nuvio Clean Legacy: o dono prefere o logo original do legacy (17/12/2026); o do Nuvio Clean
+  // fica como escolha em Aparencia > Logo do app. A versao 1 (3.0.12-3.0.13) tinha trocado o logo
+  // para o do Nuvio Clean uma vez: a versao 2 desfaz isso uma vez, e depois a escolha fica.
+  if (logoNcVersao < 2) {
+    if (logoNcVersao == 1 && valor[AJ_LOGO_APP] == 2) valor[AJ_LOGO_APP] = 0;
+    logoNcVersao = 2;
     gravar();
   }
   if (performanceAutoVersao >= 1) return;

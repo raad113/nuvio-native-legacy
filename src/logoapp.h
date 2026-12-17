@@ -14,7 +14,7 @@
 #define NV_LOGOAPP_H
 #include "gfx.h"
 
-// LOGO_NUVIOCLEAN (Nuvio Clean Legacy): o play verde-azulado do Nuvio Clean, o padrao.
+// LOGO_NUVIOCLEAN (Nuvio Clean Legacy): o play verde-azulado do Nuvio Clean, uma escolha (o padrao segue o Novo).
 enum { LOGO_NOVO = 0, LOGO_CLASSICO = 1, LOGO_NUVIOCLEAN = 2, LOGO_N = 3 };
 // Qual arquivo de cada logo.
 enum {
