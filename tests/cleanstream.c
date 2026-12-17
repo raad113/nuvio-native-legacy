@@ -274,6 +274,19 @@ static void muitas_impressoes(void) {
   refId[0] = "8250fa053ad5fd8f";
 }
 
+// The last timing summary survives leaving the film (Send log is pressed after stopping it)
+static void relato_fica(void) {
+  CleanItem v[8]; int e;
+  int n = filmeA(); refId[0] = "8250fa053ad5fd8f"; free(refCorpo[0]); refCorpo[0] = refJson(A, n);
+  corpoResposta = TROIA; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); cleanstream_duracao(9000000);
+  esperar(v, 8, &e);
+  int a = esperarAlinhado(0); enviarLocal(30000); esperarAlinhado(a);
+  char rel[4096]; assert(cleanstream_relato(rel, sizeof rel) > 0 && strstr(rel, "fingerprint"));
+  cleanstream_desligar();
+  assert(cleanstream_relato(rel, sizeof rel) > 0 && strstr(rel, "fingerprint") && strstr(rel, "tt0332452"));
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -281,7 +294,7 @@ int main(void) {
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
-  refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes();
-  printf("ok: cleanstream (11 tests)\n");
+  refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
+  printf("ok: cleanstream (12 tests)\n");
   return 0;
 }

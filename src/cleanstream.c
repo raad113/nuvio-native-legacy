@@ -43,6 +43,8 @@ static char chaveCopia[64]; static int temAprendido; static long aprendido;
 static int rodadas, movido;           // posicionamentos publicados nesta geracao; maior mudanca
 static unsigned versaoBase;           // muda a cada lista nova ou copia nova: rodada velha nao publica
 static char relato[4096];
+static char ultimoRelato[4096];     // o ultimo, que fica depois de sair do filme (Enviar registro)
+static char tituloAtual[64];
 static char base[512] = NV_CLEANSTREAM_URL;
 static unsigned intervaloMs = 60000;
 #ifdef NV_CLEANSTREAM_TESTE
@@ -278,7 +280,7 @@ static pthread_mutex_t travaPos = PTHREAD_MUTEX_INITIALIZER;
 static void posicionar(unsigned g) {
   CleanItem *v = malloc(sizeof *v * CLEAN_MAX); unsigned char como[CLEAN_MAX];
   CleanCorrecao c[CLEAN_COR_MAX]; CleanFala *loc = NULL; CleanRef local = { 0 };
-  char b[512], chave[64], fonte[16]; int n, nc, tem; long ap, dur; unsigned ver;
+  char b[512], chave[64], fonte[16], tit[64]; int n, nc, tem; long ap, dur; unsigned ver;
   if (!v) return;
   pthread_mutex_lock(&trava);
   // Sem a duracao desta copia nao ha quadros: o player segue com os tempos do servidor e a
@@ -290,6 +292,7 @@ static void posicionar(unsigned g) {
   if (nLocal > 0 && (loc = malloc(sizeof *loc * (size_t)nLocal))) { memcpy(loc, localFalas, sizeof *loc * (size_t)nLocal); local.falas = loc; local.n = nLocal; }
   snprintf(b, sizeof b, "%s", base); snprintf(chave, sizeof chave, "%s", chaveCopia); snprintf(fonte, sizeof fonte, "%s", localFonte);
   tem = temAprendido; ap = aprendido; dur = durLocal;
+  snprintf(tit, sizeof tit, "%s", tituloAtual);
   pthread_mutex_unlock(&trava);
   // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez por titulo
   refsNovoTitulo(g);
@@ -307,8 +310,8 @@ static void posicionar(unsigned g) {
   int alin = clean_posicionar(v, n, como, local.n ? &local : NULL, dur, refs, nr, c, nc, tem, ap, &med);
   int mov = 0;
   for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
-  char rel[sizeof relato]; int k = snprintf(rel, sizeof rel, "Align: this copy %s, %d fingerprint(s), %d correction(s), learned shift %s%ld ms\n",
-    local.n ? fonte : "no fingerprint", nr, nc, tem ? "" : "none ", tem ? ap : 0L);
+  char rel[sizeof relato]; int k = snprintf(rel, sizeof rel, "Align %s: this copy %s, %d fingerprint(s), %d correction(s), learned shift %s%ld ms, length %ld s\n",
+    tit, local.n ? fonte : "no fingerprint (no built-in subtitle read, no synced subtitle)", nr, nc, tem ? "" : "none ", tem ? ap : 0L, dur / 1000);
   if (local.n) k += snprintf(rel + k, sizeof rel - (size_t)k, "  this copy: %d lines\n", local.n);
   for (int i = 0; i < n && i < 40 && k < (int)sizeof rel - 120; i++) {
     char a[16], d[16]; tempo(a, sizeof a, orig[i].ini_ms); tempo(d, sizeof d, v[i].ini_ms);
@@ -317,7 +320,7 @@ static void posicionar(unsigned g) {
   pthread_mutex_lock(&trava);
   if (g == geracao && ver == versaoBase) {
     memcpy(itens, v, sizeof *v * (size_t)n); nItens = n;
-    rodadas++; movido = mov; memcpy(relato, rel, sizeof rel);
+    rodadas++; movido = mov; memcpy(relato, rel, sizeof rel); memcpy(ultimoRelato, rel, sizeof rel);
   }
   pthread_mutex_unlock(&trava);
   if (alin > 0 && med != CLEAN_SEM_MEDIANA && chave[0] && vale(g)) gravarDesloc(chave, med);
@@ -392,7 +395,7 @@ int cleanstream_alinhado(int *movido_ms) {
 }
 int cleanstream_relato(char *dst, size_t n) {
   pthread_mutex_lock(&trava);
-  int k = snprintf(dst, n, "%s", relato);
+  int k = snprintf(dst, n, "%s", relato[0] ? relato : ultimoRelato);
   pthread_mutex_unlock(&trava);
   return k;
 }
@@ -409,6 +412,7 @@ void cleanstream_pedir(const char *imdb, int t, int e) {
   if (!ok) { free(p); return; }
   char id[64];
   if (t > 0 && e > 0) snprintf(id, sizeof id, "%s:%d:%d", imdb, t, e); else snprintf(id, sizeof id, "%s", imdb);
+  pthread_mutex_lock(&trava); snprintf(tituloAtual, sizeof tituloAtual, "%s", id); pthread_mutex_unlock(&trava);
   nomeSalvo(p->nome, sizeof p->nome, id);
   pthread_t fio;
   if (pthread_create(&fio, NULL, trabalhar, p) == 0) pthread_detach(fio); else free(p);
