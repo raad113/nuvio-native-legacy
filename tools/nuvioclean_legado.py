@@ -106,6 +106,16 @@ def icone():
     d.text((tx, ty), "CLEAN LEGACY", font=f, fill=cor)
     grande.resize(ic.size, Image.LANCZOS).save(os.path.join(RES, "mipmap-nodpi", "ic_launcher.png"))
 
+def palavras():
+    """The opening's words with the original logo (cleanabertura.c): "NUVIO" and "CLEAN LEGACY"."""
+    for nome, txt, fonte in (("nuvio", "NUVIO", "Montserrat-Bold.ttf"), ("clean", "CLEAN LEGACY", "Montserrat-Regular.ttf")):
+        f = ImageFont.truetype(os.path.join(F, fonte), 160)
+        d = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
+        bb = d.textbbox((0, 0), txt, font=f)
+        im = Image.new("RGBA", (bb[2] - bb[0] + 20, bb[3] - bb[1] + 20), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((10 - bb[0], 10 - bb[1]), txt, font=f, fill=BRANCO)
+        im.crop(im.getbbox()).save(os.path.join(MARCAS, "legado-palavra-%s.png" % nome))
+
 if __name__ == "__main__":
-    logos(); banner(); icone()
+    logos(); banner(); icone(); palavras()
     print("ok: legacy logos with CLEAN written")

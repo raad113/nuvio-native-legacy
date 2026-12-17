@@ -2,6 +2,7 @@
 #include "cleanabertura.h"
 #include "cleanaberturaregras.h"
 #include "ajustes.h"
+#include "logoapp.h"
 #include "gfx.h"
 #include "layout.h"
 #include "text.h"
@@ -13,9 +14,19 @@
 #include "android.h"
 #endif
 
-enum { T_CHEIA, T_MIOLO, T_SETA, T_BRILHO, T_NUVIO, T_CLEAN, T_N };
+enum { T_CHEIA, T_MIOLO, T_SETA, T_BRILHO, T_NUVIO, T_CLEAN, T_LSIMB, T_LNUVIO, T_LCLEAN, T_N };
 static const char *const ARQ[T_N] = { "nuvioclean-marca-cheia.png", "nuvioclean-miolo.png", "nuvioclean-seta.png",
-                                      "nuvioclean-brilho.png", "nuvioclean-palavra-nuvio.png", "nuvioclean-palavra-clean.png" };
+                                      "nuvioclean-brilho.png", "nuvioclean-palavra-nuvio.png", "nuvioclean-palavra-clean.png",
+                                      "logo-novo-simbolo.png", "legado-palavra-nuvio.png", "legado-palavra-clean.png" };
+// O estilo segue o logo escolhido (dono, 17/12/2026): com o do Nuvio Clean, o play verde-azulado;
+// com o original do legacy, o play original (ciano -> azul -> roxo), luz roxo-azulada e
+// "NUVIO" / "CLEAN LEGACY".
+static int legado;
+#define LEG_FUNDO   0x0D101E
+#define LEG_CIANO   0x14E7FF
+#define LEG_AZUL    0x1AB6FF
+#define LEG_ROXO    0xB443FF
+#define LEG_BRILHO  0x5A4BFF
 static GLuint tex[T_N];
 static float asp[T_N];
 static char dir[512] = ".";
@@ -56,7 +67,8 @@ int cleanabertura_pode_voltar(void) {
 
 void cleanabertura_comecar(void) {
   for (int i = 0; i < T_N; i++) if (!tex[i]) tex[i] = carregar(ARQ[i], &asp[i]);
-  if (!tex[T_CHEIA]) return;   // sem a arte, sem abertura (a Home aparece direto)
+  legado = logoapp_atual() != LOGO_NUVIOCLEAN;
+  if (!tex[T_CHEIA] || (legado && (!tex[T_LSIMB] || !tex[T_LNUVIO] || !tex[T_LCLEAN]))) return;   // sem a arte, sem abertura
   ativa = 1; inicio = 0;   // o relogio (e o som) comecam no primeiro quadro desenhado
 }
 
@@ -81,7 +93,8 @@ static void brilho(float x, float y, float rx, float ry, int cor, float a) {
 }
 // A cor do degrade do simbolo (verde -> teal -> azul, na diagonal) num ponto do quadrado
 static void corDegrade(float f, float *r, float *g, float *b) {
-  int a = f < 0.5f ? CAB_VERDE : CAB_MARCA_TEAL, z = f < 0.5f ? CAB_MARCA_TEAL : CAB_AZUL;
+  int c0 = legado ? LEG_CIANO : CAB_VERDE, c1 = legado ? LEG_AZUL : CAB_MARCA_TEAL, c2 = legado ? LEG_ROXO : CAB_AZUL;
+  int a = f < 0.5f ? c0 : c1, z = f < 0.5f ? c1 : c2;
   float t = f < 0.5f ? f * 2.0f : f * 2.0f - 1.0f;
   *r = cr(a) + (cr(z) - cr(a)) * t; *g = cg(a) + (cg(z) - cg(a)) * t; *b = cb(a) + (cb(z) - cb(a)) * t;
 }
@@ -102,10 +115,11 @@ int cleanabertura_desenhar(Uint32 agora) {
   const float gx = W * 0.5f, gy = H * 0.5f - m * 0.45f;              // centro do brilho atras do logo
 
   // O palco: azul-noite com o brilho teal subindo de baixo
-  gfx_cor((GfxRect){ 0, 0, W, H }, 0.0f, cr(CAB_NOITE), cg(CAB_NOITE), cb(CAB_NOITE), A);
-  brilho(W * 0.5f, H * 1.15f, H * 1.1f * (W / H) * 0.75f, H * 1.1f, CAB_TEAL, 0.55f * bg * A);
-  brilho(gx, gy, m * 1.6f, m * 1.6f, CAB_MARCA_TEAL, (0.10f * bg + 0.18f * fill) * A);
-  { float flash = t < 1050 ? 0.0f : (1.0f - cab_fase(t, 1050, 1600, CAB_SAIDA)) * 0.35f;
+  { int fundo = legado ? LEG_FUNDO : CAB_NOITE;
+    gfx_cor((GfxRect){ 0, 0, W, H }, 0.0f, cr(fundo), cg(fundo), cb(fundo), A); }
+  brilho(W * 0.5f, H * 1.15f, H * 1.1f * (W / H) * 0.75f, H * 1.1f, legado ? LEG_BRILHO : CAB_TEAL, (legado ? 0.40f : 0.55f) * bg * A);
+  brilho(gx, gy, m * 1.6f, m * 1.6f, legado ? LEG_BRILHO : CAB_MARCA_TEAL, (0.10f * bg + 0.18f * fill) * A);
+  { float flash = t < 1050 ? 0.0f : (1.0f - cab_fase(t, 1050, 1600, CAB_SAIDA)) * (legado ? 0.22f : 0.35f);
     brilho(gx, gy, m * 1.2f, m * 1.2f, 0xFFFFFF, flash * A); }
 
   // O logo e o nome, que se aproximam no fim
@@ -133,6 +147,12 @@ int cleanabertura_desenhar(Uint32 agora) {
   if (fill > 0.0f) {
     float cx = mx + 0.40f * m, cy = my + 0.50f * m, k = 0.92f + 0.08f * cab_pop(fill);
     float px = cx + (mx + m * 0.5f - cx) * k, py = cy + (my + m * 0.5f - cy) * k;
+    if (legado) {
+      // O play original inteiro (degrade, miolo e seta ja na arte), no lugar do triangulo
+      float h = m * 0.88f * k, w = h * asp[T_LSIMB];
+      float lx = cx + (mx + 0.53f * m - cx) * k, ly = cy + (my + 0.50f * m - cy) * k;
+      imagem(T_LSIMB, lx, ly, w, h, fill * A);
+    } else {
     imagem(T_CHEIA, px, py, m * k, m * k, fill * A);
     imagem(T_MIOLO, px, py, m * k, m * k, fill * A);
     float seta = cab_pop(cab_fase(t, 1100, 1450, CAB_SAIDA));
@@ -142,13 +162,15 @@ int cleanabertura_desenhar(Uint32 agora) {
       float qx = cx + (sx - cx) * k + (mx + m * 0.5f - sx) * s2, qy = cy + (sy - cy) * k + (my + m * 0.5f - sy) * s2;
       imagem(T_SETA, qx, qy, m * s2, m * s2, cab_fase(t, 1100, 1250, CAB_SAIDA) * A);
     }
+    }
   }
   // 3. "nuvio" e "clean" sobem
-  { float p = cab_fase(t, 1250, 1750, CAB_SAIDA), h = m * 0.30f, w = h * asp[T_NUVIO];
+  { int tn = legado ? T_LNUVIO : T_NUVIO, tc = legado ? T_LCLEAN : T_CLEAN;
+    float p = cab_fase(t, 1250, 1750, CAB_SAIDA), h = m * (legado ? 0.22f : 0.30f), w = h * asp[tn];
     float y = my + m * 1.12f + h * 0.5f + (1.0f - p) * 28.0f;
-    imagem(T_NUVIO, W * 0.5f, y, w, h, p * A);
-    float q = cab_fase(t, 1400, 1900, CAB_SAIDA), h2 = m * 0.20f, w2 = h2 * asp[T_CLEAN] * (1.12f - 0.12f * q);
-    imagem(T_CLEAN, W * 0.5f, y + h * 0.5f + m * 0.06f + h2 * 0.5f + (1.0f - q) * 22.0f - (1.0f - p) * 28.0f, w2, h2, q * A); }
+    imagem(tn, W * 0.5f, y, w, h, p * A);
+    float q = cab_fase(t, 1400, 1900, CAB_SAIDA), h2 = m * (legado ? 0.11f : 0.20f), w2 = h2 * asp[tc] * (1.12f - 0.12f * q);
+    imagem(tc, W * 0.5f, y + h * 0.5f + m * (legado ? 0.09f : 0.06f) + h2 * 0.5f + (1.0f - q) * 22.0f - (1.0f - p) * 28.0f, w2, h2, q * A); }
   gfx_sem_transformar();
 
   // O reflexo que passa pelo logo e pelo nome
@@ -157,7 +179,7 @@ int cleanabertura_desenhar(Uint32 agora) {
       float forca = sinf(f * 3.14159265f), x = W * (0.30f + 0.40f * cab_curva(CAB_SUAVE, f));
       brilho(x, gy, W * 0.35f, 3.0f, 0xFFFFFF, 0.35f * forca * A);
       brilho(x, gy, 60.0f, 60.0f, 0xFFFFFF, 0.55f * forca * A);
-      brilho(x, gy, 60.0f, 60.0f, CAB_MENTA, 0.15f * forca * A);
+      brilho(x, gy, 60.0f, 60.0f, legado ? LEG_CIANO : CAB_MENTA, 0.15f * forca * A);
     } }
 
   // "Feito com ♥ por Raad" embaixo
