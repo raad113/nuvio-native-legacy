@@ -151,3 +151,78 @@ int clean_transf_quadros(long dur_local_ms, long dur_marcada_ms, CleanTransf *ou
     if (fabs(r - ESCALAS[s]) / ESCALAS[s] < TOL_QUADROS) { out->escala = ESCALAS[s]; out->desloc_ms = 0; return 1; }
   return 0;
 }
+
+// --- clean_posicionar ---------------------------------------------------------------------
+static const CleanRef *acharRef(const CleanRefDe *refs, int nrefs, const char *id) {
+  for (int i = 0; i < nrefs; i++) if (refs[i].ref_id && !strcmp(refs[i].ref_id, id)) return refs[i].ref;
+  return NULL;
+}
+static void mover(CleanItem *it, CleanTransf t, long ini, long fim) {
+  long a = clean_transf_aplicar(t, ini), b = clean_transf_aplicar(t, fim);
+  it->ini_ms = a; it->fim_ms = b < a + 500 ? a + 500 : b;
+}
+static void deslocar(CleanItem *it, long d, long ini, long fim) {
+  CleanTransf t = { 1.0, d }; mover(it, t, ini, fim);
+}
+typedef struct { long t, d; } Emprestador;
+static int cmpEmp(const void *a, const void *b) { long x = ((const Emprestador *)a)->t, y = ((const Emprestador *)b)->t; return x < y ? -1 : x > y; }
+
+int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *local, long dur_local_ms,
+                     const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
+                     int tem_aprendido, long aprendido_ms, long *mediana_ms) {
+  if (n <= 0) return 0;
+  long *ini0 = malloc(sizeof *ini0 * (size_t)n), *fim0 = malloc(sizeof *fim0 * (size_t)n);
+  Emprestador *emp = malloc(sizeof *emp * (size_t)n);
+  if (!ini0 || !fim0 || !emp) { free(ini0); free(fim0); free(emp); return 0; }
+  int alinhados = 0, nemp = 0;
+  for (int i = 0; i < n; i++) { ini0[i] = v[i].ini_ms; fim0[i] = v[i].fim_ms; como[i] = CLEAN_COMO_NADA; }
+  // 1. Com impressao digital
+  for (int i = 0; i < n; i++) {
+    if (!v[i].ref_id[0]) continue;
+    const CleanRef *r = acharRef(refs, nrefs, v[i].ref_id);
+    CleanTransf t;
+    if (local && r && clean_transf_em(local, r, ini0[i], &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_DIGITAL; }
+    else if (clean_transf_quadros(dur_local_ms, r && r->dur_ms > 0 ? r->dur_ms : v[i].dur_ms, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; }
+  }
+  // 2. Sem: correcao compartilhada
+  for (int i = 0; i < n && local; i++) {
+    if (v[i].ref_id[0]) continue;
+    for (int k = 0; k < ncor; k++) {
+      const CleanRef *r = acharRef(refs, nrefs, cor[k].ref_id);
+      CleanTransf t;
+      if (!r || !clean_transf_em(local, r, ini0[i] + cor[k].desloc_ms, &t)) continue;
+      mover(&v[i], t, ini0[i] + cor[k].desloc_ms, fim0[i] + cor[k].desloc_ms); como[i] = CLEAN_COMO_CORRECAO;
+      break;
+    }
+  }
+  for (int i = 0; i < n; i++)
+    if (como[i] == CLEAN_COMO_DIGITAL || como[i] == CLEAN_COMO_CORRECAO) { alinhados++; emp[nemp++] = (Emprestador){ ini0[i], v[i].ini_ms - ini0[i] }; }
+  qsort(emp, (size_t)nemp, sizeof *emp, cmpEmp);
+  // 3. Sem: aprendido (nada alinhado), quadros, emprestimo
+  for (int i = 0; i < n; i++) {
+    if (v[i].ref_id[0] || como[i] != CLEAN_COMO_NADA) continue;
+    CleanTransf t;
+    if (!alinhados && tem_aprendido) { deslocar(&v[i], aprendido_ms, ini0[i], fim0[i]); como[i] = CLEAN_COMO_APRENDIDO; continue; }
+    if (clean_transf_quadros(dur_local_ms, v[i].dur_ms, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; continue; }
+    if (!nemp) continue;
+    long x = ini0[i];
+    const Emprestador *antes = NULL, *depois = NULL;
+    for (int k = 0; k < nemp; k++) { if (emp[k].t <= x) antes = &emp[k]; if (emp[k].t >= x && !depois) depois = &emp[k]; }
+    long d; int ok = 1;
+    if (antes && depois && depois->t > antes->t) d = antes->d + (long)((double)(depois->d - antes->d) * (double)(x - antes->t) / (double)(depois->t - antes->t));
+    else {
+      const Emprestador *e = antes && depois ? antes : antes ? antes : depois;
+      ok = (x > e->t ? x - e->t : e->t - x) <= CLEAN_EMPRESTA_MAX_MS; d = e->d;
+    }
+    if (ok) { deslocar(&v[i], d, ini0[i], fim0[i]); como[i] = CLEAN_COMO_EMPRESTADO; }
+  }
+  // Mediana do deslocamento dos sem impressao digital
+  if (alinhados && mediana_ms) {
+    int m = 0;
+    for (int i = 0; i < n; i++) if (!v[i].ref_id[0]) emp[m++].t = v[i].ini_ms - ini0[i];
+    qsort(emp, (size_t)m, sizeof *emp, cmpEmp);
+    if (m) *mediana_ms = emp[m / 2].t;
+  }
+  free(ini0); free(fim0); free(emp);
+  return alinhados;
+}

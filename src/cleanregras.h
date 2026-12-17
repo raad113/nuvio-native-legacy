@@ -16,6 +16,7 @@ typedef struct {
   int criancas;     // forChildren: 0 = marca de um so espectador, perfis infantis esperam
   char categoria[16], severidade[8];
   long dur_ms;      // duracao da copia marcada (0 = desconhecida)
+  char ref_id[17];  // impressao digital da copia marcada (16 hex; vazio = nenhuma)
 } CleanItem;
 
 // Margens do Nuvio Clean: ativa de inicio - 1 s ate fim + 1 s - 0,3 s; o pulo cai em fim + 1 s + 50 ms.

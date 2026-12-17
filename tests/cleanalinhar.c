@@ -97,8 +97,119 @@ static void quadros(void) {
   assert(clean_transf_quadros(0, f, &t) == 0);
 }
 
+// --- Task 2: placing items on this copy ---
+static CleanItem item(long ini, long fim, const char *ref) {
+  CleanItem c; memset(&c, 0, sizeof c); c.ini_ms = ini; c.fim_ms = fim;
+  if (ref) snprintf(c.ref_id, sizeof c.ref_id, "%s", ref);
+  return c;
+}
+// A marked copy A and this copy = A moved by `d` ms
+static void copias(long d, CleanRef *marcada, CleanRef *local) {
+  int n = filme(A, 7, 1200);
+  for (int i = 0; i < n; i++) { B[i].ini = A[i].ini + d; B[i].fim = A[i].fim + d; }
+  *marcada = (CleanRef){ A, n, 0 }; *local = (CleanRef){ B, n, 0 };
+}
+#define REF1 "8250fa053ad5fd8f"
+#define REF2 "0123456789abcdef"
+
+static void troia(void) {
+  CleanRef m, l; copias(30000, &m, &l);
+  CleanItem v[6] = { item(455374, 459374, REF1), item(508509, 512512, 0), item(729170, 763867, 0),
+                     item(751196, 764338, 0), item(903159, 931048, 0), item(938642, 954483, 0) };
+  CleanItem o[6]; memcpy(o, v, sizeof v);
+  unsigned char como[6]; long med = 0;
+  CleanRefDe refs[1] = { { REF1, &m } };
+  assert(clean_posicionar(v, 6, como, &l, 0, refs, 1, NULL, 0, 0, 0, &med) == 1);
+  assert(como[0] == CLEAN_COMO_DIGITAL);
+  long d0 = v[0].ini_ms - o[0].ini_ms; assert(d0 >= 29600 && d0 <= 30400);
+  for (int i = 1; i < 6; i++) {
+    assert(como[i] == CLEAN_COMO_EMPRESTADO);
+    assert(v[i].ini_ms - o[i].ini_ms == d0 && v[i].fim_ms - o[i].fim_ms == d0);
+  }
+  assert(med == d0);
+}
+
+static void entre_dois(void) {
+  CleanRef m, l; copias(0, &m, &l);
+  // Two lenders by fingerprint: marked copies moved -10 s / -40 s, so +10 s at 100 s and +40 s at 3700 s
+  static CleanFala C[1200], D[1200];
+  for (int i = 0; i < m.n; i++) { C[i].ini = A[i].ini - 10000; C[i].fim = A[i].fim - 10000; D[i].ini = A[i].ini - 40000; D[i].fim = A[i].fim - 40000; }
+  CleanRef r1 = { C, m.n, 0 }, r2 = { D, m.n, 0 };
+  CleanRefDe refs[2] = { { REF1, &r1 }, { REF2, &r2 } };
+  CleanItem v[3] = { item(100000, 104000, REF1), item(1900000, 1904000, 0), item(3700000, 3704000, REF2) };
+  unsigned char como[3]; long med = 0;
+  assert(clean_posicionar(v, 3, como, &l, 0, refs, 2, NULL, 0, 0, 0, &med) == 2);
+  assert(como[1] == CLEAN_COMO_EMPRESTADO);
+  long d = v[1].ini_ms - 1900000; assert(d >= 24800 && d <= 25200);
+}
+
+static void um_lado(long t, int espera) {
+  CleanRef m, l; copias(5000, &m, &l);
+  CleanRefDe refs[1] = { { REF1, &m } };
+  CleanItem v[2] = { item(100000, 104000, REF1), item(t, t + 4000, 0) };
+  unsigned char como[2]; long med = 0;
+  clean_posicionar(v, 2, como, &l, 0, refs, 1, NULL, 0, 0, 0, &med);
+  if (espera) { assert(como[1] == CLEAN_COMO_EMPRESTADO); assert(v[1].ini_ms - t >= 4600 && v[1].ini_ms - t <= 5400); }
+  else { assert(como[1] == CLEAN_COMO_NADA); assert(v[1].ini_ms == t); }
+}
+static void um_lado_dentro(void) { um_lado(699000, 1); um_lado(700000, 1); }
+static void um_lado_fora(void) { um_lado(700001, 0); }
+
+static void quadros_nao_empresta(void) {
+  long durMarcada = 7200000L, durLocal = (long)(durMarcada * 23.976 / 25.0);
+  CleanItem v[2] = { item(100000, 104000, REF1), item(400000, 404000, 0) };
+  v[0].dur_ms = durMarcada;
+  unsigned char como[2]; long med = 0;
+  CleanRefDe refs[1] = { { REF1, NULL } };   // fingerprint not fetched
+  assert(clean_posicionar(v, 2, como, NULL, durLocal, refs, 1, NULL, 0, 0, 0, &med) == 0);
+  assert(como[0] == CLEAN_COMO_QUADROS && como[1] == CLEAN_COMO_NADA && v[1].ini_ms == 400000);
+}
+
+static void aprendido(void) {
+  CleanItem v[2] = { item(100000, 104000, REF1), item(400000, 404000, 0) };
+  unsigned char como[2]; long med = 0;
+  CleanRefDe refs[1] = { { REF1, NULL } };
+  assert(clean_posicionar(v, 2, como, NULL, 0, refs, 1, NULL, 0, 1, -2000, &med) == 0);
+  assert(como[1] == CLEAN_COMO_APRENDIDO && v[1].ini_ms == 398000 && v[1].fim_ms == 402000);
+  assert(como[0] == CLEAN_COMO_NADA && v[0].ini_ms == 100000);
+}
+
+static void correcao(void) {
+  CleanRef m, l; copias(0, &m, &l);
+  CleanRefDe refs[1] = { { REF2, &m } };
+  CleanCorrecao cor[1] = { { REF2, 3000 } };
+  CleanItem v[2] = { item(100000, 104000, 0), item(300000, 304000, 0) };
+  unsigned char como[2]; long med = 0;
+  assert(clean_posicionar(v, 2, como, &l, 0, refs, 1, cor, 1, 0, 0, &med) == 2);
+  assert(como[0] == CLEAN_COMO_CORRECAO && v[0].ini_ms == 103000 && v[1].ini_ms == 303000);
+  assert(med == 3000);
+}
+
+static void limites(void) {
+  CleanRef m, l; copias(-5000, &m, &l);
+  CleanRefDe refs[1] = { { REF1, &m } };
+  CleanItem v[2] = { item(60000, 60100, REF1), item(200, 300, 0) };
+  unsigned char como[2]; long med = 0;
+  clean_posicionar(v, 2, como, &l, 0, refs, 1, NULL, 0, 0, 0, &med);
+  assert(como[1] == CLEAN_COMO_EMPRESTADO);
+  assert(v[1].ini_ms == 0 && v[1].fim_ms >= 500);
+  assert(v[0].fim_ms >= v[0].ini_ms + 500);
+}
+
+static void palavras(void) {
+  CleanRef m, l; copias(8000, &m, &l);
+  CleanRefDe refs[1] = { { REF1, &m } };
+  CleanItem v[2] = { item(500000, 501000, REF1), item(600000, 640000, 0) };
+  v[0].audio = 1;
+  unsigned char como[2]; long med = 0;
+  assert(clean_posicionar(v, 2, como, &l, 0, refs, 1, NULL, 0, 0, 0, &med) == 1);
+  assert(como[1] == CLEAN_COMO_EMPRESTADO && v[1].ini_ms - 600000 >= 7600);
+}
+
 int main(void) {
+  troia(); entre_dois(); um_lado_dentro(); um_lado_fora(); quadros_nao_empresta(); aprendido();
+  correcao(); limites(); palavras();
   outra_versao(); outro_arquivo_de_legenda(); outro_filme(); mesma_copia(); poucas_falas(); quadros();
-  printf("ok: cleanalinhar (6 tests)\n");
+  printf("ok: cleanalinhar (15 tests)\n");
   return 0;
 }

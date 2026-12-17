@@ -26,4 +26,23 @@ int clean_transf_em(const CleanRef *local, const CleanRef *marcada, long t_ms, C
 // So pelas duracoes: uma troca de quadros (23,976/25 etc., a 0,3 %). 0 = iguais ou outra razao.
 int clean_transf_quadros(long dur_local_ms, long dur_marcada_ms, CleanTransf *out);
 
+// --- Onde cada item fica nesta copia (regras do stage 2a) ---
+enum { CLEAN_COMO_NADA, CLEAN_COMO_DIGITAL, CLEAN_COMO_CORRECAO, CLEAN_COMO_QUADROS,
+       CLEAN_COMO_EMPRESTADO, CLEAN_COMO_APRENDIDO };
+typedef struct { char ref_id[17]; long desloc_ms; } CleanCorrecao;   // correcao compartilhada
+typedef struct { const char *ref_id; const CleanRef *ref; } CleanRefDe; // ref NULL = nao baixada
+// Emprestimo de um lado so: ate 10 min da cena alinhada mais perto (pelo inicio na copia marcada)
+#define CLEAN_EMPRESTA_MAX_MS 600000L
+
+// Reescreve v[i].ini_ms/fim_ms com os tempos desta copia e diz como em como[i]. Com
+// impressao digital: pelas falas, senao por quadros (ref->dur_ms ou v.dur_ms), senao igual.
+// Sem: correcao compartilhada cuja copia se alinha com esta, depois o deslocamento aprendido
+// (so quando nada se alinhou nesta vez), quadros, emprestimo (entre dois alinhados a qualquer
+// distancia; de um lado so ate 10 min). Emprestam so os alinhados por falas ou correcao.
+// Inicio >= 0, fim >= inicio + 500. Devolve quantos se alinharam (DIGITAL + CORRECAO); com
+// algum, *mediana_ms = mediana do deslocamento dos itens sem impressao digital.
+int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *local, long dur_local_ms,
+                     const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
+                     int tem_aprendido, long aprendido_ms, long *mediana_ms);
+
 #endif
