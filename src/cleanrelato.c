@@ -26,14 +26,64 @@ static char *esc(char *out, const char *s) {
   return out;
 }
 
+// As linhas de medicao de quadro (centenas por sessao) ficam de fora: os 20 000 caracteres sao
+// para as linhas que explicam (addons, fileiras, alinhamento). Devolve copia (malloc) e conta.
+static int medicao(const char *l) {
+  static const char *const P[] = { "[quadro]", "[quadro-des]", "[swap]", "FPS=", "[tex-trace]", "[t] ", NULL };
+  for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
+  return 0;
+}
+// Linhas-chave: addons, fileiras da Home, colecoes, cartazes e o Nuvio Clean. A Home as escreve
+// no comeco da sessao, que o fim guardado perderia; vao inteiras numa secao propria (as ultimas
+// CLEANRELATO_CHAVE bytes delas).
+#define CLEANRELATO_CHAVE 8000
+static int chave(const char *l) {
+  static const char *const P[] = { "[desc]", "[addons]", "[home]", "[fileiras]", "[col]", "[colecao]",
+                                   "[colecoes]", "[poster]", "[descoberta]", "[nuvioclean]", "[queda]", NULL };
+  for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
+  return 0;
+}
+static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch) {
+  size_t n = strlen(t), kc = 0; char *o = malloc(n + 1), *w = o;
+  *fora = 0;
+  if (nch) chaves[0] = 0;
+  if (!o) return NULL;
+  for (const char *l = t; *l; ) {
+    const char *f = strchr(l, '\n'); size_t k = f ? (size_t)(f - l + 1) : strlen(l);
+    if (medicao(l)) (*fora)++;
+    else {
+      memcpy(w, l, k); w += k;
+      if (chave(l) && nch > 1 && k < nch - 1) {
+        // cabe sempre a mais nova: as mais velhas saem pela frente
+        while (kc + k >= nch - 1) { char *nl = strchr(chaves, '\n'); size_t tira = nl ? (size_t)(nl - chaves + 1) : kc; memmove(chaves, chaves + tira, kc - tira + 1); kc -= tira; }
+        memcpy(chaves + kc, l, k); kc += k; chaves[kc] = 0;
+        if (!f) { chaves[kc++] = '\n'; chaves[kc] = 0; }
+      }
+    }
+    l += k;
+  }
+  *w = 0;
+  return o;
+}
+
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto) {
   const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync")) ? kind : "error";
-  char cab[4300], nota[96] = "";
+  char cab[4300 + CLEANRELATO_CHAVE + 64], nota[96] = "";
+  char *chaves = malloc(CLEANRELATO_CHAVE);
+  if (!chaves) return NULL;
   int kc = snprintf(cab, sizeof cab, "Nuvio Clean Legacy %s (%s)\n", versao ? versao : "?", plataforma ? plataforma : "?");
   if (cabeca && cabeca[0] && kc > 0)
     snprintf(cab + kc, sizeof cab - (size_t)kc, "%.4000s%s---\n", cabeca, cabeca[strlen(cabeca) - 1] == '\n' ? "" : "\n");
   if (!texto) texto = "";
+  int fora = 0;
+  char *limpo = semMedicoes(texto, &fora, chaves, CLEANRELATO_CHAVE);
+  if (limpo) texto = limpo;
+  if (fora && kc > 0) { size_t u = strlen(cab); snprintf(cab + u, sizeof cab - u, "(%d measurement lines left out)\n", fora); }
+  if (chaves[0] && strlen(texto) > CLEANRELATO_MAX_TEXTO - strlen(cab) - 64) {
+    size_t u = strlen(cab);
+    snprintf(cab + u, sizeof cab - u, "Key lines (add-ons, rows, collections):\n%s---\n", chaves);
+  }
   size_t n = strlen(texto), cabe = CLEANRELATO_MAX_TEXTO - strlen(cab) - 64;
   const char *ini = texto;
   if (n > cabe) {
@@ -45,9 +95,10 @@ char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataf
   }
   size_t total = strlen(cab) + strlen(nota) + strlen(ini);
   char *j = malloc(total * 6 + 64);
-  if (!j) return NULL;
+  if (!j) { free(limpo); free(chaves); return NULL; }
   char *p = j + sprintf(j, "{\"kind\":\"%s\",\"text\":\"", k);
   p = esc(p, cab); p = esc(p, nota); p = esc(p, ini);
   strcpy(p, "\"}");
+  free(limpo); free(chaves);
   return j;
 }

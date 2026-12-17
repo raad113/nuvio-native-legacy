@@ -5973,6 +5973,14 @@ static void desenhaAtalhos(int r, float y) {
       gfx_rect(card, tex, GFX_CARD, f, 0, 0, raio, 0, 0, 0, 1);
       gfx_tex_aspect_atual = 0;
     }
+    // Nuvio Clean Legacy (dono, 17/12/2026): o NOME DA PASTA embaixo, em branco, como o Nuvio Clean
+    // (CollectionRowSection.kt) — menos com hideTitle. O nome escrito dentro da capa ficava
+    // ilegivel no tamanho do cartao (as capas do "Discover" da conta, 960x540).
+    if (!folder->hideTitle && folder->title[0]) {
+      gfx_veu_base(card, raio, 0.42f, 0.92f);
+      TxtLinha tn = txt_linha_corta(TXT_G21B, folder->title, 255, 255, 255, 255, card.w - 28.0f);
+      txt_desenhar_alpha(tn, card.x + (card.w - (float)tn.w) * 0.5f, card.y + card.h - (float)tn.h - 12.0f, 1.0f);
+    }
     // A propria capa e a identidade do catalogo. O nome/logo vinha sendo
     // desenhado novamente por cima dela e criava exatamente a duplicacao que
     // o usuario apontou em Netflix, Prime Video, Disney+ e nas listas IMDb.

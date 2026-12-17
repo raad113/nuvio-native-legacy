@@ -62,9 +62,36 @@ static void cabeca(void) {
   free(j); free(log);
 }
 
+// The frame-time measurement lines (hundreds a session) are left out, so the 20 000 characters
+// hold the lines that explain things (add-ons, rows, timing)
+static void sem_medicoes(void) {
+  const char *log = "[desc] arab cinemeta: 3 catalogos\n[quadro] pior=48.0ms\n[quadro-des] rects=216\n[swap] periodo=41\n"
+                    "FPS=23.5 pior=129.0ms\n[tex-trace] decode x\n[t] 12 ms\n[home] 24 fileiras\n";
+  char *j = cleanrelato_corpo("error", "v", "p", NULL, log);
+  assert(strstr(j, "[desc] arab cinemeta") && strstr(j, "[home] 24 fileiras"));
+  assert(!strstr(j, "[quadro]") && !strstr(j, "[swap]") && !strstr(j, "FPS=") && !strstr(j, "[tex-trace]") && !strstr(j, "[t] 12"));
+  assert(strstr(j, "(7 measurement lines left out)") == NULL);   // counted below
+  assert(strstr(j, "(6 measurement lines left out)"));
+  free(j);
+}
+
+// The add-on, row and timing lines from the whole session are kept even when the log is long:
+// Home writes them at the start, which the kept end would miss
+static void linhas_chave(void) {
+  size_t n = 150000; char *log = malloc(n + 200); size_t k = 0;
+  k += (size_t)sprintf(log + k, "[desc] addon Arab Cinemeta: manifesto HTTP 403\n[addons] Arab Cinemeta off\n");
+  while (k < n) k += (size_t)sprintf(log + k, "[player] filler line number %zu\n", k);
+  char *j = cleanrelato_corpo("error", "v", "p", NULL, log);
+  assert(strstr(j, "[desc] addon Arab Cinemeta: manifesto HTTP 403") && strstr(j, "[addons] Arab Cinemeta off"));
+  assert(strlen(j) < CLEANRELATO_MAX_TEXTO * 11 / 10);
+  free(j); free(log);
+}
+
 int main(void) {
+  linhas_chave();
+  sem_medicoes();
   cabeca();
   url(); corpo(); so_o_fim(); utf8();
-  printf("ok: cleanrelato (5 tests)\n");
+  printf("ok: cleanrelato (7 tests)\n");
   return 0;
 }
