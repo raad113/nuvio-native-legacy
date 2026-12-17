@@ -12,6 +12,9 @@ keys (account, TMDB, Simkl, Trakt id) and the signing key (the owner's choice, D
   updater looks here), published with the token secret `LEGACY_RELEASE_TOKEN` (fine-grained, this fork
   only, Contents read/write, made by the owner in December 2026, expires after a year). Without the
   token the APK is only kept as the run's artifact.
+- Each release also carries `NuvioCleanLegacy.apk` (the same APK under a fixed name, ignored by the
+  updater), so `https://github.com/raad113/nuvio-native-legacy/releases/latest/download/NuvioCleanLegacy.apk`
+  always gives the newest version. **Downloader code 8453195** (aftv.news, made by the owner) points there.
 - About 12 minutes; the native libraries and FFmpeg are cached between runs.
 - App id `com.nuviotvclean.legacy`, name "Nuvio Clean Legacy": installs next to Nuvio Clean and next to
   the original legacy app. No P2P motor. `TRAKT_CLIENT_SECRET` is not in the secrets yet.
