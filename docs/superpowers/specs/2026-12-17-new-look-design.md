@@ -84,6 +84,25 @@ closely as the legacy app can draw them (17 December 2026).
   in the background, kept in memory; no connection = the strips are left out (plain dark
   background). The same strips sit behind the profile choice screen.
 
+## Settled after the review (builder's calls)
+
+- **Default logo on existing TVs:** ajustes.txt stores every value, so "never changed" can't
+  be told from "chose Novo". A one-time switch to Nuvio Clean, guarded by a new version key
+  (like `vidroOpacVersaoLocal`), runs once; only the owner's test TVs have this app id since
+  16 December. `ajustes_logo_app()` and `logoapp_atual()` accept the new value.
+- **Splash colour:** the Android window background colour (`@color/nuvio_abertura`) becomes
+  the night blue `#0A111B`, so there is no colour jump before the first frame.
+- **The mark:** Kotlin draws `roundedTriangle` with points (0.14,0.08), (0.92,0.50),
+  (0.14,0.92), corner radius 0.16·s, traced with `PathMeasure`. The trace is ported from those
+  points; the fill uses the Nuvio Clean mark picture (the logo art) fading in, since `gfx` has
+  no gradient triangles. Close to the original, as the owner allowed.
+- **Sound files:** copied to `android/app/src/main/res/raw/` (new folder).
+- **PIN scope:** only the profile PIN in `perfilsel.c`; the administrator PIN (text keyboard)
+  stays.
+- **Own launches:** every `startActivity`/`startActivityForResult` in `NuvioActivity.kt`,
+  `FontImport.kt` and `RegistroDownload.kt` marks an own launch.
+- **Catalog address:** the film strips use the same build value `NV_CLEANSTREAM_URL`.
+
 ## Non-goals
 - Parent PIN for children's profiles, Create Profile's "Add a PIN" step (stage 3).
 - Changing the supporter icon gallery.
