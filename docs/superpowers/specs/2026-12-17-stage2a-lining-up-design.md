@@ -135,4 +135,6 @@ Nuvio Clean on Reshaped solves this by comparing subtitle line times
 
 Right after stage 2a: the Nuvio Clean logo (app icon, banner, in-app logo choice as
 default), Nuvio Clean's opening animation with the Shimmer sound, and the round PIN
-wheel with the family-poster film strips. Then stage 2b.
+wheel with the family-poster film strips. Then the shared AI blur (the server's
+`aiScenes`, lined up with this copy, blurred from a small copy of the picture; no AI
+on the TV). Then stage 2b.
