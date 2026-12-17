@@ -72,10 +72,10 @@ void abertura_iniciar(const char *dirArte) {
   marcaW = AB_MARCA_W;
   s = NULL;
   logoapp_iniciar(dirArte);
-  if (logoapp_atual() == LOGO_NOVO) {
+  if (logoapp_atual() != LOGO_CLASSICO) {
     // O logo Novo: sem arte cheia, o fundo liso e a marca (PNG com alfa) nitidos
     // em qualquer resolucao. Sem o arquivo, cai no Classico.
-    s = IMG_Load(logoapp_caminho(LOGO_NOVO, LOGO_F_MARCA));
+    s = IMG_Load(logoapp_caminho(logoapp_atual(), LOGO_F_MARCA));
     if (s) marcaW = AB_NOVO_W;
   }
   if (!s) {
@@ -205,7 +205,7 @@ void abertura_previa(GfxRect r, float raio, int estilo, int logo, Uint32 agora, 
   }
   gfx_cor(r, raio, AB_FUNDO_R, AB_FUNDO_G, AB_FUNDO_B, a);
   if (am * alfa > 0.004f) {
-    const char *c = logoapp_caminho(LOGO_NOVO, LOGO_F_MARCA);
+    const char *c = logoapp_caminho(logo == LOGO_CLASSICO ? LOGO_NOVO : logo, LOGO_F_MARCA);
     float asp = tex_aspecto(c), w, h;
     tx = tex_obter_larg(c, r.w * (AB_NOVO_W / NV_TELA_W));
     if (!tx) return;

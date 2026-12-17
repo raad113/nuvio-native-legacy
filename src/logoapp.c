@@ -16,17 +16,18 @@ void logoapp_iniciar(const char *dirArte) {
 
 int logoapp_atual(void) {
   int v = ajustes_logo_app();
-  return v == LOGO_CLASSICO ? LOGO_CLASSICO : LOGO_NOVO;
+  return v == LOGO_CLASSICO ? LOGO_CLASSICO : v == LOGO_NUVIOCLEAN ? LOGO_NUVIOCLEAN : LOGO_NOVO;
 }
 
 const char *logoapp_nome(int logo) {
-  return logo == LOGO_NOVO ? "Novo" : logo == LOGO_CLASSICO ? "Clássico" : "";
+  return logo == LOGO_NOVO ? "Novo" : logo == LOGO_CLASSICO ? "Clássico" : logo == LOGO_NUVIOCLEAN ? "Nuvio Clean" : "";
 }
 
 const char *logoapp_caminho(int logo, int forma) {
   static const char *ARQ[LOGO_N][3] = {
     { "logo-novo-simbolo.png", "logo-novo-marca.png", "logo-novo-horizontal.png" },
     { "logo-classico.png",     "abertura.jpg",        "nuvio_wordmark.png" },
+    { "logo-nuvioclean-simbolo.png", "logo-nuvioclean-marca.png", "logo-nuvioclean-horizontal.png" },
   };
   if (logo < 0 || logo >= LOGO_N || forma < 0 || forma > 2) return "";
   if (!caminhos[logo][forma][0])
@@ -61,8 +62,8 @@ int logoapp_marca(GfxRect r, float alpha) {
   const char *c;
   float asp, w, h;
   if (iconeapp_marca(r, alpha)) return 1;       // icone de apoiador em vigor vence
-  if (logoapp_atual() != LOGO_NOVO || alpha <= 0.004f) return 0;
-  c = logoapp_caminho(LOGO_NOVO, LOGO_F_SIMBOLO);
+  if (logoapp_atual() == LOGO_CLASSICO || alpha <= 0.004f) return 0;
+  c = logoapp_caminho(logoapp_atual(), LOGO_F_SIMBOLO);
   t = tex_obter_larg(c, r.w);
   if (!t) return 0;
   asp = tex_aspecto(c);
