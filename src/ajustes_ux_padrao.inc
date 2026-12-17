@@ -353,3 +353,4 @@
   0, /* gradient smoothing: Automatic */
   0, /* hero logo and information size: Normal */
   0, /* folder hero details: On (V_LIGA 0) */
+  0, /* Nuvio Clean Legacy: skip flagged scenes and mute swear words: On (V_LIGA 0) */

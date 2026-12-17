@@ -154,6 +154,8 @@ int ajustes_plr_formato_pos(void);
 int ajustes_plr_codec(void);
 // #329: pula abertura/resumo sozinho quando ha marcador (desligado de fabrica).
 int ajustes_pular_abertura(void);
+// Nuvio Clean Legacy: pular cenas marcadas e silenciar palavroes (padrao ligado; cleanstream.c)
+int ajustes_nuvio_clean(void);
 int ajustes_pular_resumo(void);
 // #331: a contagem do proximo episodio nos creditos (desligado de fabrica; contagem configuravel, padrao 5 s).
 int ajustes_proximo_auto(void);

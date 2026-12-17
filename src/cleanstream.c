@@ -28,7 +28,9 @@ static CleanItem itens[CLEAN_MAX];
 static int nItens, estado = CLEAN_NADA;
 static char base[512] = NV_CLEANSTREAM_URL;
 static unsigned intervaloMs = 60000;
+#ifdef NV_CLEANSTREAM_TESTE
 static int ligadoCache = -1;
+#endif
 
 #ifndef NV_CLEANSTREAM_TESTE
 static int buscarPadrao(const char *url, char **corpo, int *status) {
@@ -183,6 +185,12 @@ int cleanstream_itens(CleanItem *out, int max, int *e) {
   return n;
 }
 
+#ifndef NV_CLEANSTREAM_TESTE
+#include "ajustes.h"
+// No app o ajuste e o "Nuvio Clean" da tela de Ajustes (AJ_NUVIO_CLEAN, ajustes.c)
+int cleanstream_ligado(void) { return ajustes_nuvio_clean(); }
+void cleanstream_definir_ligado(int l) { (void)l; }
+#else
 int cleanstream_ligado(void) {
   if (ligadoCache < 0) {
     char *s = dados_ler(CLEAN_LIGADO);
@@ -195,3 +203,4 @@ void cleanstream_definir_ligado(int l) {
   ligadoCache = l ? 1 : 0;
   dados_gravar(CLEAN_LIGADO, l ? "1" : "0");
 }
+#endif
