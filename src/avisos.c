@@ -46,6 +46,34 @@
 #ifndef NV_VERSAO
 #define NV_VERSAO "dev"
 #endif
+// NUVIO CLEAN LEGACY: o registro e as quedas vao para o servidor do Nuvio Clean (POST
+// /api/reports, cleanrelato.h), nao para o servidor do projeto original (NV_REC_URL). Pedido do
+// dono, 17/12/2026.
+#include "cleanrelato.h"
+#include "cleanstream.h"
+#ifndef NV_CLEANSTREAM_URL
+#define NV_CLEANSTREAM_URL ""
+#endif
+#define RELATO_BASE NV_CLEANSTREAM_URL
+static const char *relatoPlataforma(void) {
+#ifdef __EMSCRIPTEN__
+#ifdef NV_VIDAA
+  return "vidaa";
+#else
+  return "tizen";
+#endif
+#elif defined(NV_TPK)
+  return "tizen-tpk";
+#elif defined(NV_ANDROID)
+  return "android";
+#elif defined(NV_LINUX_DESKTOP)
+  return "linux-desktop";
+#elif defined(__APPLE__)
+  return "mac";
+#else
+  return "webos";
+#endif
+}
 #ifndef NV_REC_URL
 #define NV_REC_URL ""
 #endif
@@ -406,51 +434,19 @@ static int extrairRegistroId(const char *json, char *dst, unsigned tam) {
 
 int avisos_enviar_diagnostico(const char *execucao_id, const char *relatorio,
                               char *registro_id, unsigned tam_registro_id) {
-  char aut[2200], via[40], chave[160], *esc = NULL, *corpo = NULL, *resp = NULL;
-  const char *cab[5];
-  char url[300];
-  int status = 0, ok = 0;
-  size_t n;
+  const char *cab[2] = { "Content-Type: application/json", NULL };
+  char url[600], plat[96], *corpo, *resp;
+  int status = 0, ok;
   if (registro_id && tam_registro_id) registro_id[0] = 0;
-  if (!execucao_id || !*execucao_id || !relatorio || !NV_REC_URL[0]) return 0;
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via, chave, sizeof chave)) return 0;
-  n = strlen(relatorio);
-  esc = malloc(n * 2 + 8);
-  corpo = malloc(n * 2 + 640);
-  if (!esc || !corpo) goto fim;
-  jsonEsc(esc, n * 2 + 8, relatorio);
-  snprintf(corpo, n * 2 + 640,
-           "{\"versao\":\"%s\",\"plataforma\":\"%s\",\"execucao_id\":\"%s\",\"texto\":\"%s\"}",
-           NV_VERSAO,
-#ifdef __EMSCRIPTEN__
-#ifdef NV_VIDAA
-           "vidaa",
-#else
-           "tizen",
-#endif
-#elif defined(NV_TPK)
-           "tizen-tpk",
-#elif defined(NV_ANDROID)
-           "android",
-#elif defined(NV_LINUX_DESKTOP)
-           "linux-desktop",
-#elif defined(__APPLE__)
-           "mac",
-#else
-           "webos",
-#endif
-           execucao_id, esc);
-  snprintf(url, sizeof url, "%s/v1/registro", NV_REC_URL);
+  if (!execucao_id || !*execucao_id || !relatorio || !cleanrelato_url(url, sizeof url, RELATO_BASE)) return 0;
+  snprintf(plat, sizeof plat, "%s, diagnostico %s", relatoPlataforma(), execucao_id);
+  corpo = cleanrelato_corpo("error", NV_VERSAO, plat, NULL, relatorio);
+  if (!corpo) return 0;
   resp = rede_postar_st(url, 30, cab, corpo, &status);
-  if (status >= 200 && status < 300 && resp &&
-      extrairRegistroId(resp, registro_id, tam_registro_id)) ok = 1;
-  printf("[diagnostico] envio %s: HTTP %d%s\n", ok ? "confirmado" : "falhou", status,
-         ok ? "" : " (sem recibo desta execucao)");
+  ok = status >= 200 && status < 300;
+  printf("[diagnostico] envio %s: HTTP %d\n", ok ? "confirmado" : "falhou", status);
   fflush(stdout);
-fim:
-  free(resp);
-  free(corpo);
-  free(esc);
+  free(resp); free(corpo);
   return ok;
 }
 
@@ -493,7 +489,7 @@ static char *logAtual;
 static unsigned ultimoHashAuto;   // so muda depois de um envio que o servidor aceitou
 static void *enviarRegistro(void *u) {
   unsigned hAuto = 0;
-  static char aut[2200], via[40], chave[160];
+  // (sem os cabecalhos da conta: o servidor do Nuvio Clean nao pede login)
   const char *cab[5];
   char *texto = NULL, *corpo, *resp;
   size_t nTexto = 0;
@@ -545,46 +541,25 @@ static void *enviarRegistro(void *u) {
     for (k = 0; k < nTexto; k++) hAuto = (hAuto ^ (unsigned char)texto[k]) * 16777619u;
     if (hAuto == ultimoHashAuto) { free(texto); envioEstado = 0; return NULL; }
   }
-  if (!idHead(cab, aut, sizeof aut, via, sizeof via, chave, sizeof chave)) {
-    if (!automatico) { pthread_mutex_lock(&trava); envMotivo = AVISOS_ENVIO_CONTA; envHttp = 0; pthread_mutex_unlock(&trava); }
-    free(texto); envioEstado = automatico ? 0 : 3; return NULL;
-  }
-  corpo = malloc(nTexto * 2 + 512);
-  if (!corpo) { free(texto); envioEstado = 3; return NULL; }
-  { char *esc = malloc(nTexto * 2 + 8);
-    if (!esc) { free(corpo); free(texto); envioEstado = 3; return NULL; }
-    jsonEsc(esc, nTexto * 2 + 8, texto ? texto : "");
-    snprintf(corpo, nTexto * 2 + 512,
-             "{\"versao\":\"%s\",\"plataforma\":\"%s\",\"quando\":\"%s\",\"texto\":\"%s\"}",
-             NV_VERSAO,
-#ifdef __EMSCRIPTEN__
-#ifdef NV_VIDAA
-             "vidaa",
-#else
-             "tizen",
-#endif
-#elif defined(NV_TPK)
-             "tizen-tpk",
-#elif defined(NV_ANDROID)
-             "android",
-#elif defined(NV_LINUX_DESKTOP)
-           "linux-desktop",
-#elif defined(__APPLE__)
-             "mac",
-#else
-             "webos",
-#endif
+  // Nuvio Clean Legacy: o servidor do Nuvio Clean nao pede conta (cleanrelato.h). Manual = "error";
+  // o da sessao que caiu (automatico ou o cartao de queda) = "crash".
+  { char plat[96];
+    snprintf(plat, sizeof plat, "%s, %s", relatoPlataforma(),
              u == &AUTO_ATUAL ? agoraTextoAuto("auto") :
              u == &AUTO_ANTERIOR ? agoraTextoAuto("anterior") :
-             manual ? agoraTexto() : crashQuando, esc);
-    free(esc); }
+             manual ? agoraTexto() : crashQuando);
+    char alinh[4096] = "";
+    cleanstream_relato(alinh, sizeof alinh);   // o ultimo alinhamento das cenas, sempre inteiro
+    corpo = cleanrelato_corpo(manual || u == &AUTO_ATUAL ? "error" : "crash", NV_VERSAO, plat, alinh, texto ? texto : "");
+    cab[0] = "Content-Type: application/json"; cab[1] = NULL;
+    if (!corpo) { free(texto); envioEstado = 3; return NULL; } }
   { long linhas = 0; size_t k;
     for (k = 0; texto && k < nTexto; k++) if (texto[k] == '\n') linhas++;
     if (!automatico) { pthread_mutex_lock(&trava); envBytes = (long)nTexto; envLinhas = (int)linhas; pthread_mutex_unlock(&trava); } }
   free(texto);
   { char url[300];
     Uint32 t0 = SDL_GetTicks();
-    snprintf(url, sizeof url, "%s/v1/registro", NV_REC_URL);
+    cleanrelato_url(url, sizeof url, RELATO_BASE);
     resp = rede_postar_repetindo(url, 30, cab, corpo, &status, 3);
     if (automatico && status >= 200 && status < 300) ultimoHashAuto = hAuto;
     if (!automatico) {
@@ -767,25 +742,18 @@ void avisos_tv_linha(char *linha, size_t cap, char *modelo, size_t capModelo) {
 // SE manda (ajuste "Enviar registros sozinho") e arranque.c. Devolve 1 se o
 // servidor confirmou.
 int avisos_enviar_arranque(const char *relato, const char *tv, int segundos) {
-  char url[300], *esc, *corpo, *resp;
+  char url[600], plat[96], *corpo, *resp;
   const char *cab[2] = { "Content-Type: application/json", NULL };
   int status = 0, ok = 0;
-  size_t n;
-  if (!relato || !*relato || !NV_REC_URL[0]) return 0;
-  n = strlen(relato);
-  esc = malloc(n * 2 + 8);
-  corpo = malloc(n * 2 + 512);
-  if (!esc || !corpo) { free(esc); free(corpo); return 0; }
-  jsonEsc(esc, n * 2 + 8, relato);
-  snprintf(corpo, n * 2 + 512,
-           "{\"versao\":\"%s\",\"plataforma\":\"webos\",\"quando\":\"arranque queda\",\"tv\":\"%s\",\"texto\":\"%s\"}",
-           NV_VERSAO, tv ? tv : "webos", esc);
-  snprintf(url, sizeof url, "%s/v1/registro/arranque", NV_REC_URL);
+  if (!relato || !*relato || !cleanrelato_url(url, sizeof url, RELATO_BASE)) return 0;
+  snprintf(plat, sizeof plat, "%s, arranque queda", tv ? tv : "webos");
+  corpo = cleanrelato_corpo("crash", NV_VERSAO, plat, NULL, relato);
+  if (!corpo) return 0;
   resp = rede_postar_st(url, segundos, cab, corpo, &status);
   ok = status >= 200 && status < 300;
   printf("[arranque] relato de falha de arranque: HTTP %d\n", status);
   fflush(stdout);
-  free(resp); free(corpo); free(esc);
+  free(resp); free(corpo);
   return ok;
 }
 #endif
@@ -908,7 +876,7 @@ static void cartaoFechar(void) {
 
 static void enviarAgora(void) {
   if (envioEstado == 1) return;
-  if (!NV_REC_URL[0]) { envioEstado = 3; return; }
+  if (!RELATO_BASE[0]) { envioEstado = 3; return; }
   envioEstado = 1;
   if (pthread_create(&fioEnvio, NULL, enviarRegistro, NULL) == 0) pthread_detach(fioEnvio);
   else envioEstado = 3;
@@ -1666,7 +1634,7 @@ int avisos_lista_ok(int linha) {
     case AV_AGENDA: snprintf(pediuAbrir, sizeof pediuAbrir, "%s", a.alvo); return 1;
     case AV_CRASH:
       if (envioEstado == 0 || envioEstado == 3) {
-        if (!NV_REC_URL[0]) { envioEstado = 3; return 0; }
+        if (!RELATO_BASE[0]) { envioEstado = 3; return 0; }
         envioEstado = 1;
         if (pthread_create(&fioEnvio, NULL, enviarRegistro, NULL) == 0) pthread_detach(fioEnvio);
         else envioEstado = 3;
@@ -1855,9 +1823,12 @@ void avisos_envio_auto_passo(Uint32 agora) {
     avisos_enviar_registro_atual();
     return;
   }
-  if (!ajustes_envio_auto() || !NV_REC_URL[0] || envioEstado == 1) return;
+  if (!ajustes_envio_auto() || !RELATO_BASE[0] || envioEstado == 1) return;
   if (!anteriorFeito) {
     anteriorFeito = 1;
+    // Nuvio Clean Legacy: so a sessao que CAIU sobe sozinha (uma por arranque iria encher a
+    // caixa de relatos do servidor e empurrar as quedas de verdade para fora)
+    if (!avisos_sessao_anterior_caiu()) return;
     (void)agora;
     { int tem;
 #ifdef __EMSCRIPTEN__
@@ -1883,7 +1854,7 @@ void avisos_enviar_registro_atual(void) {
   if (envioEstado == 1) return;
   envQuando = time(NULL);
   envCodigo[0] = 0; envHttp = 0;
-  if (!NV_REC_URL[0]) { envMotivo = AVISOS_ENVIO_INDISPONIVEL; envioEstado = 3; return; }
+  if (!RELATO_BASE[0]) { envMotivo = AVISOS_ENVIO_INDISPONIVEL; envioEstado = 3; return; }
   // Sem internet (redesaude.h) nem tenta: diz o porque e espera a rede voltar.
   if (rede_saude_offline()) {
     envMotivo = AVISOS_ENVIO_OFFLINE; envPendenteRede = 1; envioEstado = 3;
@@ -1922,7 +1893,7 @@ void avisos_enviar_registro_atual(void) {
 int avisos_envio_info(AvisosEnvio *o) {
   char *s;
   memset(o, 0, sizeof *o);
-  o->disponivel = NV_REC_URL[0] != 0;
+  o->disponivel = RELATO_BASE[0] != 0;
   pthread_mutex_lock(&trava);
   o->estado = envioEstado; o->motivo = envMotivo; o->http = envHttp;
   o->bytes = envBytes; o->linhas = envLinhas; o->quando = envQuando;

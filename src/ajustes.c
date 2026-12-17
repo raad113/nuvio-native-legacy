@@ -7550,6 +7550,7 @@ static int maisContar(int sec, char *resumo, size_t n) {
     if (TELA[i].tipo != IT_OPC) continue;
     if ((op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR) && !recomenda_ativo()) continue;
     if (op == AJ_ICONE_APP && !apoiador_ativo()) continue;
+    if (op == AJ_APOIAR) continue;   // Nuvio Clean Legacy: escondido (pedido do dono)
     if (resumo && u + 4 < n && k < 6) {
       const char *r = i18n(rotuloOpcao(op));
       u += (size_t)snprintf(resumo + u, n - u, "%s%s", k ? ", " : "", r);
@@ -7567,6 +7568,8 @@ static int visivel(int i) {
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && TELA[i].op == AJ_FALHA_ADDON_LIMITE) return 0;
   if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC &&
       TELA[i].op == AJ_ICONE_APP && !apoiador_ativo()) return 0;
+  // Nuvio Clean Legacy: "Apoiar o projeto" levava as doacoes do projeto original; escondido (dono, 17/12/2026)
+  if (i >= 0 && i < AJ_N_TELA && TELA[i].tipo == IT_OPC && TELA[i].op == AJ_APOIAR) return 0;
   if (i < 0 || i >= AJ_N_TELA) return 0;
   if (TELA[i].tipo == IT_ROT) {
     int j;
@@ -8139,8 +8142,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_NOVIDADES20: return "O tour do que mudou na 2.0, capítulo por capítulo, com o que vale neste aparelho. Abre do começo.";
     case AJ_APOIAR: return "Se o Nuvio te ajuda e você quiser apoiar quem faz o app, aponte a câmera do celular para um dos códigos. É opcional: nada muda no app.";
     case AJ_LOG_REDE: return "Mostra o registro desta TV numa página da sua rede: abra o endereço abaixo no celular ou no computador, na mesma rede. Sem senhas nem chaves; endereços vão cortados no host. Desligue quando terminar.";
-    case AJ_ENVIAR_LOG: return "Manda os últimos 200 KB do registro desta sessão (sem senhas nem chaves) para quem faz o app. Use quando algo estiver errado agora.";
-    case AJ_ENVIO_AUTO: return "Ligado, o app manda o registro sozinho: o da sessão anterior ao abrir e o desta a cada minuto. Sem senhas nem chaves; serve para achar o que trava a Samsung. Desligue quando quiser.";
+    case AJ_ENVIAR_LOG: return "Manda o fim do registro desta sessão (sem senhas nem chaves) para o servidor do Nuvio Clean. Use quando algo estiver errado agora.";
+    case AJ_ENVIO_AUTO: return "Ligado, quando o app fecha por um erro ele manda sozinho o registro dessa sessão ao abrir de novo, para o servidor do Nuvio Clean. Sem senhas nem chaves. Desligue quando quiser.";
     case AJ_DIAGNOSTICO: return "Testa manifestos, fontes e artes dos addons, mede os tempos e aplica um perfil seguro de Qualidade ou Desempenho. O teste não marca títulos como assistidos.";
     case AJ_MENU_EXPLORAR: case AJ_MENU_GUIA: case AJ_MENU_AGENDA: case AJ_MENU_PERFIL:
       return "Desligado, o item some da barra lateral. Nada é apagado: ligue de novo para ele voltar.";

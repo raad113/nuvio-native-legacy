@@ -208,7 +208,7 @@ static float envTelefoneConteudo(const AvisosEnvio *env, float x, float y, float
   if (env->estado == 2) {
     y += telefonecartao_texto(TXT_AJ_ESTADO, "Registro enviado", x, y, w, 28, .68f * al) + 12;
     tit = env->codigo[0] ? "Informe este código a quem faz o app" : "Registro enviado";
-    txt = env->codigo[0] ? "No grupo ou na issue do GitHub. Com ele, dá para achar este registro entre os outros."
+    txt = env->codigo[0] ? "Com ele, dá para achar este registro entre os outros."
                          : "O servidor guardou o registro, mas não devolveu um código para ele.";
     y += telefonecartao_titulo(tit, x, y, w, al);
     y += telefonecartao_texto(TXT_AJ_TEXTO, txt, x, y, w, 30, .62f * al) + 24;
@@ -358,7 +358,7 @@ static void registro_envio_desenharCorpo_(void) {
     y += 18 + 8;
     y += rgBloco(TXT_ILHA_TITULO, env.codigo[0] ? "Informe este código a quem faz o app" : "Registro enviado",
                  x, y, w, 48, 1, 2) + 14;
-    y += rgBloco(TXT_AJ_TEXTO, env.codigo[0] ? "No grupo ou na issue do GitHub. Com ele, dá para achar este registro entre os outros."
+    y += rgBloco(TXT_AJ_TEXTO, env.codigo[0] ? "Com ele, dá para achar este registro entre os outros."
                                              : "O servidor guardou o registro, mas não devolveu um código para ele.",
                  x, y, w, 30, 0.62f, 3) + 34;
     if (env.codigo[0]) {

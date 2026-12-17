@@ -5957,9 +5957,9 @@ static void cleanLeituraPasso(double folga, int sensivel) {
       if (doc && legenda_documento_dados(doc, &n) && n >= CLEAN_REF_MIN_FALAS) { cleanEnviarDoc(doc, "embedded", NULL); cleanLeituraFase = 3; }
       else cleanLeituraFase = 2;
       legenda_documento_liberar(doc);
-      SDL_Log("Nuvio Clean: built-in subtitle %s (%d lines)", cleanLeituraFase == 3 ? "read" : "too short", n);
+      printf("[nuvioclean] built-in subtitle %s (%d lines)\n", cleanLeituraFase == 3 ? "read" : "too short", n); fflush(stdout);
     } else if (st.fase == LEGREF_INDISPONIVEL || st.fase == LEGREF_CANCELADO) {
-      SDL_Log("Nuvio Clean: no built-in subtitle times (%s)", legref_motivo(st.motivo));
+      printf("[nuvioclean] no built-in subtitle times (%s)\n", legref_motivo(st.motivo)); fflush(stdout);
       cleanLeituraFase = 2;
     }
     return;
@@ -6070,7 +6070,7 @@ static void cleanQuadro(void) {
   { int mov = 0, a = cleanstream_alinhado(&mov);
     if (a != cleanAlinhadoVisto) {
       cleanAlinhadoVisto = a;
-      char rel[4096]; if (cleanstream_relato(rel, sizeof rel) > 0) SDL_Log("Nuvio Clean %s", rel);
+      char rel[4096]; if (cleanstream_relato(rel, sizeof rel) > 0) { printf("[nuvioclean] %s", rel); fflush(stdout); }
       if (!cleanNotou && mov >= 1000) { cleanNotou = 1; player_toast(i18n("Tempos dos pulos alinhados com esta versão do filme"), 3500u); }
     } }
   // Palavras: mudo enquanto tocam
