@@ -2,6 +2,9 @@
 #include "cleanstream.h"
 #include "dados.h"
 #include "cleanalinhar.h"
+#include "cleanancoras.h"
+#include "cleanpalavras.h"
+#include "js.h"
 #include <stdint.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -46,6 +49,44 @@ static char relato[4096];
 static char ultimoRelato[4096];     // o ultimo, que fica depois de sair do filme (Enviar registro)
 static char tituloAtual[64];
 static char base[512] = NV_CLEANSTREAM_URL;
+// Stage 2b: as ancoras da lista, a legenda inglesa (com contagem de uso: a rodada a segura) e os
+// mudos dela nesta copia
+#define CLEAN_ANC_MAX 2000
+#define CLEAN_MUDOS_MAX 3000
+#define CLEAN_ING_MAX_BYTES (3L * 1024L * 1024L)
+typedef struct { int usos; unsigned g; CleanFrase *f; int n; CleanRef ref; char origem[16]; } Ingles;
+static CleanAncora *ancs; static int nAncs;
+static Ingles *ing;                  // a do titulo atual (g == geracao), ou NULL
+static unsigned ingPedido;           // geracao do ultimo pedido: um pedido velho nao publica
+static int ingUrlDoPlayer;           // o player deu uma legenda inglesa: o OpenSubtitles nao a troca
+static CleanMudo *mudos; static int nMudos;
+static int mudosLigado = 1;
+static char ingEstado[96];
+#ifndef NV_CLEANSTREAM_TESTE
+#include "legenda.h"
+// No app a legenda baixada e lida por legenda.c (SRT/VTT/ASS, UTF-16, Windows-1252...)
+static int lerLegendaApp(const char *bytes, long n, CleanFrase **out) {
+  LegendaDocumentoInfo info; memset(&info, 0, sizeof info);
+  snprintf(info.idioma, sizeof info.idioma, "en"); snprintf(info.origem, sizeof info.origem, "nuvioclean-english");
+  snprintf(info.identidade, sizeof info.identidade, "nuvioclean-english"); info.flags = LEGENDA_DOC_COMPLETO;
+  LegendaDocumento *doc = legenda_documento_bytes(bytes, n, &info);
+  int nc = 0, k = 0;
+  const LegendaCue *c = doc ? legenda_documento_dados(doc, &nc) : NULL;
+  CleanFrase *v = nc > 0 ? malloc(sizeof *v * (size_t)nc) : NULL;
+  for (int i = 0; v && i < nc; i++) {
+    long a = (long)(c[i].inicio * 1000.0 + 0.5), z = (long)(c[i].fim * 1000.0 + 0.5);
+    if (a < 0 || z <= a) continue;
+    char *t = strdup(c[i].texto);
+    if (t) v[k++] = (CleanFrase){ a, z, t };
+  }
+  if (doc) legenda_documento_liberar(doc);
+  *out = v;
+  return k;
+}
+static int (*leitor)(const char *, long, CleanFrase **) = lerLegendaApp;
+#else
+static int (*leitor)(const char *, long, CleanFrase **);
+#endif
 static unsigned intervaloMs = 60000;
 #ifdef NV_CLEANSTREAM_TESTE
 static int ligadoCache = -1;
@@ -140,8 +181,11 @@ static void publicar(unsigned g, const CleanItem *v, int n, int e, const char *j
   int vale_ = 0;
   CleanCorrecao c[CLEAN_COR_MAX];
   int nc = json ? clean_correcoes(json, c, CLEAN_COR_MAX) : 0;
+  CleanAncora *a = json ? malloc(sizeof *a * CLEAN_ANC_MAX) : NULL;
+  int na = a ? clean_ancoras_extrair(json, a, CLEAN_ANC_MAX) : 0;
   pthread_mutex_lock(&trava);
   if (g == geracao) {
+    free(ancs); ancs = na ? a : NULL; nAncs = na; if (na) a = NULL;
     if (n > CLEAN_MAX) n = CLEAN_MAX;
     if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); memcpy(brutos, v, sizeof *v * (size_t)n); }
     nItens = nBrutos = n < 0 ? 0 : n; estado = e;
@@ -150,6 +194,7 @@ static void publicar(unsigned g, const CleanItem *v, int n, int e, const char *j
     vale_ = nBrutos > 0;
   }
   pthread_mutex_unlock(&trava);
+  free(a);
   if (vale_) disparar(g);
 }
 static int vale(unsigned g) { int v; pthread_mutex_lock(&trava); v = (g == geracao); pthread_mutex_unlock(&trava); return v; }
@@ -190,7 +235,15 @@ static void *trabalhar(void *arg) {
 }
 
 // === STAGE 2a: POR CADA ITEM NESTA COPIA =====================================================
+static void ingSoltarLocked(Ingles *x) {
+  if (!x || --x->usos > 0) return;
+  for (int i = 0; i < x->n; i++) free((char *)x->f[i].texto);
+  free(x->f); free(x->ref.falas); free(x);
+}
 static void limparGeracaoLocked(void) {
+  free(ancs); ancs = NULL; nAncs = 0;
+  if (ing) { ingSoltarLocked(ing); ing = NULL; }
+  free(mudos); mudos = NULL; nMudos = 0; ingUrlDoPlayer = 0; ingEstado[0] = 0;
   nBrutos = nCor = 0; free(localFalas); localFalas = NULL; nLocal = 0; localFonte[0] = 0;
   durLocal = 0; chaveCopia[0] = 0; temAprendido = 0; aprendido = 0; rodadas = movido = 0; relato[0] = 0;
 }
@@ -269,6 +322,7 @@ static const char *comoTexto(int c) {
     case CLEAN_COMO_QUADROS: return "by frame rate";
     case CLEAN_COMO_EMPRESTADO: return "borrowed from nearby scenes";
     case CLEAN_COMO_APRENDIDO: return "shift learned last time";
+    case CLEAN_COMO_DIALOGO: return "by dialogue";
     default: return "not moved";
   }
 }
@@ -277,54 +331,102 @@ static void tempo(char *d, size_t n, long ms) { ms /= 1000; snprintf(d, n, "%ld:
 // Uma rodada de cada vez (travaPos); cada uma tira a foto do estado ao comecar, entao a ultima
 // usa o mais novo. So publica se o titulo ainda e o mesmo.
 static pthread_mutex_t travaPos = PTHREAD_MUTEX_INITIALIZER;
+
+// Stage 2b: tempo dos dados -> legenda inglesa (ancoras) -> esta copia (falas)
+typedef struct { CleanAncMatch *m; const CleanRef *local, *eng; int temFilme; CleanTransf filme; } MapaDlg;
+static long ingParaLocal(const MapaDlg *d, long te) {
+  CleanTransf b;
+  if (clean_transf_em(d->local, d->eng, te, &b)) return clean_transf_aplicar(b, te);
+  return d->temFilme ? clean_transf_aplicar(d->filme, te) : -1;
+}
+static long mapaDlg(void *u, long t) {
+  MapaDlg *d = u; CleanTransf a;
+  if (!d->m || !clean_ancoras_transf(d->m, t, &a)) return -1;
+  return ingParaLocal(d, clean_transf_aplicar(a, t));
+}
+
 static void posicionar(unsigned g) {
   CleanItem *v = malloc(sizeof *v * CLEAN_MAX); unsigned char como[CLEAN_MAX];
   CleanCorrecao c[CLEAN_COR_MAX]; CleanFala *loc = NULL; CleanRef local = { 0 };
-  char b[512], chave[64], fonte[16], tit[64]; int n, nc, tem; long ap, dur; unsigned ver;
+  char b[512], chave[64], fonte[16], tit[64]; int n, nc, tem, na = 0, querMudos; long ap, dur; unsigned ver;
+  CleanAncora *an = NULL; Ingles *en = NULL;
   if (!v) return;
   pthread_mutex_lock(&trava);
-  // Sem a duracao desta copia nao ha quadros: o player segue com os tempos do servidor e a
-  // escala do stage 1 ate ela chegar (cleanstream_duracao refaz a rodada)
-  if (g != geracao || nBrutos <= 0 || durLocal <= 0) { pthread_mutex_unlock(&trava); free(v); return; }
+  if (g != geracao) { pthread_mutex_unlock(&trava); free(v); return; }
   ver = versaoBase;
-  n = nBrutos; memcpy(v, brutos, sizeof *v * (size_t)n);
+  // Sem a duracao desta copia nao ha quadros: os itens seguem com os tempos do servidor e a
+  // escala do stage 1 ate ela chegar (cleanstream_duracao refaz a rodada). Os mudos da legenda
+  // inglesa so precisam das falas desta copia.
+  n = durLocal > 0 ? nBrutos : 0; if (n > 0) memcpy(v, brutos, sizeof *v * (size_t)n);
   nc = nCor; memcpy(c, cors, sizeof *c * (size_t)nc);
   if (nLocal > 0 && (loc = malloc(sizeof *loc * (size_t)nLocal))) { memcpy(loc, localFalas, sizeof *loc * (size_t)nLocal); local.falas = loc; local.n = nLocal; }
   snprintf(b, sizeof b, "%s", base); snprintf(chave, sizeof chave, "%s", chaveCopia); snprintf(fonte, sizeof fonte, "%s", localFonte);
   tem = temAprendido; ap = aprendido; dur = durLocal;
   snprintf(tit, sizeof tit, "%s", tituloAtual);
+  if (ing && ing->g == g) { en = ing; en->usos++; }
+  if (en && nAncs > 0 && (an = malloc(sizeof *an * (size_t)nAncs))) { memcpy(an, ancs, sizeof *an * (size_t)nAncs); na = nAncs; }
+  querMudos = mudosLigado;
   pthread_mutex_unlock(&trava);
+  if (n <= 0 && !(en && local.n)) {
+    pthread_mutex_lock(&trava); if (en) ingSoltarLocked(en); pthread_mutex_unlock(&trava);
+    free(v); free(loc); free(an); return;
+  }
+  // O dialogo: so com a legenda inglesa E as falas desta copia
+  MapaDlg md = { 0 }; CleanDialogo dlg = { mapaDlg, &md }; int usaDlg = 0;
+  if (en && local.n) {
+    md.local = &local; md.eng = &en->ref;
+    md.temFilme = clean_transf_filme(&local, &en->ref, &md.filme);
+    if (na) { md.m = clean_ancoras_casar(an, na, en->f, en->n); usaDlg = md.m != NULL; }
+  }
   // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez por titulo
   refsNovoTitulo(g);
   CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX]; int nr = 0;
-  for (int i = 0; i < n + nc; i++) {
+  for (int i = 0; i < n + nc && n > 0; i++) {
     const char *id = i < n ? v[i].ref_id : c[i - n].ref_id;
     int ja = !id[0];
     for (int k = 0; k < nr && !ja; k++) ja = !strcmp(refs[k].ref_id, id);
     if (!ja) { refs[nr].ref_id = id; refs[nr].ref = obterRef(b, id); nr++; }
   }
-  CleanItem *orig = malloc(sizeof *orig * (size_t)n);
-  if (!orig) { free(v); free(loc); return; }
-  memcpy(orig, v, sizeof *v * (size_t)n);
-  long med = 0;
-  int alin = clean_posicionar(v, n, como, local.n ? &local : NULL, dur, refs, nr, c, nc, tem, ap, &med);
-  int mov = 0;
-  for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
+  CleanItem *orig = malloc(sizeof *orig * (size_t)(n > 0 ? n : 1));
+  if (!orig) { free(v); free(loc); free(an); clean_ancoras_liberar(md.m); pthread_mutex_lock(&trava); if (en) ingSoltarLocked(en); pthread_mutex_unlock(&trava); return; }
+  if (n > 0) memcpy(orig, v, sizeof *v * (size_t)n);
+  long med = 0; int alin = 0, mov = 0;
+  if (n > 0) {
+    alin = clean_posicionar_dlg(v, n, como, local.n ? &local : NULL, dur, refs, nr, c, nc, tem, ap, usaDlg ? &dlg : NULL, &med);
+    for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
+  }
+  // Os palavroes da legenda inglesa, nos tempos desta copia
+  CleanMudo *mu = NULL; int nmu = 0;
+  if (en && local.n && querMudos && (mu = malloc(sizeof *mu * CLEAN_MUDOS_MAX))) {
+    int k = clean_palavras_mudos(en->f, en->n, "", mu, CLEAN_MUDOS_MAX);
+    for (int i = 0; i < k; i++) {
+      long a = ingParaLocal(&md, mu[i].ini_ms), z = ingParaLocal(&md, mu[i].fim_ms);
+      if (a < 0 || z <= a) continue;
+      mu[nmu].ini_ms = a; mu[nmu].fim_ms = z; nmu++;
+    }
+  }
   char rel[sizeof relato]; int k = snprintf(rel, sizeof rel, "Align %s: this copy %s, %d fingerprint(s), %d correction(s), learned shift %s%ld ms, length %ld s\n",
     tit, local.n ? fonte : "no fingerprint (no built-in subtitle read, no synced subtitle)", nr, nc, tem ? "" : "none ", tem ? ap : 0L, dur / 1000);
   if (local.n) k += snprintf(rel + k, sizeof rel - (size_t)k, "  this copy: %d lines\n", local.n);
+  if (en) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle (%s): %d lines, %s, dialogue words %d (%d found in it), %d muted word(s) on this copy\n",
+    en->origem, en->n, !local.n ? "not lined up (no lines of this copy yet)" : md.temFilme ? "lined up" : "lined up near each scene only",
+    na, clean_ancoras_pares(md.m), nmu);
+  else if (ingEstado[0]) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle: %s\n", ingEstado);
   for (int i = 0; i < n && i < 40 && k < (int)sizeof rel - 120; i++) {
     char a[16], d[16]; tempo(a, sizeof a, orig[i].ini_ms); tempo(d, sizeof d, v[i].ini_ms);
     k += snprintf(rel + k, sizeof rel - (size_t)k, "  %s %s -> %s (%s)\n", orig[i].audio ? "word" : "scene", a, d, comoTexto(como[i]));
   }
   pthread_mutex_lock(&trava);
   if (g == geracao && ver == versaoBase) {
-    memcpy(itens, v, sizeof *v * (size_t)n); nItens = n;
-    rodadas++; movido = mov; memcpy(relato, rel, sizeof rel); memcpy(ultimoRelato, rel, sizeof rel);
+    if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); nItens = n; movido = mov; }
+    if (en && local.n && querMudos) { free(mudos); mudos = mu; nMudos = nmu; mu = NULL; }
+    rodadas++; memcpy(relato, rel, sizeof rel); memcpy(ultimoRelato, rel, sizeof rel);
   }
+  if (en) ingSoltarLocked(en);
   pthread_mutex_unlock(&trava);
   if (alin > 0 && med != CLEAN_SEM_MEDIANA && chave[0] && vale(g)) gravarDesloc(chave, med);
-  free(orig); free(v); free(loc);
+  clean_ancoras_liberar(md.m);
+  free(mu); free(orig); free(v); free(loc); free(an);
 }
 static void *posicionarFio(void *arg) {
   unsigned g = (unsigned)(uintptr_t)arg;
@@ -339,14 +441,14 @@ static void disparar(unsigned g) {
 }
 static void dispararAtual(void) {
   pthread_mutex_lock(&trava);
-  unsigned g = geracao; int tem = nBrutos > 0;
+  unsigned g = geracao; int tem = nBrutos > 0 || (ing && ing->g == geracao);
   pthread_mutex_unlock(&trava);
   if (tem) disparar(g);
 }
 
 int cleanstream_quer_local(void) {
   pthread_mutex_lock(&trava);
-  int q = nCor > 0;
+  int q = nCor > 0 || nAncs > 0 || mudosLigado;
   for (int i = 0; i < nBrutos && !q; i++) q = brutos[i].ref_id[0] != 0;
   pthread_mutex_unlock(&trava);
   return q;
@@ -398,6 +500,109 @@ int cleanstream_relato(char *dst, size_t n) {
   int k = snprintf(dst, n, "%s", relato[0] ? relato : ultimoRelato);
   pthread_mutex_unlock(&trava);
   return k;
+}
+
+// === STAGE 2b: A LEGENDA INGLESA EM SEGUNDO PLANO ==============================================
+#define CLEAN_OPENSUBS "https://opensubtitles-v3.strem.io/subtitles"
+void cleanstream_definir_leitor(int (*f)(const char *, long, CleanFrase **)) { leitor = f; }
+void cleanstream_mudos_ligado(int l) {
+  pthread_mutex_lock(&trava); int mudou = mudosLigado != !!l; mudosLigado = !!l;
+  if (!l) { free(mudos); mudos = NULL; nMudos = 0; }
+  pthread_mutex_unlock(&trava);
+  if (mudou && l) dispararAtual();
+}
+int cleanstream_mudos_legenda(CleanMudo *out, int max) {
+  pthread_mutex_lock(&trava);
+  int n = nMudos < max ? nMudos : max;
+  if (n > 0 && out) memcpy(out, mudos, sizeof *out * (size_t)n);
+  pthread_mutex_unlock(&trava);
+  return n;
+}
+static void ingEstadoDe(unsigned g, const char *txt) {
+  pthread_mutex_lock(&trava);
+  if (g == geracao && !ing) snprintf(ingEstado, sizeof ingEstado, "%s", txt);
+  pthread_mutex_unlock(&trava);
+  printf("[nuvioclean] English subtitle: %s\n", txt); fflush(stdout);
+}
+static int cmpFalaIni(const void *a, const void *b) {
+  long x = ((const CleanFala *)a)->ini, y = ((const CleanFala *)b)->ini; return x < y ? -1 : x > y;
+}
+// Baixa e le uma legenda; 1 quando ficou (do titulo `g`)
+static int ingBaixar(unsigned g, const char *url, const char *origem, int doPlayer) {
+  char *corpo = NULL; int status = 0;
+  if (buscar) buscar(url, &corpo, &status);
+  if (status < 200 || status > 299 || !corpo) { free(corpo); ingEstadoDe(g, "couldn't download"); return 0; }
+  long nb = (long)strlen(corpo);
+  if (nb > CLEAN_ING_MAX_BYTES) { free(corpo); ingEstadoDe(g, "too big (over 3 MB)"); return 0; }
+  CleanFrase *f = NULL; int n = leitor ? leitor(corpo, nb, &f) : 0;
+  free(corpo);
+  if (n < CLEAN_REF_MIN_FALAS) {
+    for (int i = 0; i < n; i++) free((char *)f[i].texto);
+    free(f); ingEstadoDe(g, "couldn't read it (too few lines)"); return 0;
+  }
+  Ingles *x = calloc(1, sizeof *x);
+  CleanFala *fl = malloc(sizeof *fl * (size_t)n);
+  if (!x || !fl) { for (int i = 0; i < n; i++) free((char *)f[i].texto); free(f); free(x); free(fl); return 0; }
+  for (int i = 0; i < n; i++) { fl[i].ini = f[i].ini; fl[i].fim = f[i].fim; }
+  qsort(fl, (size_t)n, sizeof *fl, cmpFalaIni);
+  x->usos = 1; x->g = g; x->f = f; x->n = n;
+  x->ref.falas = fl; x->ref.n = n > CLEAN_REF_MAX_FALAS ? CLEAN_REF_MAX_FALAS : n; x->ref.dur_ms = 0;
+  snprintf(x->origem, sizeof x->origem, "%s", origem);
+  int ficou = 0;
+  pthread_mutex_lock(&trava);
+  if (g == geracao && (doPlayer || !ingUrlDoPlayer)) {
+    if (ing) ingSoltarLocked(ing);
+    ing = x; x = NULL; ficou = 1; ingEstado[0] = 0;
+    if (doPlayer) ingUrlDoPlayer = 1;
+  }
+  if (x) ingSoltarLocked(x);
+  pthread_mutex_unlock(&trava);
+  if (ficou) { printf("[nuvioclean] English subtitle: %d lines (%s)\n", n, origem); fflush(stdout); dispararAtual(); }
+  return ficou;
+}
+typedef struct { unsigned g; char lista[900], url[1024]; } PedidoIng;
+static void *ingFio(void *arg) {
+  PedidoIng *p = arg;
+  if (p->url[0]) { ingBaixar(p->g, p->url, "player", 1); free(p); return NULL; }
+  char *corpo = NULL; int status = 0;
+  if (buscar) buscar(p->lista, &corpo, &status);
+  char achada[1024] = "";
+  if (status >= 200 && status <= 299 && corpo)
+    for (const char *e = js_array(corpo, NULL, "subtitles"); e && !achada[0]; e = js_prox(js_fim(e))) {
+      const char *fim = js_fim(e); char lang[16] = "", u[1024] = "";
+      if (!fim || *e != '{') break;
+      js_texto(e, fim + 1, "lang", lang, sizeof lang);
+      if ((!strcmp(lang, "eng") || !strcmp(lang, "en")) && js_texto(e, fim + 1, "url", u, sizeof u) && u[0]) snprintf(achada, sizeof achada, "%s", u);
+    }
+  free(corpo);
+  int vale_; pthread_mutex_lock(&trava); vale_ = p->g == geracao && !ingUrlDoPlayer; pthread_mutex_unlock(&trava);
+  if (!vale_) { free(p); return NULL; }
+  if (!achada[0]) ingEstadoDe(p->g, status >= 200 && status <= 299 ? "none in English on OpenSubtitles" : "OpenSubtitles didn't answer");
+  else ingBaixar(p->g, achada, "OpenSubtitles", 0);
+  free(p);
+  return NULL;
+}
+static void ingDisparar(PedidoIng *p) {
+  pthread_t fio;
+  if (pthread_create(&fio, NULL, ingFio, p) == 0) pthread_detach(fio); else free(p);
+}
+void cleanstream_ingles_pedir(const char *imdb, int t, int e, const char *extras) {
+  if (!idValido(imdb)) return;
+  PedidoIng *p = calloc(1, sizeof *p);
+  if (!p) return;
+  pthread_mutex_lock(&trava); p->g = geracao; ingPedido = geracao; pthread_mutex_unlock(&trava);
+  char id[64];
+  if (t > 0 && e > 0) snprintf(id, sizeof id, "series/%s:%d:%d", imdb, t, e); else snprintf(id, sizeof id, "movie/%s", imdb);
+  snprintf(p->lista, sizeof p->lista, "%s/%s%s%s.json", CLEAN_OPENSUBS, id, extras && extras[0] ? "/" : "", extras && extras[0] ? extras : "");
+  ingDisparar(p);
+}
+void cleanstream_ingles_url(const char *url) {
+  if (!url || strncmp(url, "http", 4)) return;
+  PedidoIng *p = calloc(1, sizeof *p);
+  if (!p) return;
+  pthread_mutex_lock(&trava); p->g = geracao; pthread_mutex_unlock(&trava);
+  snprintf(p->url, sizeof p->url, "%s", url);
+  ingDisparar(p);
 }
 
 void cleanstream_pedir(const char *imdb, int t, int e) {

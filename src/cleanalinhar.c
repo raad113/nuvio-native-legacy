@@ -196,6 +196,11 @@ static int cmpEmp(const void *a, const void *b) { long x = ((const Emprestador *
 int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *local, long dur_local_ms,
                      const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
                      int tem_aprendido, long aprendido_ms, long *mediana_ms) {
+  return clean_posicionar_dlg(v, n, como, local, dur_local_ms, refs, nrefs, cor, ncor, tem_aprendido, aprendido_ms, NULL, mediana_ms);
+}
+int clean_posicionar_dlg(CleanItem *v, int n, unsigned char *como, const CleanRef *local, long dur_local_ms,
+                         const CleanRefDe *refs, int nrefs, const CleanCorrecao *cor, int ncor,
+                         int tem_aprendido, long aprendido_ms, const CleanDialogo *dlg, long *mediana_ms) {
   if (n <= 0) return 0;
   long *ini0 = malloc(sizeof *ini0 * (size_t)n), *fim0 = malloc(sizeof *fim0 * (size_t)n);
   Emprestador *emp = malloc(sizeof *emp * (size_t)n);
@@ -212,9 +217,16 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
     if (local && r && clean_transf_em(local, r, ini0[i], &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_DIGITAL; }
     else if (clean_transf_quadros(dur_local_ms, r && r->dur_ms > 0 ? r->dur_ms : v[i].dur_ms ? v[i].dur_ms : durLista, &t)) { mover(&v[i], t, ini0[i], fim0[i]); como[i] = CLEAN_COMO_QUADROS; }
   }
-  // 2. Sem: correcao compartilhada
-  for (int i = 0; i < n && local; i++) {
+  // 2a. Sem: pelo dialogo (stage 2b)
+  for (int i = 0; i < n && dlg && dlg->mapa; i++) {
     if (v[i].ref_id[0]) continue;
+    long a = dlg->mapa(dlg->u, ini0[i]), b = dlg->mapa(dlg->u, fim0[i]);
+    if (a < 0 || b < 0) continue;
+    v[i].ini_ms = a; v[i].fim_ms = b < a + 500 ? a + 500 : b; como[i] = CLEAN_COMO_DIALOGO;
+  }
+  // 2b. Sem: correcao compartilhada
+  for (int i = 0; i < n && local; i++) {
+    if (v[i].ref_id[0] || como[i] != CLEAN_COMO_NADA) continue;
     for (int k = 0; k < ncor; k++) {
       const CleanRef *r = acharRef(refs, nrefs, cor[k].ref_id);
       CleanTransf t;
@@ -224,7 +236,7 @@ int clean_posicionar(CleanItem *v, int n, unsigned char *como, const CleanRef *l
     }
   }
   for (int i = 0; i < n; i++)
-    if (como[i] == CLEAN_COMO_DIGITAL || como[i] == CLEAN_COMO_CORRECAO) { alinhados++; emp[nemp++] = (Emprestador){ ini0[i], v[i].ini_ms - ini0[i] }; }
+    if (como[i] == CLEAN_COMO_DIGITAL || como[i] == CLEAN_COMO_CORRECAO || como[i] == CLEAN_COMO_DIALOGO) { alinhados++; emp[nemp++] = (Emprestador){ ini0[i], v[i].ini_ms - ini0[i] }; }
   qsort(emp, (size_t)nemp, sizeof *emp, cmpEmp);
   // 3. Sem: aprendido (nada alinhado), quadros, emprestimo
   for (int i = 0; i < n; i++) {

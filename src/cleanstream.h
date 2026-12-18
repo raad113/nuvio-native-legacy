@@ -11,6 +11,7 @@
 #include <stddef.h>
 #include "cleanregras.h"
 #include "cleanalinhar.h"
+#include "cleanpalavras.h"
 
 enum { CLEAN_NADA, CLEAN_CARREGANDO, CLEAN_OK, CLEAN_SALVO, CLEAN_FALHOU, CLEAN_SEM_SERVIDOR };
 
@@ -49,5 +50,21 @@ void cleanstream_duracao(long dur_ms);
 int  cleanstream_alinhado(int *movido_ms);
 // As linhas de registro do ultimo posicionamento (sem links nem endereco).
 int  cleanstream_relato(char *dst, size_t n);
+
+// --- Stage 2b: dialogo e palavroes (cleanancoras.c, cleanpalavras.c) ---
+// As "anchors" da lista (palavroes perto de cada cena) e uma legenda INGLESA baixada em segundo
+// plano poem as cenas sem impressao digital nesta copia ("by dialogue") e dao os palavroes a
+// silenciar nos tempos desta copia. Precisa das falas desta copia (cleanstream_local).
+// Pede a legenda inglesa do OpenSubtitles (addon do Stremio): a lista, a primeira em ingles,
+// ate 3 MB. `extras` = "filename=...&videoSize=..." ou "" (nunca o link do video).
+void cleanstream_ingles_pedir(const char *imdb, int t, int e, const char *extras);
+// Uma legenda inglesa que o player ja conhece (endereco): vale mais que a do OpenSubtitles.
+void cleanstream_ingles_url(const char *url);
+// Liga/desliga o silenciar pelas legendas (o ajuste); ligado, as falas desta copia interessam.
+void cleanstream_mudos_ligado(int ligado);
+// Os trechos a silenciar da legenda inglesa, ja nos tempos desta copia (ordenados).
+int  cleanstream_mudos_legenda(CleanMudo *out, int max);
+// Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
+void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 
 #endif

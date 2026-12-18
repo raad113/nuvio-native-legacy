@@ -188,6 +188,28 @@ static void correcao(void) {
   assert(med == 3000);
 }
 
+// --- Stage 2b: the dialogue step ---
+static long mais7(void *u, long t) { (void)u; return t >= 200000 && t <= 260000 ? t + 7000 : -1; }
+static void dialogo_antes_da_correcao(void) {
+  CleanRef m, l; copias(0, &m, &l);
+  CleanRefDe refs[1] = { { REF2, &m } };
+  CleanCorrecao cor[1] = { { REF2, 3000 } };
+  CleanDialogo dlg = { mais7, NULL };
+  CleanItem v[2] = { item(220000, 224000, 0), item(500000, 504000, 0) };
+  unsigned char como[2]; long med = 0;
+  assert(clean_posicionar_dlg(v, 2, como, &l, 0, refs, 1, cor, 1, 0, 0, &dlg, &med) == 2);
+  assert(como[0] == CLEAN_COMO_DIALOGO && v[0].ini_ms == 227000 && v[0].fim_ms == 231000);
+  assert(como[1] == CLEAN_COMO_CORRECAO && v[1].ini_ms == 503000);   // the dialogue does not say: correction
+}
+static void dialogo_empresta(void) {
+  CleanDialogo dlg = { mais7, NULL };
+  CleanItem v[2] = { item(220000, 224000, 0), item(600000, 604000, 0) };
+  unsigned char como[2]; long med = 0;
+  assert(clean_posicionar_dlg(v, 2, como, NULL, 0, NULL, 0, NULL, 0, 0, 0, &dlg, &med) == 1);
+  assert(como[0] == CLEAN_COMO_DIALOGO && como[1] == CLEAN_COMO_EMPRESTADO && v[1].ini_ms == 607000);
+  assert(med == 7000);
+}
+
 static void limites(void) {
   CleanRef m, l; copias(-5000, &m, &l);
   CleanRefDe refs[1] = { { REF1, &m } };
@@ -310,8 +332,8 @@ int main(void) {
   quadros_sem_duracao_propria(); aprendido_depois_de_quadros(); sem_mediana_sem_itens_livres();
   ler_correcoes(); ler_ref();
   troia(); entre_dois(); um_lado_dentro(); um_lado_fora(); quadros_nao_empresta(); aprendido();
-  correcao(); limites(); palavras();
+  correcao(); limites(); palavras(); dialogo_antes_da_correcao(); dialogo_empresta();
   outra_versao(); outro_arquivo_de_legenda(); outro_filme(); mesma_copia(); poucas_falas(); quadros();
-  printf("ok: cleanalinhar (23 tests)\n");
+  printf("ok: cleanalinhar (25 tests)\n");
   return 0;
 }

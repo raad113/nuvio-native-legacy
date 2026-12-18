@@ -31,7 +31,17 @@ static char ultimaUrl[1024];
 static int atraso = 0;
 // /api/refs/<id> answers (NULL = 404); slow refs keep a placement run busy
 static const char *refId[4]; static char *refCorpo[4]; static int refsLentas = 0;
+// stage 2b: OpenSubtitles list (NULL = 404) and the English subtitle body
+static const char *listaOs; static char *ingCorpo; static int ingLento; static char listaUrl[1024];
 static int buscar(const char *url, char **corpo, int *status) {
+  if (strstr(url, "opensubtitles-v3.strem.io")) {
+    snprintf(listaUrl, sizeof listaUrl, "%s", url);
+    *status = listaOs ? 200 : 404; *corpo = listaOs ? strdup(listaOs) : NULL; return *status;
+  }
+  if (strstr(url, "subs.example")) {
+    if (ingLento) usleep(400000);
+    *status = ingCorpo ? 200 : 404; *corpo = ingCorpo ? strdup(ingCorpo) : NULL; return *status;
+  }
   const char *r = strstr(url, "/api/refs/");
   if (r) {
     if (refsLentas) usleep(400000);
@@ -188,7 +198,10 @@ static void local_titulo_velho(void) {
   usleep(1200000);
   int k = cleanstream_itens(v, 8, &e);
   assert(k == 1 && v[0].ini_ms == 100000);
-  assert(cleanstream_quer_local() == 0);
+  cleanstream_mudos_ligado(0);
+  assert(cleanstream_quer_local() == 0);           // no fingerprint, no anchors, muting off
+  cleanstream_mudos_ligado(1);
+  assert(cleanstream_quer_local() == 1);           // stage 2b: muting wants this copy's lines
 }
 
 static void ref_404(void) {
@@ -287,14 +300,112 @@ static void relato_fica(void) {
   assert(cleanstream_relato(rel, sizeof rel) > 0 && strstr(rel, "fingerprint") && strstr(rel, "tt0332452"));
 }
 
+// --- stage 2b: English subtitle, dialogue, mutes ---
+// The test reader: "ini|fim|text" per line
+static int lerTeste(const char *b, long n, CleanFrase **out) {
+  (void)n; int cap = 2048, k = 0; CleanFrase *v = malloc(sizeof *v * (size_t)cap);
+  for (const char *p = b; *p; ) {
+    char *e; long a = strtol(p, &e, 10); if (*e != '|') break;
+    long z = strtol(e + 1, &e, 10); if (*e != '|') break;
+    const char *t = e + 1, *nl = strchr(t, '\n'); size_t len = nl ? (size_t)(nl - t) : strlen(t);
+    char *tx = malloc(len + 1); memcpy(tx, t, len); tx[len] = 0;
+    if (k < cap) v[k++] = (CleanFrase){ a, z, tx }; else free(tx);
+    p = nl ? nl + 1 : t + len;
+  }
+  *out = v; return k;
+}
+// English = film A; every 20th line has a swear word. Data copy = English - 5 s.
+static char *ingles(int *nOut) {
+  int n = filmeA(); char *j = malloc((size_t)n * 64 + 1); int k = 0;
+  for (int i = 0; i < n; i++) k += sprintf(j + k, "%ld|%ld|%s\n", A[i].ini, A[i].fim, i % 20 == 7 ? "Damn this shit!" : "We need to go.");
+  *nOut = n; return j;
+}
+static char *listaJson(void) { return strdup("{\"subtitles\":[{\"lang\":\"fre\",\"url\":\"https://subs.example/fr\"},{\"lang\":\"eng\",\"url\":\"https://subs.example/en\"}]}"); }
+static int esperarMudos(int min) {
+  CleanMudo m[64];
+  for (int i = 0; i < 300; i++) { int k = cleanstream_mudos_legenda(m, 64); if (k >= min) return k; usleep(10000); }
+  return cleanstream_mudos_legenda(m, 64);
+}
+static char *ancorado(long cena) {   // a skip without fingerprint at `cena` (data time) + anchors
+  int n = filmeA(); char *j = malloc(60000); int k = sprintf(j, "{\"skips\":[{\"startMs\":%ld,\"endMs\":%ld}],\"pending\":[],\"anchors\":[", cena, cena + 4000);
+  int prim = 1;
+  for (int i = 7; i < n; i += 20) { k += sprintf(j + k, "%s{\"t\":%ld,\"text\":\"damn\"}", prim ? "" : ",", (A[i].ini + A[i].fim) / 2 - 5000); prim = 0; }
+  sprintf(j + k, "]}");
+  return j;
+}
+static void mudos_ingleses(void) {
+  CleanItem v[8]; int e, n;
+  char *lista = listaJson(); listaOs = lista; ingCorpo = ingles(&n);
+  corpoResposta = "{\"skips\":[{\"startMs\":100000,\"endMs\":104000}],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_ingles_pedir("tt0332452", 0, 0, "filename=x.mkv");
+  enviarLocal(30000);
+  int k = esperarMudos(20); assert(k >= 20);
+  assert(strstr(listaUrl, "/subtitles/movie/tt0332452/filename=x.mkv.json"));
+  CleanMudo m[64]; cleanstream_mudos_legenda(m, 64);
+  // the first swear line is A[7]; on this copy it is 30 s later
+  assert(m[0].ini_ms >= A[7].ini + 30000 - 1 && m[0].fim_ms <= A[7].fim + 30000 + 1);
+  char rel[4096]; cleanstream_relato(rel, sizeof rel);
+  assert(strstr(rel, "English subtitle (OpenSubtitles)") && !strstr(rel, "subs.example"));
+  free(lista); free(ingCorpo); ingCorpo = NULL; listaOs = NULL;
+}
+static void cena_pelo_dialogo(void) {
+  CleanItem v[8]; int e, n;
+  char *lista = listaJson(), *pulos = ancorado(600000); listaOs = lista; ingCorpo = ingles(&n);
+  corpoResposta = pulos; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e); cleanstream_duracao(9000000);
+  cleanstream_ingles_pedir("tt0332452", 0, 0, "");
+  enviarLocal(30000);
+  for (int i = 0; i < 300; i++) { cleanstream_itens(v, 8, &e); if (v[0].ini_ms != 600000) break; usleep(10000); }
+  long d = v[0].ini_ms - 600000; assert(d >= 35000 - 1500 && d <= 35000 + 1500);   // +5 s data->English, +30 s English->here
+  char rel[4096]; cleanstream_relato(rel, sizeof rel); assert(strstr(rel, "by dialogue"));
+  free(lista); free(pulos); free(ingCorpo); ingCorpo = NULL; listaOs = NULL;
+}
+static void ingles_titulo_velho(void) {
+  CleanItem v[8]; int e, n;
+  char *lista = listaJson(); listaOs = lista; ingCorpo = ingles(&n); ingLento = 1;
+  resposta = 404;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_ingles_pedir("tt0332452", 0, 0, "");
+  usleep(50000);
+  cleanstream_pedir("tt0000777", 0, 0); esperar(v, 8, &e);
+  enviarLocal(30000);
+  usleep(900000);
+  assert(cleanstream_mudos_legenda(NULL, 0) == 0 && esperarMudos(1) == 0);
+  ingLento = 0; free(lista); free(ingCorpo); ingCorpo = NULL; listaOs = NULL; resposta = 200;
+}
+static void sem_falas_desta_copia(void) {
+  CleanItem v[8]; int e, n;
+  char *lista = listaJson(), *pulos = ancorado(600000); listaOs = lista; ingCorpo = ingles(&n);
+  corpoResposta = pulos; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e); cleanstream_duracao(9000000);
+  cleanstream_ingles_pedir("tt0332452", 0, 0, "");
+  usleep(600000);
+  assert(esperarMudos(1) == 0);
+  cleanstream_itens(v, 8, &e); assert(v[0].ini_ms == 600000);
+  free(lista); free(pulos); free(ingCorpo); ingCorpo = NULL; listaOs = NULL;
+}
+static void sem_lista_ainda_silencia(void) {
+  CleanItem v[8]; int e, n;
+  char *lista = listaJson(); listaOs = lista; ingCorpo = ingles(&n);
+  resposta = 404;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_ingles_pedir("tt0332452", 0, 0, "");
+  enviarLocal(0);
+  assert(esperarMudos(20) >= 20);
+  free(lista); free(ingCorpo); ingCorpo = NULL; listaOs = NULL; resposta = 200;
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
   cleanstream_definir_buscador(buscar);
+  cleanstream_definir_leitor(lerTeste);
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
   refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
-  printf("ok: cleanstream (12 tests)\n");
+  mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
+  printf("ok: cleanstream (17 tests)\n");
   return 0;
 }
