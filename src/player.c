@@ -461,6 +461,7 @@ static int trechoPulavel(double *fim) { int tipo; return skipDisponivel() && int
 static void cleanIniciar(const char *imdb, int t, int e);
 static void cleanParar(void);
 static int  cleanTecla(SDL_Keycode k);
+static int  cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k);   // Nuvio Clean Legacy: segurar OK marca
 static void cleanLeituraPasso(double folga, int sensivel);
 static float duracaoSeg = PLR_DUR_PADRAO;
 // O fim ZERO do TheIntroDB quer dizer "ate o fim da midia" (intro.c): mirar
@@ -4301,8 +4302,10 @@ void player_evento(const SDL_Event *e) {
   if (reacao_evento(e, visivel)) return;
   { int r = posplay_evento(e);
     if (r) { if (r == 2) acordar(); return; } }
+  if (aberto && e->type == SDL_KEYUP) cleanTeclaMarca(e, e->key.keysym.sym);   // soltou o OK
   if (!aberto || saindo || e->type != SDL_KEYDOWN) return;
   SDL_Keycode k = e->key.keysym.sym;
+  if (cleanTeclaMarca(e, k)) return;   // Nuvio Clean Legacy: marcar (antes de tudo: a escolha e a marcacao tomam o controle)
   if (e->key.repeat && confirmacaoTransporteRetida &&
       (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) return;
 
@@ -5899,11 +5902,27 @@ static void cleanAbaixar(int baixo) {
 }
 static void cleanSemCobertura(void) { cleanCobre = -1; cleanAbaixar(0); }
 
+// --- Marcar uma cena que faltou (como o Nuvio Clean): segurar OK comeca, OK termina, escolher ---
+#define CLEAN_SEGURAR_MS 700u
+#define CLEAN_ESCOLHA_MS 10000u
+static Uint32 cleanOkDesde; static long cleanOkPos;
+static int cleanMarcando; static long cleanMarcaIni;
+static int cleanEscolha, cleanEscFoco; static long cleanEscIni, cleanEscFim; static Uint32 cleanEscDesde;
+static const struct { const char *rot, *cat, *sev, *canal, *com; } CLEAN_TIPOS[6] = {
+  { "Beijo", "sex", "low", "both", "Kissing (marked on TV)" },
+  { "Nudez", "nudity", "medium", "both", "Nudity (marked on TV)" },
+  { "Sexo", "sex", "high", "both", "Sexual scene (marked on TV)" },
+  { "Viol\xc3\xaancia", "violence", "medium", "both", "Violence (marked on TV)" },
+  { "Palavr\xc3\xa3o", "language", "medium", "audio", "Strong language (marked on TV)" },
+  { "Cancelar", NULL, NULL, NULL, NULL } };
+static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanMarcando = 0; cleanEscolha = 0; }
+
 static void cleanZerar(void) {
   cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
   memset(cleanDispensada, 0, sizeof cleanDispensada);
   cleanAvisado = cleanPausou = cleanContado = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
   cleanSom(0); cleanSemCobertura(); cleanNIaFora = 0; cleanIaSemCartao.ref[0] = 0; cleanIaLog[0] = 0; cleanCobreCartao = 0;
+  cleanMarcaZerar();
 }
 // --- Stage 2a: as falas desta copia, para por as cenas no lugar certo (cleanalinhar.c) ---
 // A faixa de legenda embutida no arquivo, lida devagar em segundo plano (legref, ate 12 MB,
@@ -6033,17 +6052,15 @@ static void cleanMudosMostrada(int sensivel) {
   if (cleanAmostrar(atraso)) { cleanMudosDe(doc, cleanTelaDe, &cleanMudosTela, &cleanNTela, "shown"); cleanAmostraSoltar(); }
   legenda_documento_liberar(doc);
 }
-// O nome do arquivo para o OpenSubtitles (so o ultimo pedaco do link, sem a consulta)
-static void cleanExtras(char *dst, size_t n, const char *url) {
+// O nome do arquivo de video do link (o ultimo pedaco, sem a consulta, %XX lido); "" quando nao
+// parece um arquivo de video (alguns addons poem um token ou a configuracao no fim do link)
+static void cleanNomeArquivo(char *nome, size_t cap, const char *url) {
   const char *q = url ? strchr(url, '?') : NULL, *fim = q ? q : url ? url + strlen(url) : NULL, *ini = url;
-  size_t k = 0;
+  size_t m = 0;
+  nome[0] = 0;
   for (const char *p = url; p && p < fim; p++) if (*p == '/') ini = p + 1;
-  dst[0] = 0;
   if (!ini || ini >= fim) return;
-  // Revisao: so um nome de arquivo de video de verdade (alguns addons poem um token ou a
-  // configuracao no fim do link); o %XX que ja vem no link e lido antes de codificar de novo.
-  char nome[300]; size_t m = 0;
-  for (const char *p = ini; p < fim && m + 1 < sizeof nome; p++) {
+  for (const char *p = ini; p < fim && m + 1 < cap; p++) {
     unsigned h1, h2;
     if (*p == '%' && p + 2 < fim && sscanf(p + 1, "%1x%1x", &h1, &h2) == 2) { nome[m++] = (char)(h1 * 16 + h2); p += 2; }
     else nome[m++] = *p;
@@ -6053,7 +6070,14 @@ static void cleanExtras(char *dst, size_t n, const char *url) {
   static const char *const VIDEO[] = { ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".webm", ".wmv", NULL };
   int video = 0;
   for (int i = 0; ext && VIDEO[i] && !video; i++) video = !strcasecmp(ext, VIDEO[i]);
-  if (!video) return;
+  if (!video) nome[0] = 0;
+}
+// O nome do arquivo para o OpenSubtitles
+static void cleanExtras(char *dst, size_t n, const char *url) {
+  char nome[300]; size_t k;
+  dst[0] = 0;
+  cleanNomeArquivo(nome, sizeof nome, url);
+  if (!nome[0]) return;
   k = (size_t)snprintf(dst, n, "filename=");
   for (const char *p = nome; *p && k + 4 < n; p++) {
     unsigned char c = (unsigned char)*p;
@@ -6257,12 +6281,105 @@ static void cleanDesenharCobertura(void) {
   txt_desenhar(t, (NV_TELA_W - (float)t.w) * 0.5f, NV_TELA_H * 0.42f);
 }
 
+// Pode marcar agora: um titulo com o Nuvio Clean, perfil adulto, sem cartao nem painel na frente
+static int cleanPodeMarcar(void) {
+  return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal() && comVideo &&
+         !visivel && cleanCartao < 0 && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte;
+}
+static void cleanMandarMarca(int tipo) {
+  cleanEscolha = 0;
+  if (tipo < 0 || tipo >= 5) { player_toast(i18n("Cancelado. Nada foi enviado."), 2500u); return; }
+  char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
+  cleanstream_marcar(cleanEscIni, cleanEscFim, CLEAN_TIPOS[tipo].cat, CLEAN_TIPOS[tipo].sev, CLEAN_TIPOS[tipo].canal, CLEAN_TIPOS[tipo].com, nome);
+  printf("[nuvioclean] marked %s %ld-%ld s on this copy\n", CLEAN_TIPOS[tipo].com, cleanEscIni / 1000, cleanEscFim / 1000); fflush(stdout);
+  player_toast(i18n("Enviando..."), 2000u);
+}
+static int cleanEhOk(SDL_Keycode k) { return k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE; }
+static int cleanEhVoltar(SDL_Keycode k) { return k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE; }
+static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
+  if (e->type == SDL_KEYUP) { if (cleanEhOk(k)) cleanOkDesde = 0; return 0; }
+  // A escolha do tipo toma o controle
+  if (cleanEscolha) {
+    if (k == SDLK_LEFT) { if (cleanEscFoco > 0) cleanEscFoco--; return 1; }
+    if (k == SDLK_RIGHT) { if (cleanEscFoco < 5) cleanEscFoco++; return 1; }
+    if (cleanEhOk(k)) { if (!e->key.repeat) cleanMandarMarca(cleanEscFoco); return 1; }
+    if (cleanEhVoltar(k)) { cleanMandarMarca(-1); return 1; }
+    return 1;
+  }
+  // Marcando: OK termina, Voltar cancela
+  if (cleanMarcando) {
+    if (cleanEhOk(k)) {
+      if (e->key.repeat) return 1;
+      long fim = (long)(posSeg * 1000.0f);
+      cleanMarcando = 0;
+      if (fim - cleanMarcaIni < 1000) { player_toast(i18n("Curto demais, nada foi salvo."), 2500u); return 1; }
+      cleanEscolha = 1; cleanEscFoco = 0; cleanEscIni = cleanMarcaIni; cleanEscFim = fim; cleanEscDesde = SDL_GetTicks();
+      return 1;
+    }
+    if (cleanEhVoltar(k)) { cleanMarcando = 0; player_toast(i18n("Cancelado. Nada foi enviado."), 2500u); return 1; }
+    return 0;
+  }
+  if (!cleanEhOk(k)) return 0;
+  // Segurar OK: o primeiro toque segue o caminho de sempre (pausa); as repeticoes ate 700 ms sao
+  // engolidas; aos 700 ms comeca a marcar (o filme volta a tocar)
+  if (!e->key.repeat) {
+    if (cleanPodeMarcar()) { cleanOkDesde = SDL_GetTicks(); cleanOkPos = (long)(posSeg * 1000.0f); if (!cleanOkDesde) cleanOkDesde = 1; }
+    else cleanOkDesde = 0;
+    return 0;
+  }
+  if (!cleanOkDesde) return 0;
+  if (SDL_GetTicks() - cleanOkDesde < CLEAN_SEGURAR_MS) return 1;
+  cleanOkDesde = 0; cleanMarcando = 1; cleanMarcaIni = cleanOkPos;
+  if (!tocando) alternarTocando();
+  esconderControles();
+  printf("[nuvioclean] marking started at %ld s\n", cleanMarcaIni / 1000); fflush(stdout);
+  return 1;
+}
+// A etiqueta vermelha, a escolha (10 s: Beijo) e o resultado do envio; todo quadro
+static void cleanMarcaQuadro(void) {
+  int r = cleanstream_marca_resultado();
+  if (r == 2) player_toast(i18n("Enviado ✓ Já vale para todos. Obrigado!"), 4000u);
+  else if (r == 1) player_toast(i18n("Enviado ✓ Vale para você agora, e para todos depois de confirmado."), 4500u);
+  else if (r < 0) player_toast(i18n("Não foi possível enviar a cena. Confira a internet."), 4500u);
+  if (cleanMarcando) {
+    long s = ((long)(posSeg * 1000.0f) - cleanMarcaIni) / 1000; if (s < 0) s = 0;
+    char t[64]; snprintf(t, sizeof t, i18n("● Marcando %ld:%02ld"), s / 60, s % 60);
+    TxtLinha l = txt_linha(TXT_G21B, t, 255, 255, 255, 255);
+    GfxRect pil = { PLR_MARGEM, 40.0f, (float)l.w + 40.0f, 56.0f };
+    gfx_cor(pil, 0.5f, 0.78f, 0.12f, 0.12f, 0.92f);
+    txt_desenhar(l, pil.x + 20.0f, pil.y + (pil.h - (float)l.h) * 0.5f);
+  }
+  if (!cleanEscolha) return;
+  Uint32 passou = SDL_GetTicks() - cleanEscDesde;
+  if (passou >= CLEAN_ESCOLHA_MS) { cleanMandarMarca(0); return; }   // sem escolha: Beijo
+  const float h = 64.0f, gap = 12.0f;
+  TxtLinha t[6]; float w[6], total = 0.0f; char rot[6][64];
+  for (int i = 0; i < 6; i++) {
+    if (i == 0) snprintf(rot[i], sizeof rot[i], "%s · %u", i18n(CLEAN_TIPOS[i].rot), (CLEAN_ESCOLHA_MS - passou + 999) / 1000);
+    else snprintf(rot[i], sizeof rot[i], "%s", i18n(CLEAN_TIPOS[i].rot));
+    t[i] = txt_linha(TXT_G21B, rot[i], 255, 255, 255, 255);
+    w[i] = (float)t[i].w + 48.0f; total += w[i] + (i ? gap : 0.0f);
+  }
+  TxtLinha q = txt_linha(TXT_G21B, "Que cena era?", 235, 235, 240, 255);
+  float x = (NV_VTELA_W - total) * 0.5f, y = NV_VTELA_H - 150.0f;
+  txt_desenhar(q, (NV_VTELA_W - (float)q.w) * 0.5f, y - (float)q.h - 14.0f);
+  for (int i = 0; i < 6; i++) {
+    GfxRect r = { x, y, w[i], h };
+    int foco = i == cleanEscFoco, tinta = foco ? plrui_tinta() : 243;
+    if (foco) plrui_pilula_foco(r, 1.0f); else plrui_disco_osd(r, 1.0f);
+    t[i] = txt_linha(TXT_G21B, rot[i], tinta, tinta, tinta, 255);
+    txt_desenhar(t[i], x + (w[i] - (float)t[i].w) * 0.5f, y + (h - (float)t[i].h) * 0.5f);
+    x += w[i] + gap;
+  }
+}
+
 static int cleanBotaoMudo(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal();
 }
 
 static void cleanQuadro(void) {
-  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
+  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; cleanMarcaZerar(); return; }
+  cleanMarcaQuadro();
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
   int infantil = perfil_infantil_ativo();
   if (!skipDisponivel()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
