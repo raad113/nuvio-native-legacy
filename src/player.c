@@ -241,7 +241,13 @@ enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
        PLR_MUDO,   // Nuvio Clean Legacy: palavroes silenciados (sim/nao) neste filme, perfis adultos
        PLR_NBTNS };
 static int cleanBotaoMudo(void);     // a secao NUVIO CLEAN diz se o botao aparece
-static int cleanMudoDesligado;       // o botao desligou o silenciar neste titulo
+static int cleanMudoFilme = -1;      // o botao neste titulo: -1 segue o ajuste, 0 desligado, 1 ligado
+// Silenciar agora: perfil infantil sempre; adulto pelo botao deste filme, senao pelo ajuste
+static int cleanMudoEfetivo(void) {
+  if (perfil_infantil_ativo()) return 1;
+  return cleanMudoFilme >= 0 ? cleanMudoFilme : ajustes_legenda_mudo();
+}
+#define cleanMudoDesligado (!cleanMudoEfetivo())
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -4253,8 +4259,8 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
     case PLR_MUDO:
-      cleanMudoDesligado = !cleanMudoDesligado;
-      player_toast(i18n(cleanMudoDesligado ? "Silenciar palavrões desligado neste filme" : "Silenciar palavrões ligado"), 2500u);
+      cleanMudoFilme = !cleanMudoEfetivo();
+      player_toast(i18n(cleanMudoDesligado ? "Silenciar palavrões desligado neste filme" : "Silenciar palavrões ligado neste filme"), 2500u);
       printf("[nuvioclean] muting switched %s with the mute button\n", cleanMudoDesligado ? "off" : "on"); fflush(stdout);
       break;
     case PLR_EPISODIOS:
@@ -5954,13 +5960,13 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   if (!strcmp(chave, cleanChave)) return;
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
-  cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoDesligado = 0;
+  cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1;
   snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb ? imdb : ""); cleanT = t; cleanE = e;
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
   cleanAlinhadoVisto = cleanNotou = cleanDurEnviada = 0;
   cleanUrlVista = 0;   // a chave da copia sai quando a fonte comecar (cleanLeituraPasso)
-  if (cleanstream_ligado()) { cleanstream_pedir(imdb, t, e); cleanstream_mudos_ligado(ajustes_legenda_mudo()); }
+  if (cleanstream_ligado()) { cleanstream_pedir(imdb, t, e); cleanstream_mudos_ligado(cleanMudoEfetivo()); }
   else cleanstream_desligar();
 }
 static void cleanParar(void) {
@@ -6002,7 +6008,7 @@ static void cleanEnviarDoc(LegendaDocumento *doc, const char *fonte, double (*te
   }
   cleanstream_local(v, m, fonte);
   free(v);
-  if (ajustes_legenda_mudo()) {
+  {
     if (tela) cleanMudosDe(doc, tela, &cleanMudosTela, &cleanNTela, "shown");
     else cleanMudosDe(doc, NULL, &cleanMudosEmb, &cleanNEmb, "built-in");
   }
@@ -6036,7 +6042,7 @@ static void cleanAmostraSoltar(void) { free(cleanAmostra); cleanAmostra = NULL; 
 // Stage 2b: os palavroes da legenda MOSTRADA, de novo quando ela, a geracao, o atraso ou o acerto
 // do AutoSync mudam (com a embutida ja lida, a fase 2 nao roda e isto cobre a mostrada)
 static void cleanMudosMostrada(int sensivel) {
-  if (!ajustes_legenda_mudo() || sensivel || !duracaoReal) return;
+  if (sensivel || !duracaoReal) return;
   LegSyncVisao vs = legsync_visao(0);
   int sincronizada = vs.fase == LEGSYNC_ACEITA, atraso = legsync_offset_ms(legEstilo.atrasoMs);
   long chave = ((long)legenda_geracao() * 100003L + atraso) * 2 + sincronizada;
@@ -6165,7 +6171,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
   fflush(stdout);
   if (cleanAmostrar(atraso)) {
     cleanEnviarDoc(doc, sincronizada ? "subtitle-synced" : "subtitle", cleanTelaDe);
-    if (ajustes_legenda_mudo()) cleanMudosChave = chave;
+    cleanMudosChave = chave;
     cleanAmostraSoltar();
   }
   legenda_documento_liberar(doc);
@@ -6406,9 +6412,9 @@ static void cleanQuadro(void) {
   }
   long pos = (long)(posSeg * 1000.0f), dur = (duracaoReal ? (long)(duracaoSeg * 1000.0f) : 0), destino = 0;
   // Stage 2b: os palavroes das legendas valem mesmo sem nenhum item da lista
-  cleanstream_mudos_ligado(ajustes_legenda_mudo());
+  cleanstream_mudos_ligado(cleanMudoEfetivo());
   if (SDL_GetTicks() - cleanMudosIngEm > 1000u) { cleanMudosIngEm = SDL_GetTicks(); cleanNIng = cleanstream_mudos_legenda(cleanMudosIng, CLEAN_MUDOS_MAX); }
-  int mudoLeg = !cleanMudoDesligado && ajustes_legenda_mudo() &&
+  int mudoLeg = cleanMudoEfetivo() &&
     (clean_mudo_em(cleanMudosEmb, cleanNEmb, pos, 250) || clean_mudo_em(cleanMudosTela, cleanNTela, pos, 250) ||
      clean_mudo_em(cleanMudosIng, cleanNIng, pos, 250));
   if (cleanN <= 0) {

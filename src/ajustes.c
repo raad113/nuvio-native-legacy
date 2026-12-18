@@ -1875,7 +1875,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Abertura Nuvio Clean", V_LIGA, 2),            // local: aberturaNuvioCleanLocal
   ESC("Som da abertura", V_SOM_ABERTURA, 3),         // local: somAberturaLocal
   ESC("Nome nas pastas", V_LIGA, 2),                 // local: pastaNomeLocal
-  ESC("Silenciar palavrões das legendas", V_LIGA, 2), // local: legendaMudoLocal
+  ESC("Silenciar palavrões", V_LIGA, 2),             // local: legendaMudoLocal (perfis adultos)
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2388,7 +2388,7 @@ static int valor[] = {
 static const int valorPadrao[] = {
 #include "ajustes_ux_padrao.inc"
 };
-static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao;
+static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
@@ -2407,6 +2407,14 @@ static void performanceAutoMigrar(void) {
   if (syncAudioVersao < 1) {
     valor[AJ_LEG_SYNC_AUDIO] = 0;
     syncAudioVersao = 1;
+    gravar();
+  }
+  // Nuvio Clean Legacy (dono, 18/12/2026): silenciar palavroes DESLIGADO de fabrica nos perfis
+  // adultos (quem quiser liga, aqui ou no botao do player); uma vez, para quem ja tinha o ligado.
+  // Perfis infantis silenciam sempre.
+  if (mudoPadraoVersao < 1) {
+    valor[AJ_LEGENDA_MUDO] = 1;
+    mudoPadraoVersao = 1;
     gravar();
   }
   if (logoNcVersao < 2) {
@@ -4804,7 +4812,7 @@ void ajustes_dir(const char *dir) {
   char caminho[600], linha[96];
   int viuLingua[3] = { 0, 0, 0 };
   int escalaVersao = 0;
-  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = 0;
+  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = mudoPadraoVersao = 0;
   for (unsigned i = 0; i < sizeof performanceAuto / sizeof *performanceAuto; i++)
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   /* viuLingua: [AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_AUD_LINGUA] vistos no
@@ -4909,6 +4917,7 @@ void ajustes_dir(const char *dir) {
     if (!strcmp(chave, "vidroOpacVersaoLocal")) { vidroOpacVersao = v; continue; }
     if (!strcmp(chave, "logoNuvioCleanVersaoLocal")) { logoNcVersao = v; continue; }
     if (!strcmp(chave, "syncAudioVersaoLocal")) { syncAudioVersao = v; continue; }
+    if (!strcmp(chave, "mudoPadraoVersaoLocal")) { mudoPadraoVersao = v; continue; }
     if (!strcmp(chave, "performanceAutoVersaoLocal")) { performanceAutoVersao = v; continue; }
     // "resolucao_ui" (ate a 2.0.1) virou "resolucaoUi" com Automatica na
     // frente: ver res_migrar. A chave nova, quando existe, vence.
@@ -5269,6 +5278,7 @@ static int gravar(void) {
   fprintf(f, "vidroOpacVersaoLocal %d\n", vidroOpacVersao);
   fprintf(f, "logoNuvioCleanVersaoLocal %d\n", logoNcVersao);
   fprintf(f, "syncAudioVersaoLocal %d\n", syncAudioVersao);
+  fprintf(f, "mudoPadraoVersaoLocal %d\n", mudoPadraoVersao);
   fprintf(f, "performanceAutoVersaoLocal %d\n", performanceAutoVersao);
   if (memoriaEscolhida) fprintf(f, "texturasEscolhaLocal 1\n");
   if (bibliotecaFonteEscolhida) fprintf(f, "bibliotecaFonteEscolhidaLocal 1\n");
@@ -7770,7 +7780,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_PASTA_NOME: return "Escreve o nome de cada pasta embaixo do cartão, nas coleções. Útil quando o nome dentro da imagem fica pequeno demais.";
     case AJ_ABERTURA_NC: return "A abertura do Nuvio Clean cada vez que o app aparece na tela: o logo se desenha em luz, o nome sobe e tudo se aproxima. Qualquer botão pula. Vale só nesta TV.";
     case AJ_SOM_ABERTURA: return "O som que toca com a abertura do Nuvio Clean. Só no Android por enquanto.";
-    case AJ_LEGENDA_MUDO: return "Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.";
+    case AJ_LEGENDA_MUDO: return "Perfis adultos: silencia os palavrões marcados e os das legendas (inglês e árabe). Desligado de fábrica; o botão do player liga só para um filme. Perfis infantis silenciam sempre.";
     case AJ_NUVIO_CLEAN: return cleanstream_tem_servidor() ? "Pula cenas marcadas e silencia palavrões, com os dados do servidor do Nuvio Clean." : "Indisponível nesta versão";
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
     case AJ_PULAR_RESUMO: return "Pula o resumo do episódio anterior sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado.";
