@@ -5,6 +5,7 @@
 //   bash tests/cleanalinhar.sh
 #include "../src/cleanalinhar.h"
 #include <assert.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -257,12 +258,60 @@ static void sem_mediana_sem_itens_livres(void) {       // #6: nothing without a 
   assert(med == CLEAN_SEM_MEDIANA);
 }
 
+// --- Stage 2b: one shift for the whole film (CleanStreamAlignerWholeFilmTest.kt) ---
+static CleanFala E[1200], L[2600];
+static int ingles(unsigned long seed) {
+  semente = seed; long t = 60000;
+  for (int i = 0; i < 900; i++) { t += 2000 + sorteio(0, 3000); E[i].ini = t; E[i].fim = t + 1500; }
+  return 900;
+}
+static int cmpF(const void *a, const void *b) { long x = ((const CleanFala *)a)->ini, y = ((const CleanFala *)b)->ini; return x < y ? -1 : x > y; }
+// Another language's lines for the same speech: shifted, about 45 % dropped, some split, some extra
+static int outraLingua(const CleanFala *en, int n, long desl, unsigned long seed) {
+  semente = seed; int m = 0;
+  for (int i = 0; i < n; i++) {
+    if (sorteio01() < 0.45) continue;
+    long ini = en[i].ini + desl + sorteio(-150, 150);
+    L[m].ini = ini; L[m].fim = en[i].fim + desl; m++;
+    if (sorteio01() < 0.3) { L[m].ini = ini + 1200; L[m].fim = ini + 2400; m++; }
+    if (sorteio01() < 0.2) { L[m].ini = ini + 700 + sorteio(0, 900); L[m].fim = ini + 1900; m++; }
+  }
+  qsort(L, (size_t)m, sizeof *L, cmpF);
+  return m;
+}
+static void filme_inteiro(void) {
+  int n = ingles(1), m = outraLingua(E, n, 2500, 2);
+  CleanRef en = { E, n, 0 }, lo = { L, m, 0 };
+  CleanTransf t;
+  assert(clean_transf_filme(&lo, &en, &t) == 1);
+  assert(t.desloc_ms >= 2200 && t.desloc_ms <= 2800 && fabs(t.escala - 1.0) < 0.001);
+}
+static void filme_quadros(void) {
+  int n = ingles(3);
+  static CleanFala S[900];
+  for (int i = 0; i < n; i++) { S[i].ini = (long)(E[i].ini * 23.976 / 25.0); S[i].fim = (long)(E[i].fim * 23.976 / 25.0); }
+  int m = outraLingua(S, n, -4000, 4);
+  CleanRef en = { E, n, 0 }, lo = { L, m, 0 };
+  CleanTransf t;
+  assert(clean_transf_filme(&lo, &en, &t) == 1);
+  assert(fabs(t.escala - 23.976 / 25.0) < 0.001);
+}
+static void filme_outro(void) {
+  static CleanFala X[900];
+  int n = ingles(5); memcpy(X, E, sizeof X[0] * (size_t)n);
+  int m = ingles(6);
+  CleanRef a = { X, n, 0 }, b = { E, m, 0 };
+  CleanTransf t;
+  assert(clean_transf_filme(&a, &b, &t) == 0);
+}
+
 int main(void) {
+  filme_inteiro(); filme_quadros(); filme_outro();
   quadros_sem_duracao_propria(); aprendido_depois_de_quadros(); sem_mediana_sem_itens_livres();
   ler_correcoes(); ler_ref();
   troia(); entre_dois(); um_lado_dentro(); um_lado_fora(); quadros_nao_empresta(); aprendido();
   correcao(); limites(); palavras();
   outra_versao(); outro_arquivo_de_legenda(); outro_filme(); mesma_copia(); poucas_falas(); quadros();
-  printf("ok: cleanalinhar (20 tests)\n");
+  printf("ok: cleanalinhar (23 tests)\n");
   return 0;
 }

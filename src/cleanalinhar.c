@@ -58,7 +58,8 @@ static int cmpDouble(const void *a, const void *b) { double x = *(const double *
 
 typedef struct { double esc; long desl; int encaixes; } Candidato;
 
-static int naJanela(const long *jan, int nj, const long *loc, int nl, long t_ms, int *votos, CleanTransf *out) {
+static int naJanela(const long *jan, int nj, const long *loc, int nl, long t_ms, int *votos, CleanTransf *out,
+                    double minParte, int minEncaixes) {
   Candidato cand[2 * NESCALAS]; int nc = 0;
   const int NB = 2 * MEIO_BINS + 1;
   for (int s = 0; s < NESCALAS; s++) {
@@ -98,7 +99,7 @@ static int naJanela(const long *jan, int nj, const long *loc, int nl, long t_ms,
   int vice = 0;
   for (int i = 0; i < nc; i++)
     if (fabs(cand[i].esc * (double)t_ms + (double)cand[i].desl - emW) > 2000.0 && cand[i].encaixes > vice) vice = cand[i].encaixes;
-  int preciso = (int)((double)nj * MIN_PARTE); if (preciso < MIN_ENCAIXES) preciso = MIN_ENCAIXES;
+  int preciso = (int)((double)nj * minParte); if (preciso < minEncaixes) preciso = minEncaixes;
   if (cand[w].encaixes < preciso) return 0;
   // Algumas falas se encaixam por acaso em qualquer deslocamento: a vantagem tem que sobrar
   long vao = loc[nl - 1] - loc[0]; if (vao < 1) vao = 1;
@@ -139,8 +140,31 @@ int clean_transf_em(const CleanRef *local, const CleanRef *marcada, long t_ms, C
       int nj = 0;
       for (int i = 0; i < marcada->n; i++) if (labs_(marcada->falas[i].ini - t_ms) <= JANELA_MS[j]) jan[nj++] = marcada->falas[i].ini;
       if (nj < MIN_FALAS_JANELA) continue;
-      achou = naJanela(jan, nj, loc, local->n, t_ms, votos, out);
+      achou = naJanela(jan, nj, loc, local->n, t_ms, votos, out, MIN_PARTE, MIN_ENCAIXES);
     }
+  }
+  free(loc); free(jan); free(votos);
+  return achou;
+}
+
+// Um deslocamento (e razao de quadros) para o filme inteiro: legendas de linhas cortadas de outro
+// jeito (o ingles baixado contra uma embutida em outra lingua) se encaixam pouco perto de um
+// momento, mas no filme todo o deslocamento certo sobressai. Um quarto das falas (e 60) tem de
+// concordar. Porte de wholeFilmTransform.
+#define FILME_MIN_PARTE 0.25
+#define FILME_MIN_ENCAIXES 60
+int clean_transf_filme(const CleanRef *local, const CleanRef *outra, CleanTransf *out) {
+  if (!local || !outra || !out) return 0;
+  if (mesmasFalas(local, outra)) { out->escala = 1.0; out->desloc_ms = 0; return 1; }
+  if (local->n < FILME_MIN_ENCAIXES || outra->n < FILME_MIN_ENCAIXES) return 0;
+  long *loc = malloc(sizeof *loc * (size_t)local->n), *jan = malloc(sizeof *jan * (size_t)outra->n);
+  int *votos = malloc(sizeof *votos * (size_t)(2 * MEIO_BINS + 1)), achou = 0;
+  if (loc && jan && votos) {
+    for (int i = 0; i < local->n; i++) loc[i] = local->falas[i].ini;
+    for (int i = 0; i < outra->n; i++) jan[i] = outra->falas[i].ini;
+    qsort(loc, (size_t)local->n, sizeof *loc, cmpLong);
+    qsort(jan, (size_t)outra->n, sizeof *jan, cmpLong);
+    achou = naJanela(jan, outra->n, loc, local->n, jan[outra->n / 2], votos, out, FILME_MIN_PARTE, FILME_MIN_ENCAIXES);
   }
   free(loc); free(jan); free(votos);
   return achou;

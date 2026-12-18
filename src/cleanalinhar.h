@@ -23,6 +23,8 @@ long clean_transf_aplicar(CleanTransf t, long ms);
 // Onde uma cena em `t_ms` da copia `marcada` fica nesta (`local`). 1 = achou (*out), 0 = nao
 // da para dizer com seguranca. A mesma copia (mesmas falas) = escala 1, desloc 0.
 int clean_transf_em(const CleanRef *local, const CleanRef *marcada, long t_ms, CleanTransf *out);
+// Um deslocamento para o filme inteiro (legendas cortadas de outro jeito); 1 = achou.
+int clean_transf_filme(const CleanRef *local, const CleanRef *outra, CleanTransf *out);
 // So pelas duracoes: uma troca de quadros (23,976/25 etc., a 0,3 %). 0 = iguais ou outra razao.
 int clean_transf_quadros(long dur_local_ms, long dur_marcada_ms, CleanTransf *out);
 
