@@ -88,11 +88,20 @@ static void linhas_chave(void) {
   free(j); free(log);
 }
 
+static void anotacoes(void) {
+  char b[2000], l[120];
+  for (int i = 0; i < 60; i++) { snprintf(l, sizeof l, "[colcapa] linha %02d com algum texto para encher o espaco das notas", i); cleanrelato_anotar(l); }
+  int k = cleanrelato_anotacoes(b, sizeof b);
+  assert(k > 0 && k < 1500 && strstr(b, "linha 59") && !strstr(b, "linha 00") && b[k - 1] == '\n');
+  assert(!strncmp(b, "[colcapa] linha", 15));   // starts at a whole line
+}
+
 int main(void) {
+  anotacoes();
   linhas_chave();
   sem_medicoes();
   cabeca();
   url(); corpo(); so_o_fim(); utf8();
-  printf("ok: cleanrelato (7 tests)\n");
+  printf("ok: cleanrelato (8 tests)\n");
   return 0;
 }

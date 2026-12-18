@@ -553,7 +553,8 @@ static void *enviarRegistro(void *u) {
       int k = 0;
       if (cg && cg[0]) k = snprintf(alinh, sizeof alinh, "THE APP FROZE in the previous session:\n%.1500s\n\n", cg);
       if (k < 0 || k >= (int)sizeof alinh) k = 0;
-      cleanstream_relato(alinh + k, sizeof alinh - (size_t)k); }   // o ultimo alinhamento das cenas, sempre inteiro
+      k += cleanrelato_anotacoes(alinh + k, sizeof alinh - (size_t)k);
+      if (k < (int)sizeof alinh - 2) cleanstream_relato(alinh + k, sizeof alinh - (size_t)k); }   // o ultimo alinhamento das cenas, sempre inteiro
     corpo = cleanrelato_corpo(manual || u == &AUTO_ATUAL ? "error" : "crash", NV_VERSAO, plat, alinh, texto ? texto : "");
     cab[0] = "Content-Type: application/json"; cab[1] = NULL;
     if (!corpo) { free(texto); envioEstado = 3; return NULL; } }

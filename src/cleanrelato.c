@@ -119,3 +119,28 @@ char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataf
   free(limpo); free(chaves);
   return j;
 }
+
+// --- anotacoes no topo do relato ---
+#include <pthread.h>
+static pthread_mutex_t travaNotas = PTHREAD_MUTEX_INITIALIZER;
+static char notas[1500];
+void cleanrelato_anotar(const char *linha) {
+  if (!linha || !linha[0]) return;
+  pthread_mutex_lock(&travaNotas);
+  size_t n = strlen(notas), l = strlen(linha) + 1;
+  if (l >= sizeof notas) l = sizeof notas - 1;
+  if (n + l >= sizeof notas) {   // tira as mais velhas, linha por linha
+    size_t corte = n + l - (sizeof notas - 1);
+    const char *p = notas + corte;
+    while (*p && p[-1] != '\n') p++;
+    memmove(notas, p, strlen(p) + 1); n = strlen(notas);
+  }
+  snprintf(notas + n, sizeof notas - n, "%.*s\n", (int)(l - 1), linha);
+  pthread_mutex_unlock(&travaNotas);
+}
+int cleanrelato_anotacoes(char *dst, size_t n) {
+  pthread_mutex_lock(&travaNotas);
+  int k = snprintf(dst, n, "%s", notas);
+  pthread_mutex_unlock(&travaNotas);
+  return k < 0 ? 0 : k >= (int)n ? (int)n - 1 : k;
+}

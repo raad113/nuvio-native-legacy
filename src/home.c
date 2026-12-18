@@ -41,6 +41,7 @@ static void heroTempoInicio(int indice) {
 #define NV_TXT_TELA   // NV_TELA_W/H = tela virtual da escala de texto (escala.h)
 #include "escala.h"
 #include "gfx.h"
+#include "cleanrelato.h"
 #include "text.h"
 #include "sinopse.h"
 #include "tex_cache.h"
@@ -5976,9 +5977,12 @@ static void desenhaAtalhos(int r, float y) {
         fim = strchr(arte, '?'); if (!fim) fim = arte + strlen(arte);
         for (ponto = fim; ponto > arte && *ponto != '.' && *ponto != '/'; ponto--) {}
         if (*ponto == '.' && fim - ponto < 7) snprintf(ext, sizeof ext, "%.*s", (int)(fim - ponto), ponto);
-        printf("[colcapa] \"%s\" (%s) origem=%dpx textura=%dx%d piramide=%d cartao=%.0fx%.0f saida=%.2fx tipo=%02x%02x%02x%02x host=%s ext=%s\n",
-               folder->title, folder->group, tex_largura_fonte(arte), tw, th, tm, w, h, gfx_escala(),
-               mg[0], mg[1], mg[2], mg[3], host, ext);
+        char ln[300];
+        snprintf(ln, sizeof ln, "[colcapa] \"%.40s\" (%.24s) origem=%dpx textura=%dx%d piramide=%d cartao=%.0fx%.0f saida=%.2fx tipo=%02x%02x%02x%02x host=%.40s ext=%s",
+                 folder->title, folder->group, tex_largura_fonte(arte), tw, th, tm, w, h, gfx_escala(),
+                 mg[0], mg[1], mg[2], mg[3], host, ext);
+        printf("%s\n", ln);
+        if (nVistas <= 8) cleanrelato_anotar(ln);   // as primeiras no topo do relato enviado
       }
     }
     if (redonda) {

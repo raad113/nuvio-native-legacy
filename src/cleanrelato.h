@@ -17,6 +17,11 @@ int cleanrelato_url(char *dst, size_t n, const char *base);
 // com "Nuvio Clean Legacy <versao> (<plataforma>)" para separar do app Nuvio Clean. `cabeca`
 // (pode ser NULL; ate 4000 bytes) vem logo depois e nunca e cortada: o resumo do alinhamento das
 // cenas, que o fim do registro podia nao ter.
+// Linhas curtas de diagnostico que vao no TOPO do relato (nunca cortadas), as ultimas 1500 bytes:
+// o meio de um registro longo e cortado e a linha que importava sumia (capas do Discover).
+void cleanrelato_anotar(const char *linha);
+// Copia as anotacoes (texto com \n) para dst; bytes escritos.
+int  cleanrelato_anotacoes(char *dst, size_t n);
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto);
 
