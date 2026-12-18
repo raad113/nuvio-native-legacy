@@ -4867,6 +4867,13 @@ static void recuperarErroFonte(void) {
   }
 }
 
+// Nuvio Clean Legacy: a etapa que o vigia de congelamento le (CongeladoVigia.kt)
+#ifdef NV_ANDROID
+#include "android.h"
+#define ETAPA_APP(n) android_etapa(n)
+#else
+#define ETAPA_APP(n) ((void)0)
+#endif
 void app_atualizar(float dt, Uint32 agora) {
   relogioFocoValidar();
   ajustes_fontes_atualizar();
@@ -6995,7 +7002,7 @@ static void desenharAtrasDoPainel(void *ctx) {
       case TELA_AJUSTES:    ajustes_desenhar(agora);    break;
       case TELA_DIAGNOSTICO: diagnostico_desenhar(agora); break;
       case TELA_LIVETV_DIAG: livetvdiag_desenhar(agora); break;
-      default:              home_desenhar(agora);       break;
+      default:              ETAPA_APP("desenhar: home"); home_desenhar(agora);       break;
     }
   }
   CAMADA_SE(vertudo_aberta());
@@ -7013,6 +7020,7 @@ static void desenharAtrasDoPainel(void *ctx) {
 #ifdef NV_TOUCH_UI
   sidebarToqueRegistrar(1);
 #endif
+  ETAPA_APP("desenhar: titulo");
   detail_desenhar(agora);
   // Aberto de dentro da pagina do titulo, o menu vai POR CIMA dela.
   if (!spainel_visivel() && detail_aberto() && ctx_aberto()) {
@@ -7137,6 +7145,7 @@ static void desenharTelas(Uint32 agora) {
   // HDR/DV, legenda e tela do DV inclusive. Volta a 1 depois da tela do DV.
   if (player_aberto()) gfx_hdr_ui = player_ui_hdr();
   CAMADA_SE(player_aberto());
+  ETAPA_APP("desenhar: player");
   player_desenhar(agora);
   // O overlay do guia vai POR CIMA do player — o video continua atras do fundo
   // a 94%, que e o que diz "a TV nao parou" enquanto se troca de canal.

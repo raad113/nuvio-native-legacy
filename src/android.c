@@ -124,6 +124,13 @@ static void logaTv(void) {
   // Motivo da morte do processo anterior (ApplicationExitInfo, NuvioActivity).
   e = getenv("NUVIO_SAIDA_ANTERIOR");
   if (e && e[0]) printf("[android] saida anterior: %s\n", e);
+  // Nuvio Clean Legacy: o laco do C parou na sessao anterior (CongeladoVigia.kt)
+  e = getenv("NUVIO_CONGELOU");
+  if (e && e[0]) {
+    const char *l = e;
+    while (*l) { const char *nl = strchr(l, '\n'); int n = nl ? (int)(nl - l) : (int)strlen(l);
+      printf("[congelou] %.*s\n", n, l); l += n; if (*l) l++; }
+  }
   // E, se foi crash nativo no Android 12+, onde: o resumo do tombstone, ja em
   // linhas "[queda] ..." (Tombstone.kt).
   e = getenv("NUVIO_QUEDA_ANDROID");

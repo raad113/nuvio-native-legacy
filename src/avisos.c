@@ -514,7 +514,7 @@ static void *enviarRegistro(void *u) {
         if (cauda) nCauda = lerRegistroCabecaCauda(ant, cauda, max / 4);
         fclose(ant);
         if (nCauda && !strstr(cauda, "[player]") && !strstr(cauda, "[video]") &&
-            !strstr(cauda, "[queda]")) { free(cauda); cauda = NULL; nCauda = 0; }
+            !strstr(cauda, "[queda]") && !(getenv("NUVIO_CONGELOU") && getenv("NUVIO_CONGELOU")[0])) { free(cauda); cauda = NULL; nCauda = 0; }
       }
       texto = malloc(max + nCauda + 64);
       if (texto) nTexto = lerRegistroCabecaCauda(f, texto, max);
@@ -549,7 +549,11 @@ static void *enviarRegistro(void *u) {
              u == &AUTO_ANTERIOR ? agoraTextoAuto("anterior") :
              manual ? agoraTexto() : crashQuando);
     char alinh[4096] = "";
-    cleanstream_relato(alinh, sizeof alinh);   // o ultimo alinhamento das cenas, sempre inteiro
+    { const char *cg = getenv("NUVIO_CONGELOU");
+      int k = 0;
+      if (cg && cg[0]) k = snprintf(alinh, sizeof alinh, "THE APP FROZE in the previous session:\n%.1500s\n\n", cg);
+      if (k < 0 || k >= (int)sizeof alinh) k = 0;
+      cleanstream_relato(alinh + k, sizeof alinh - (size_t)k); }   // o ultimo alinhamento das cenas, sempre inteiro
     corpo = cleanrelato_corpo(manual || u == &AUTO_ATUAL ? "error" : "crash", NV_VERSAO, plat, alinh, texto ? texto : "");
     cab[0] = "Content-Type: application/json"; cab[1] = NULL;
     if (!corpo) { free(texto); envioEstado = 3; return NULL; } }
@@ -789,7 +793,9 @@ void avisos_iniciar(void) {
   // processo por atualizacao, parada forcada ou o app arrastado para fora dos
   // recentes (saidaandroid.h). Sem isto essas saidas acendiam o aviso de queda
   // e, abaixo de 60 s, empurravam o modo seguro.
-  if (m && saida_android_nao_foi_queda(getenv("NUVIO_SAIDA_ANTERIOR"))) {
+  // Nuvio Clean Legacy: congelou e foi parada a forca = queda (o vigia de quadros viu o laco parado)
+  if (m && !(getenv("NUVIO_CONGELOU") && getenv("NUVIO_CONGELOU")[0]) &&
+      saida_android_nao_foi_queda(getenv("NUVIO_SAIDA_ANTERIOR"))) {
     printf("[avisos] marca da sessao anterior presente, mas o Android a encerrou sem queda: nao e crash\n");
     fflush(stdout);
     free(m); m = NULL;

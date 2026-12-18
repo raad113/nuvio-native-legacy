@@ -5845,7 +5845,13 @@ static void cleanQuadro(void);
 static void desenharAcoesEpisodio(void){
   ESCALA_INI();
   desenharAcoesEpisodioCorpo();
+#ifdef NV_ANDROID
+  android_etapa("player: nuvio clean");
+#endif
   cleanQuadro();   // Nuvio Clean Legacy: skips, mutes and the scene card, every frame
+#ifdef NV_ANDROID
+  android_etapa("desenhar: player");
+#endif
   ESCALA_FIM();
 }
 // === NUVIO CLEAN LEGACY (stage 1): PULAR CENAS E SILENCIAR PALAVROES ===================

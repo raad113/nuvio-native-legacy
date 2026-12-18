@@ -175,6 +175,7 @@ class NuvioActivity : SDLActivity() {
 
     // Vigia do arranque (#266, ArranqueVigia.kt) e o que ele le do C (android.c).
     private var vigia: ArranqueVigia? = null
+    private var vigiaQuadros: CongeladoVigia? = null   // Nuvio Clean Legacy: congelamento depois do arranque
     external fun nativeEtapa(): String
     external fun nativeQuadros(): Long
     external fun nativeRecUrl(): String
@@ -215,6 +216,7 @@ class NuvioActivity : SDLActivity() {
         // Antes de tudo que pode falhar daqui para baixo: o vigia so precisa
         // do fio da interface livre.
         if (!mBrokenLibraries) vigia = ArranqueVigia(this).also { it.iniciar() }
+        if (!mBrokenLibraries) vigiaQuadros = CongeladoVigia(this).also { it.iniciar() }
         observarRede()
         entregarDeepLink(intent)
 
@@ -778,6 +780,7 @@ class NuvioActivity : SDLActivity() {
         aplicarOrientacaoTouch()
         telaCheiaTouch()
         vigia?.frente(true)
+        vigiaQuadros?.naFrente = true
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -793,6 +796,7 @@ class NuvioActivity : SDLActivity() {
         checkpoint()
         val ini = SystemClock.elapsedRealtime()
         vigia?.frente(false)
+        vigiaQuadros?.naFrente = false
         NvPlayer.pausarPeloSistema()
         val msPlayer = SystemClock.elapsedRealtime() - ini
         super.onPause()
@@ -891,6 +895,7 @@ class NuvioActivity : SDLActivity() {
         env("NUVIO_PANEL_INCHES", if (panelInches.isFinite() && panelInches in 20.0..120.0)
             panelInches.toString() else "0")
         env("NUVIO_SAIDA_ANTERIOR", saidaAnterior())
+        env("NUVIO_CONGELOU", CongeladoVigia.lerEApagar(filesDir))
         // Decoders de video do aparelho, para o log do D1 (#318): a deteccao de
         // MStar (NvPlayer.mstar) so aparecia no logcat e nunca soubemos se casou.
         env("NUVIO_DECODERS", decodersDeVideo())
