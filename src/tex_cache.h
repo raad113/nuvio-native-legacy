@@ -121,6 +121,8 @@ float tex_aspecto(const char *caminho);
 // ou ainda nao decodificada. Serve para recusar uma arte pequena demais para o
 // lugar (still de episodio de 400 px esticado no destaque, #85).
 int   tex_largura_fonte(const char *caminho);
+// Nuvio Clean Legacy: tamanho da textura na GPU e se tem piramide (log das capas de colecao). 0 = nao pronta.
+int   tex_info(const char *caminho, int *w, int *h, int *mip);
 
 // ESTA ARTE JA FALHOU? 1 quando o cache tentou e nao conseguiu (404, corpo
 // vazio, formato que nenhum leitor aceita).

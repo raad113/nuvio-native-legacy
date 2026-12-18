@@ -4359,6 +4359,17 @@ int tex_largura_fonte(const char *caminho) {
   return w;
 }
 
+int tex_info(const char *caminho, int *w, int *h, int *mip) {
+  int i, ok = 0;
+  unsigned long hc;
+  if (!caminho || !*caminho) return 0;
+  hc = hashCaminho(caminho);
+  BUSCA_MEDIDA(i, caminho, hc);
+  if (i >= 0 && itens[i].tex) { *w = itens[i].w; *h = itens[i].h; *mip = itens[i].mip; ok = 1; }
+  SDL_UnlockMutex(mtx);
+  return ok;
+}
+
 float tex_aspecto(const char *caminho) {
   if (!caminho || !*caminho) return 0.0f;
   float a = 0.0f;

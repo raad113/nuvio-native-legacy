@@ -1595,6 +1595,17 @@ static TTF_Font *naskhRegularFace(void) {
   }
   return NULL;
 }
+// A face arabe de uma corrida: Naskh Regular com a fonte Tinos (sem negrito), senao Naskh Bold.
+// `*tiraNegrito` = 1 quando a face ja e o peso pedido (Bold real), para nao engrossar de novo.
+static int arabeFino;   // ligado por rasterLinha/larguraLinhaMedir enquanto medem ou desenham
+static TTF_Font *arabeFace(TTF_Font *g, int *tiraNegrito) {
+  TTF_Font *f = arabeFino ? naskhRegularFace() : NULL;
+  *tiraNegrito = 0;
+  if (f) return f;
+  f = arabeBoldFace(g);
+  if (f) *tiraNegrito = 1;
+  return f;
+}
 static void arabeBoldFechar(void) {
   int c, i;
   for (c = 0; c < TXT_NCAM; c++)
@@ -1630,8 +1641,8 @@ static int medirCorridas(TTF_Font *f, TTF_Font *a, TTF_Font *b, const char *s,
     memcpy(pedaco, s + c[i].ini, (size_t)len); pedaco[len] = 0;
     { TTF_Font *g = c[i].f; int ex = extra;
       if (bidi_tem_arabe(pedaco)) {
-        TTF_Font *bf = arabeBoldFace(g);
-        if (bf) { g = bf; ex &= ~TTF_STYLE_BOLD; }
+        int tira; TTF_Font *bf = arabeFace(g, &tira);
+        if (bf) { g = bf; if (tira) ex &= ~TTF_STYLE_BOLD; }
       }
       ant = estiloSoma(g, f, ex);
       if (TTF_SizeUTF8(g, pedaco, &cw, &ch) == 0) soma += cw;
@@ -1656,8 +1667,8 @@ static SDL_Surface *renderCorridas(TTF_Font *f, TTF_Font *a, TTF_Font *b,
     if (len <= 0 || len >= (int)sizeof pedaco) continue;
     memcpy(pedaco, s + c[i].ini, (size_t)len); pedaco[len] = 0;
     if (bidi_tem_arabe(pedaco)) {
-      TTF_Font *bf = arabeBoldFace(g);
-      if (bf) { g = bf; ex &= ~TTF_STYLE_BOLD; }
+      int tira; TTF_Font *bf = arabeFace(g, &tira);
+      if (bf) { g = bf; if (tira) ex &= ~TTF_STYLE_BOLD; }
     }
     gf[i] = g; as = TTF_FontAscent(g);
     ant = estiloSoma(g, f, ex);
@@ -1888,9 +1899,10 @@ static SDL_Surface *rasterLinha(TxtEstilo estilo, const char *s, SDL_Color cor,
   // tiraria delas o peso que o app inteiro conta com.
   int estiloAnt, novo = 0;
   arabeCorpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
-  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
-    TTF_Font *bf = arabeBoldFace(fonte);
-    if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
+  arabeFino = familia == TXT_FAMILIA_TINOS && !(enfase & TXT_ENF_NEGRITO);
+  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso (Tinos: Regular)
+    int tira; TTF_Font *bf = arabeFace(fonte, &tira);
+    if (bf) { fonte = bf; if (tira) enfase &= ~TXT_ENF_NEGRITO; }
     // Keep synthetic bold when the bundled Bold face is unavailable.
   }
   if (enfase) fonte = fonteComEnfase(familia, estilo, fonte, enfase, &novo);
@@ -2034,11 +2046,10 @@ static int larguraLinhaMedir(TxtEstilo estilo, const char *s, TxtFamilia familia
   const char *v = visualDe(fonte, s, vis, sizeof vis);
   int estiloAnt, novo = 0;
   arabeCorpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
-  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
-    TTF_Font *bf = familia == TXT_FAMILIA_TINOS && !(enfase & TXT_ENF_NEGRITO) ? naskhRegularFace() : NULL;
-    if (bf) fonte = bf;                         // Tinos: Naskh Regular, o traco do Times New Roman
-    else { bf = arabeBoldFace(fonte);
-      if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; } }
+  arabeFino = familia == TXT_FAMILIA_TINOS && !(enfase & TXT_ENF_NEGRITO);
+  if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso (Tinos: Regular, o traco do Times New Roman)
+    int tira; TTF_Font *bf = arabeFace(fonte, &tira);
+    if (bf) { fonte = bf; if (tira) enfase &= ~TXT_ENF_NEGRITO; }
     // Keep synthetic bold when the bundled Bold face is unavailable.
   }
   if (enfase) fonte = fonteComEnfase(familia, estilo, fonte, enfase, &novo);

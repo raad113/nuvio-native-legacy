@@ -5959,6 +5959,28 @@ static void desenhaAtalhos(int r, float y) {
         if(seqTex)tex=seqTex;
       }
     }
+    // Nuvio Clean Legacy (dono, 18/12/2026: "o Discover continua ilegivel"): UMA linha por capa
+    // com o que chegou e como foi desenhado, para achar a causa pelo log enviado.
+    if (tex && !gifDesenhando && arte && arte[0]) {
+      static unsigned long vistas[96]; static int nVistas;
+      unsigned long hh = 5381; const char *q;
+      for (q = arte; *q; q++) hh = hh * 33 + (unsigned char)*q;
+      int ja = 0; for (int k = 0; k < nVistas; k++) if (vistas[k] == hh) ja = 1;
+      int tw = 0, th = 0, tm = 0;
+      if (!ja && nVistas < 96 && tex_info(arte, &tw, &th, &tm)) {
+        unsigned char mg[4] = {0}; char host[64] = "", ext[8] = "";
+        const char *hp = strstr(arte, "://"), *fim, *ponto;
+        vistas[nVistas++] = hh;
+        tex_magica(arte, mg);
+        if (hp) { hp += 3; fim = strchr(hp, '/'); snprintf(host, sizeof host, "%.*s", (int)(fim ? fim - hp : (long)strlen(hp)), hp); }
+        fim = strchr(arte, '?'); if (!fim) fim = arte + strlen(arte);
+        for (ponto = fim; ponto > arte && *ponto != '.' && *ponto != '/'; ponto--) {}
+        if (*ponto == '.' && fim - ponto < 7) snprintf(ext, sizeof ext, "%.*s", (int)(fim - ponto), ponto);
+        printf("[colcapa] \"%s\" (%s) origem=%dpx textura=%dx%d piramide=%d cartao=%.0fx%.0f saida=%.2fx tipo=%02x%02x%02x%02x host=%s ext=%s\n",
+               folder->title, folder->group, tex_largura_fonte(arte), tw, th, tm, w, h, gfx_escala(),
+               mg[0], mg[1], mg[2], mg[3], host, ext);
+      }
+    }
     if (redonda) {
       desenhaRedonda(NULL, tex, gifDesenhando ? NULL : arte, x, cy, cw, f);
       continue;
