@@ -57,7 +57,6 @@ static char base[512] = NV_CLEANSTREAM_URL;
 typedef struct { int usos; unsigned g; CleanFrase *f; int n; CleanRef ref; char origem[16]; } Ingles;
 static CleanAncora *ancs; static int nAncs;
 static Ingles *ing;                  // a do titulo atual (g == geracao), ou NULL
-static unsigned ingPedido;           // geracao do ultimo pedido: um pedido velho nao publica
 static int ingUrlDoPlayer;           // o player deu uma legenda inglesa: o OpenSubtitles nao a troca
 static CleanMudo *mudos; static int nMudos;
 static int mudosLigado = 1;
@@ -345,6 +344,9 @@ static long mapaDlg(void *u, long t) {
   return ingParaLocal(d, clean_transf_aplicar(a, t));
 }
 
+static int cmpMudo(const void *a, const void *b) {
+  long x = ((const CleanMudo *)a)->ini_ms, y = ((const CleanMudo *)b)->ini_ms; return x < y ? -1 : x > y;
+}
 static void posicionar(unsigned g) {
   CleanItem *v = malloc(sizeof *v * CLEAN_MAX); unsigned char como[CLEAN_MAX];
   CleanCorrecao c[CLEAN_COR_MAX]; CleanFala *loc = NULL; CleanRef local = { 0 };
@@ -366,6 +368,7 @@ static void posicionar(unsigned g) {
   if (ing && ing->g == g) { en = ing; en->usos++; }
   if (en && nAncs > 0 && (an = malloc(sizeof *an * (size_t)nAncs))) { memcpy(an, ancs, sizeof *an * (size_t)nAncs); na = nAncs; }
   querMudos = mudosLigado;
+  char estIng[sizeof ingEstado]; snprintf(estIng, sizeof estIng, "%s", ingEstado);
   pthread_mutex_unlock(&trava);
   if (n <= 0 && !(en && local.n)) {
     pthread_mutex_lock(&trava); if (en) ingSoltarLocked(en); pthread_mutex_unlock(&trava);
@@ -396,14 +399,33 @@ static void posicionar(unsigned g) {
     for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
   }
   // Os palavroes da legenda inglesa, nos tempos desta copia
+  // Revisao: o deslocamento do filme inteiro primeiro (barato); sem ele, um alinhamento por
+  // minuto de legenda (clean_transf_em e caro: rodava duas vezes por palavra). Inicio e fim da
+  // mesma palavra pela mesma medida. Depois ordena e junta: medidas vizinhas podem pular.
   CleanMudo *mu = NULL; int nmu = 0;
   if (en && local.n && querMudos && (mu = malloc(sizeof *mu * CLEAN_MUDOS_MAX))) {
     int k = clean_palavras_mudos(en->f, en->n, "", mu, CLEAN_MUDOS_MAX);
+    long baldeMin = -1; int baldeOk = 0; CleanTransf baldeT = { 1.0, 0 };
     for (int i = 0; i < k; i++) {
-      long a = ingParaLocal(&md, mu[i].ini_ms), z = ingParaLocal(&md, mu[i].fim_ms);
-      if (a < 0 || z <= a) continue;
+      CleanTransf t; int ok = 0;
+      if (md.temFilme) { t = md.filme; ok = 1; }
+      else {
+        long b = mu[i].ini_ms / 60000L;
+        if (b != baldeMin) { baldeMin = b; baldeOk = clean_transf_em(&local, &en->ref, b * 60000L + 30000L, &baldeT); }
+        t = baldeT; ok = baldeOk;
+      }
+      if (!ok) continue;
+      long a = clean_transf_aplicar(t, mu[i].ini_ms), z = clean_transf_aplicar(t, mu[i].fim_ms);
+      if (z <= a) continue;
       mu[nmu].ini_ms = a; mu[nmu].fim_ms = z; nmu++;
     }
+    qsort(mu, (size_t)nmu, sizeof *mu, cmpMudo);
+    int w = 0;
+    for (int i = 0; i < nmu; i++) {
+      if (w && mu[i].ini_ms <= mu[w - 1].fim_ms) { if (mu[i].fim_ms > mu[w - 1].fim_ms) mu[w - 1].fim_ms = mu[i].fim_ms; }
+      else mu[w++] = mu[i];
+    }
+    nmu = w;
   }
   char rel[sizeof relato]; int k = snprintf(rel, sizeof rel, "Align %s: this copy %s, %d fingerprint(s), %d correction(s), learned shift %s%ld ms, length %ld s\n",
     tit, local.n ? fonte : "no fingerprint (no built-in subtitle read, no synced subtitle)", nr, nc, tem ? "" : "none ", tem ? ap : 0L, dur / 1000);
@@ -411,7 +433,7 @@ static void posicionar(unsigned g) {
   if (en) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle (%s): %d lines, %s, dialogue words %d (%d found in it), %d muted word(s) on this copy\n",
     en->origem, en->n, !local.n ? "not lined up (no lines of this copy yet)" : md.temFilme ? "lined up" : "lined up near each scene only",
     na, clean_ancoras_pares(md.m), nmu);
-  else if (ingEstado[0]) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle: %s\n", ingEstado);
+  else if (estIng[0]) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle: %s\n", estIng);
   for (int i = 0; i < n && i < 40 && k < (int)sizeof rel - 120; i++) {
     char a[16], d[16]; tempo(a, sizeof a, orig[i].ini_ms); tempo(d, sizeof d, v[i].ini_ms);
     k += snprintf(rel + k, sizeof rel - (size_t)k, "  %s %s -> %s (%s)\n", orig[i].audio ? "word" : "scene", a, d, comoTexto(como[i]));
@@ -591,7 +613,7 @@ void cleanstream_ingles_pedir(const char *imdb, int t, int e, const char *extras
   if (!idValido(imdb)) return;
   PedidoIng *p = calloc(1, sizeof *p);
   if (!p) return;
-  pthread_mutex_lock(&trava); p->g = geracao; ingPedido = geracao; pthread_mutex_unlock(&trava);
+  pthread_mutex_lock(&trava); p->g = geracao; pthread_mutex_unlock(&trava);
   char id[64];
   if (t > 0 && e > 0) snprintf(id, sizeof id, "series/%s:%d:%d", imdb, t, e); else snprintf(id, sizeof id, "movie/%s", imdb);
   snprintf(p->lista, sizeof p->lista, "%s/%s%s%s.json", CLEAN_OPENSUBS, id, extras && extras[0] ? "/" : "", extras && extras[0] ? extras : "");

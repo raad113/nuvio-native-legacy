@@ -5983,6 +5983,10 @@ static void cleanMudosMostrada(int sensivel) {
   int sincronizada = vs.fase == LEGSYNC_ACEITA, atraso = legsync_offset_ms(legEstilo.atrasoMs);
   long chave = ((long)legenda_geracao() * 100003L + atraso) * 2 + sincronizada;
   if (chave == cleanMudosChave) return;
+  // Sem legenda (ou ainda baixando): tenta de novo no maximo uma vez por segundo, nao a cada quadro
+  static Uint32 tentouEm; Uint32 agora = SDL_GetTicks();
+  if (agora - tentouEm < 1000u) return;
+  tentouEm = agora;
   LegendaDocumentoInfo info; memset(&info, 0, sizeof info);
   LegendaDocumento *doc = legenda_documento_ativo(legenda_geracao(), &info);
   if (!doc) { if (cleanNTela) { free(cleanMudosTela); cleanMudosTela = NULL; cleanNTela = 0; } return; }
@@ -5995,9 +5999,24 @@ static void cleanExtras(char *dst, size_t n, const char *url) {
   const char *q = url ? strchr(url, '?') : NULL, *fim = q ? q : url ? url + strlen(url) : NULL, *ini = url;
   size_t k = 0;
   for (const char *p = url; p && p < fim; p++) if (*p == '/') ini = p + 1;
-  if (!ini || ini >= fim) { dst[0] = 0; return; }
+  dst[0] = 0;
+  if (!ini || ini >= fim) return;
+  // Revisao: so um nome de arquivo de video de verdade (alguns addons poem um token ou a
+  // configuracao no fim do link); o %XX que ja vem no link e lido antes de codificar de novo.
+  char nome[300]; size_t m = 0;
+  for (const char *p = ini; p < fim && m + 1 < sizeof nome; p++) {
+    unsigned h1, h2;
+    if (*p == '%' && p + 2 < fim && sscanf(p + 1, "%1x%1x", &h1, &h2) == 2) { nome[m++] = (char)(h1 * 16 + h2); p += 2; }
+    else nome[m++] = *p;
+  }
+  nome[m] = 0;
+  const char *ext = strrchr(nome, '.');
+  static const char *const VIDEO[] = { ".mkv", ".mp4", ".avi", ".m4v", ".mov", ".ts", ".webm", ".wmv", NULL };
+  int video = 0;
+  for (int i = 0; ext && VIDEO[i] && !video; i++) video = !strcasecmp(ext, VIDEO[i]);
+  if (!video) return;
   k = (size_t)snprintf(dst, n, "filename=");
-  for (const char *p = ini; p < fim && k + 4 < n; p++) {
+  for (const char *p = nome; *p && k + 4 < n; p++) {
     unsigned char c = (unsigned char)*p;
     if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') dst[k++] = (char)c;
     else k += (size_t)snprintf(dst + k, n - k, "%%%02X", c);
@@ -6028,7 +6047,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
         }
       }
     } }
-  if (cleanUrlVista && cleanLeituraFase == 3) cleanMudosMostrada(sensivel);
+  if (cleanUrlVista && cleanLeituraFase != 2) cleanMudosMostrada(sensivel);   // revisao: tambem nas fases 0 e 1
   if (!cleanUrlVista || cleanLeituraFase == 3) { if (cleanUrlVista && duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); } return; }
   if (duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); }
   if (cleanLeituraFase == 0) {
@@ -6083,7 +6102,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
   fflush(stdout);
   if (cleanAmostrar(atraso)) {
     cleanEnviarDoc(doc, sincronizada ? "subtitle-synced" : "subtitle", cleanTelaDe);
-    cleanMudosChave = chave;
+    if (ajustes_legenda_mudo()) cleanMudosChave = chave;
     cleanAmostraSoltar();
   }
   legenda_documento_liberar(doc);
