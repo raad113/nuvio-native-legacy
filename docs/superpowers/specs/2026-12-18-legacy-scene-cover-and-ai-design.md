@@ -1,6 +1,6 @@
 # Nuvio Clean Legacy: scene cover, shared AI scenes and AI on the TV
 
-Date: 18 December 2026. Status: draft for the owner's approval.
+Date: 18 December 2026. Status: approved by the owner, 18/12/2026.
 
 ## Why
 
@@ -44,7 +44,7 @@ drift seen on Troy and I Play Rocky; the owner's rule: no second connection, no 
 - Setting "Find scenes with AI on this TV", Android only, off by default.
 - About once a second the picture on screen is copied small (PixelCopy of the player's SurfaceView,
   224 px high), brightened when dark, and scored on one low-priority background thread.
-- Models: TinyCLIP ViT-40M/32 int8 (MIT, 40 MB) with the built-in head v4 for kissing / nudity /
+- Models (downloaded once, see Settled 1): TinyCLIP ViT-40M/32 int8 (MIT, 40 MB) with head v4 for kissing / nudity /
   sex scores, and NudeNet 320n (AGPL-3.0, compatible with this GPL-3.0 app, 12 MB) as the body
   check. ONNX Runtime 1.28 on Android.
 - Rules copied from `CleanStreamSceneRules` / `CleanStreamAiHintRules` with their tests: thresholds
@@ -66,15 +66,21 @@ LG and Samsung builds: no on-TV AI; they use the skip data and the shared AI sce
 Reading the film ahead (disk-cache reader), the big NudeNet model, the NudeNet editor hint cards,
 teaching the AI, trained heads from the server, validation mode.
 
-## Open questions for the owner
+## Settled with the owner (18/12/2026)
 
-1. **Model files.** Nuvio Clean gets TinyCLIP only from the server (the owner moved it off public
-   GitHub). "Without relying on the server" means shipping it inside the Legacy APK (+52 MB,
-   public, since the APK is public) or downloading it once from this repository's releases.
-2. **Genuine app.** The server only trusts `com.nuviotvclean.tv`. Legacy is
-   `com.nuviotvclean.legacy` and sends no proof, so with "Only proven apps count" switched on, its
-   hints would be held. Accept Legacy too (a server change the owner deploys), or keep its hints
-   held until an editor confirms them?
+1. **Model files are downloaded once from this repository's GitHub releases** (release
+   `ai-models-1`: TinyCLIP encoder int8 40 MB, NudeNet 320n 12 MB, head v4, licences), the first
+   time "Find scenes with AI on this TV" is turned on, with a short "Downloading the AI (52 MB)"
+   note. Each file is checked by size and SHA-256 (values built into the app) before use; a web page,
+   a wrong size or a wrong hash is refused and retried later. Not from the skip server, so the AI
+   works when the server is down. The APK does not grow.
+2. **Private:** the server's code and the trained heads it serves stay server-only. The on-TV AI
+   code is public in this GPL-3.0 repository (the licence requires it, NudeNet's AGPL too); the
+   models are public models (TinyCLIP by Microsoft, MIT; NudeNet), and head v4 is already public.
+3. **The server trusts Legacy too.** Legacy gets the same device proof as Nuvio Clean (Android key
+   attestation, `POST /api/device/register`, pass sent as `X-CleanStream-Token`). The server
+   accepts package `com.nuviotvclean.legacy` with Legacy's release signing certificate, besides
+   `com.nuviotvclean.tv`. The owner deploys the server update.
 
 ## Order
 
