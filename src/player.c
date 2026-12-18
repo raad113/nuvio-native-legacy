@@ -5562,10 +5562,13 @@ static float baseLegendaPrincipal(void) {
 
 static void desenharLegendaPrincipal(float *topoPilha);
 static void desenharLegendaExternaCorpo(void);
+static void cleanDesenharCobertura(void);
+static int cleanTeclaIa(SDL_Keycode k);
 /* A legenda e conteudo do filme, nao interface: o brilho do player nao a toca. */
 static void desenharLegendaExterna(void) {
   const float osd = gfx_osd_mult;
   gfx_osd_mult = 1.0f;
+  cleanDesenharCobertura();   // Nuvio Clean Legacy: a cobertura fica por baixo da legenda
   desenharLegendaExternaCorpo();
   gfx_osd_mult = osd;
 }
@@ -5841,6 +5844,13 @@ static int cleanVolMudo = -1; static Uint32 cleanMudoEm = 0;
 // Stage 2b: palavroes das legendas. A embutida (tempos do video), a mostrada (tempos da tela) e a
 // inglesa baixada (cleanstream, ja nos tempos desta copia), conferidas com 250 ms de folga.
 #define CLEAN_MUDOS_MAX 3000
+// Cobertura C (cenas da IA de outras TVs): o fundo do titulo desfocado, a linha e a legenda por
+// cima; nudez e sexo a 25 % do volume; adulto ganha o cartao "Escondida · Nao e cena · X"
+static int cleanCobre = -1, cleanCobreCartao = 0, cleanCobreFoco = 0;
+static long cleanCobreFim; static char cleanCobreTipo[16];
+static struct { char ref[17]; long a; } cleanIaFora[32]; static int cleanNIaFora;   // "Nao e cena" nesta reproducao
+static struct { char ref[17]; long a; } cleanIaSemCartao; static char cleanIaLog[40];
+static int cleanBaixoVol = -1;   // o volume baixo aplicado (-1 = nenhum)
 static CleanMudo *cleanMudosEmb, *cleanMudosTela; static int cleanNEmb, cleanNTela;
 static CleanMudo cleanMudosIng[CLEAN_MUDOS_MAX]; static int cleanNIng; static Uint32 cleanMudosIngEm;
 static long cleanMudosChave = -1;       // a legenda mostrada cujos palavroes ja foram lidos
@@ -5857,14 +5867,26 @@ static int cleanVolEspectador(void) { int v = cacheboost_volume(); return v < 0 
 static void cleanSom(int mudo) {
   if (mudo) { video_volume(0); cleanVolMudo = cacheboost_volume(); cleanMudoEm = SDL_GetTicks(); }
   else if (cleanMudo) video_volume(cleanVolEspectador());
+  if (mudo != cleanMudo) cleanBaixoVol = -1;   // o volume mudou por aqui: o baixo e aplicado de novo
   cleanMudo = mudo;
 }
+// Nudez/sexo cobertos: 25 % do volume do espectador (o mudo de palavra ganha)
+static void cleanAbaixar(int baixo) {
+  if (baixo && !cleanMudo) {
+    int v = cleanVolEspectador() * 25 / 100;
+    if (v != cleanBaixoVol) { video_volume(v); cleanBaixoVol = v; }
+  } else if (!baixo && cleanBaixoVol >= 0) {
+    cleanBaixoVol = -1;
+    if (!cleanMudo) video_volume(cleanVolEspectador());
+  }
+}
+static void cleanSemCobertura(void) { cleanCobre = -1; cleanAbaixar(0); }
 
 static void cleanZerar(void) {
   cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
   memset(cleanDispensada, 0, sizeof cleanDispensada);
   cleanAvisado = cleanPausou = cleanContado = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
-  cleanSom(0);
+  cleanSom(0); cleanSemCobertura(); cleanNIaFora = 0; cleanIaSemCartao.ref[0] = 0; cleanIaLog[0] = 0; cleanCobreCartao = 0;
 }
 // --- Stage 2a: as falas desta copia, para por as cenas no lugar certo (cleanalinhar.c) ---
 // A faixa de legenda embutida no arquivo, lida devagar em segundo plano (legref, ate 12 MB,
@@ -6117,6 +6139,7 @@ static void cleanPular(long destino) {
 // Os botoes do cartao: Pular · Nao pular · X (texto em portugues: a camada de texto traduz)
 static const char *const CLEAN_BOTOES[3] = { "Pular", "N\xc3\xa3o pular", "\xc3\x97" };
 static int cleanTecla(SDL_Keycode k) {
+  if (cleanTeclaIa(k)) return 1;
   // Com os controles ou o painel de pausa na tela, as teclas sao deles (a barra usa esquerda/direita)
   if (cleanCartao < 0 || visivel || pausao_visivel()) return 0;
   if (k == SDLK_LEFT) { if (cleanFoco > 0) cleanFoco--; return 1; }
@@ -6156,11 +6179,72 @@ static void cleanDesenharCartao(void) {
   }
 }
 
+// O cartao da cobertura (adulto): "Escondida" + "✗ Nao e cena" + "✕"
+static const char *const CLEAN_BOTOES_IA[2] = { "\xe2\x9c\x97 N\xc3\xa3o \xc3\xa9 cena", "\xc3\x97" };
+static void cleanDesenharCartaoIa(void) {
+  const float h = 64.0f, gap = 14.0f;
+  TxtLinha rot = txt_linha(TXT_G21B, "Escondida", 235, 235, 240, 255), t[2]; float w[2], total = (float)rot.w + 28.0f;
+  for (int i = 0; i < 2; i++) { t[i] = txt_linha(TXT_G21B, CLEAN_BOTOES_IA[i], 255, 255, 255, 255); w[i] = (float)t[i].w + 56.0f; total += w[i] + gap; }
+  float x = NV_VTELA_W - PLR_MARGEM - total, y = (visivel ? transporteBarraY() - 36.0f - h : NV_VTELA_H - 120.0f);
+  txt_desenhar_alpha(rot, x, y + (h - (float)rot.h) * 0.5f, entrada);
+  x += (float)rot.w + 28.0f;
+  for (int i = 0; i < 2; i++) {
+    GfxRect r = { x, y, w[i], h };
+    int foco = i == cleanCobreFoco && !visivel, tinta = foco ? plrui_tinta() : 243;
+    if (foco) plrui_pilula_foco(r, entrada); else plrui_disco_osd(r, entrada);
+    t[i] = txt_linha(TXT_G21B, CLEAN_BOTOES_IA[i], tinta, tinta, tinta, 255);
+    txt_desenhar_alpha(t[i], x + (w[i] - (float)t[i].w) * 0.5f, y + (h - (float)t[i].h) * 0.5f, entrada);
+    x += w[i] + gap;
+  }
+}
+static int cleanTeclaIa(SDL_Keycode k) {
+  if (cleanCobre < 0 || !cleanCobreCartao || cleanCartao >= 0 || visivel || pausao_visivel()) return 0;
+  const CleanItem *it = &cleanItens[cleanCobre];
+  if (k == SDLK_LEFT) { cleanCobreFoco = 0; return 1; }
+  if (k == SDLK_RIGHT) { cleanCobreFoco = 1; return 1; }
+  int ok = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
+  if (ok && cleanCobreFoco == 0) {
+    if (cleanNIaFora < 32) { snprintf(cleanIaFora[cleanNIaFora].ref, 17, "%s", it->ref_id); cleanIaFora[cleanNIaFora].a = it->srv_ini; cleanNIaFora++; }
+    cleanstream_ia_errada(it);
+    player_toast(i18n("Obrigado"), 2000u);
+    cleanCobreCartao = 0; cleanSemCobertura();
+    return 1;
+  }
+  if (ok || k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) {
+    snprintf(cleanIaSemCartao.ref, 17, "%s", it->ref_id); cleanIaSemCartao.a = it->srv_ini;
+    cleanCobreCartao = 0;
+    return 1;
+  }
+  return 0;
+}
+static void cleanDesenharCobertura(void) {
+  if (cleanCobre < 0) return;
+  GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
+  const CatItem *c = item();
+  const char *arte = c && c->backdrop[0] ? artehero_url(c) : NULL;
+  GLuint tb = arte ? tex_obter_larg(arte, 480) : 0;
+  if (tb) tb = gfx_desfocado(tb, arte);
+  if (!tb && c && c->poster[0]) { arte = c->poster; tb = tex_obter_larg(arte, 480); if (tb) tb = gfx_desfocado(tb, arte); }
+  gfx_cor(tela, 0.0f, 0.05f, 0.06f, 0.08f, 1.0f);
+  if (tb) {
+    gfx_tex_aspect_atual = tex_aspecto(arte);
+    gfx_rect(tela, tb, GFX_CARD, 0, 0, 0, 0.0f, 0, 0, 0, 1.0f);
+    gfx_tex_aspect_atual = 0.0f;
+    gfx_cor(tela, 0.0f, 0, 0, 0, 0.55f);
+  }
+  long resta = cleanCobreFim - (long)(posSeg * 1000.0f); int seg = resta > 0 ? (int)((resta + 999) / 1000) : 0;
+  const char *mod = !strcmp(cleanCobreTipo, "kissing") ? "Uma cena de beijo · volta em %d s" :
+                    !strcmp(cleanCobreTipo, "sex") ? "Uma cena de sexo · volta em %d s" : "Uma cena de nudez · volta em %d s";
+  char linha[128]; snprintf(linha, sizeof linha, i18n(mod), seg);
+  TxtLinha t = txt_linha(TXT_HERO_META, linha, 235, 235, 240, 255);
+  txt_desenhar(t, (NV_TELA_W - (float)t.w) * 0.5f, NV_TELA_H * 0.42f);
+}
+
 static void cleanQuadro(void) {
-  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanCartao = -1; return; }
+  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
   int infantil = perfil_infantil_ativo();
-  if (!skipDisponivel()) { cleanSom(0); cleanCartao = -1; return; }
+  if (!skipDisponivel()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
   // Avisos, uma vez por titulo
   if (!cleanAvisado && cleanEstado == CLEAN_SALVO) {
     cleanAvisado = 1; player_toast(i18n("Offline · usando os pulos salvos nesta TV"), 4000u);
@@ -6189,7 +6273,7 @@ static void cleanQuadro(void) {
   if (cleanN <= 0) {
     if (mudoLeg != cleanMudo) cleanSom(mudoLeg);
     else if (mudoLeg && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
-    cleanCartao = -1; return;
+    cleanSemCobertura(); cleanCartao = -1; return;
   }
   long durMarcada = 0;
   for (int i = 0; i < cleanN && !durMarcada; i++) durMarcada = cleanItens[i].dur_ms;
@@ -6205,6 +6289,29 @@ static void cleanQuadro(void) {
   int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc) || mudoLeg;
   if (mudo != cleanMudo) cleanSom(mudo);
   else if (mudo && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
+  // Cobertura C das cenas da IA de outras TVs
+  { unsigned char fora[CLEAN_ITENS_MAX];
+    for (int i = 0; i < cleanN; i++) {
+      fora[i] = 0;
+      for (int k = 0; k < cleanNIaFora && cleanItens[i].ia; k++)
+        if (!strcmp(cleanIaFora[k].ref, cleanItens[i].ref_id) && cleanIaFora[k].a == cleanItens[i].srv_ini) fora[i] = 1;
+    }
+    long fim = 0;
+    int cb = clean_coberta(cleanItens, cleanN, pos, infantil, fora, &fim);
+    if (cb >= 0) {
+      cleanCobreFim = fim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "%s", cleanItens[cb].categoria);
+      char lg[40]; snprintf(lg, sizeof lg, "%s%ld", cleanItens[cb].ref_id, cleanItens[cb].srv_ini);
+      if (strcmp(lg, cleanIaLog)) {
+        snprintf(cleanIaLog, sizeof cleanIaLog, "%s", lg);
+        printf("[nuvioclean] cover %s %ld-%ld s (shared AI)\n", cleanCobreTipo, cleanItens[cb].ini_ms / 1000, cleanItens[cb].fim_ms / 1000); fflush(stdout);
+        cleanCobreCartao = !infantil && !(cleanIaSemCartao.ref[0] && !strcmp(cleanIaSemCartao.ref, cleanItens[cb].ref_id) && cleanIaSemCartao.a == cleanItens[cb].srv_ini);
+        cleanCobreFoco = 0;
+      }
+    } else cleanIaLog[0] = 0;
+    cleanCobre = cb;
+    cleanAbaixar(cb >= 0 && strcmp(cleanCobreTipo, "kissing"));
+    if (cb >= 0 && cleanCobreCartao) cleanDesenharCartaoIa();
+  }
   // Cenas
   int c = clean_cena_ativa(cleanItens, cleanN, pos, esc, infantil, dur, &destino);
   if (c < 0) { cleanCartao = -1; return; }
