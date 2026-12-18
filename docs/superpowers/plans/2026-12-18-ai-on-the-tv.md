@@ -21,6 +21,7 @@
 - Remembered per title, file name and size (newest 200 films) in the app's files; the next viewing covers on time.
 - Shared: AI scenes of 2 or more pictures go to `POST /api/hints/<id>` `{hints:[{startMs,endMs,kind,notes:"AI scene filter, score N, M pictures"}], ref, source:"ai"}` with this copy's fingerprint (≥ 50 lines), once a minute and when the film stops. No picture ever leaves the TV.
 - Genuine app: Legacy registers an Android Keystore attestation (`GET /api/device/challenge`, `POST /api/device/register`) and sends `X-CleanStream-Token` on skip-server requests; the server accepts `com.nuviotvclean.legacy` with Legacy's release signing certificate SHA-256 besides Nuvio Clean's. The owner deploys the server update.
+- **AI status line in the player (the owner's request, 18/12/2026).** While the controls are on screen and the setting is on, a small line near the title says what the AI is doing: "AI: watching · N scenes found", "AI: downloading 34 %", "AI: starting", "AI: paused for this film (it was stuttering)", "AI: not available on this copy (the picture can't be read)", "AI: off for this film" (after a crash flag). Nothing shows with the setting off or on LG/Samsung.
 - No link, server address or picture in logs or reports.
 
 ## Review Focus
@@ -57,6 +58,7 @@
 - [ ] `AJ_IA_TV` setting (Android only, off).
 - [ ] `int clean_ia_tela_extrair(const char *json, long agora_ms, CleanItem *out, int max)` (cleanregras, tested): open-ended → `fim = agora + 1000`; items `ia = 1`, no refId (this copy).
 - [ ] `cleanQuadro` merges them with the shared AI scenes before `clean_coberta`; on every profile the kinds are covered (children too, from the screen).
+- [ ] The AI status line: `NvPlayer.iaEstado(): String` (state + numbers) read by C once a second; drawn by `player.c` under the title row while `visivel`; texts in Portuguese, English and Arabic.
 - [ ] `cleanstream_ia_dicas(const CleanItem *v, int n)` (tested): builds and sends the hints body with this copy's fingerprint, once a minute and at stop, only scenes of 2+ pictures.
 
 ### Task 5: Genuine app for Legacy (+ server)
