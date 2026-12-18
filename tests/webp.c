@@ -69,10 +69,30 @@ int main(int argc, char **argv) {
       c = (unsigned char *)a->pixels + 32 * a->pitch + 32 * 4;
       k = (unsigned char *)a->pixels + 1 * a->pitch + 1 * 4;
       printf("ok  %-10s 64x64 centro rgba=%d,%d,%d,%d canto alfa=%d\n", arqs[i], c[0], c[1], c[2], c[3], k[3]);
-      assert(c[0] > 200 && c[2] < 60 && c[3] == 255);   // vermelho: quadro 1, nao o 2 azul
-      assert(k[3] == 0);
+      if (!strncmp(arqs[i], "anim", 4)) {
+        // Desde 18/12/2026 o animado vale pelo quadro FINAL: o 2, azul opaco
+        assert(c[2] > 200 && c[0] < 60 && c[3] == 255);
+      } else {
+        assert(c[0] > 200 && c[2] < 60 && c[3] == 255);   // vermelho
+        assert(k[3] == 0);
+      }
       SDL_FreeSurface(a);
     } }
+  // Nuvio Clean Legacy (dono, 18/12/2026: as capas do Discover, WebP animado da btttr.cc, saiam com
+  // o texto rasgado): o animado vale pelo QUADRO FINAL montado, nao pelo primeiro. Fixture do PIL:
+  // quadro 1 vermelho inteiro, quadro 2 so um quadrado verde 24x24 em (20,20), quadro 3 so um
+  // canto azul 10x10 em (0,0), os dois com mistura.
+  { int ow = 0, oh = 0;
+    SDL_Surface *a = webp_carregar_larg("tests/fixtures/webp/anim_parcial.webp", 320, &ow, &oh);
+    assert(a && a->w == 64 && a->h == 64);
+    unsigned char *c = (unsigned char *)a->pixels + 32 * a->pitch + 32 * 4,
+                  *k = (unsigned char *)a->pixels + 5 * a->pitch + 5 * 4,
+                  *f = (unsigned char *)a->pixels + 50 * a->pitch + 50 * 4;
+    printf("ok  anim_parcial centro %d,%d,%d canto %d,%d,%d fundo %d,%d,%d\n", c[0], c[1], c[2], k[0], k[1], k[2], f[0], f[1], f[2]);
+    assert(c[1] > 200 && c[0] < 60 && c[3] == 255);   // verde: o quadro 2 entrou
+    assert(k[2] > 200 && k[0] < 60);                  // azul: o quadro 3 entrou
+    assert(f[0] > 200 && f[1] < 60 && f[3] == 255);   // vermelho: o fundo do quadro 1 ficou
+    SDL_FreeSurface(a); }
   assert(webp_carregar("tests/webp.c") == NULL);   // nao e WebP: NULL, sem alarde
   SDL_FreeSurface(s);
   puts("webp: tudo ok");
