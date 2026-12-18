@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "A szerver nem válaszolt időben."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "A szerver a vége előtt abbahagyta a küldést (curl %d). Az alkalmazás megtartja, ami jött, vagy újra kéri a maradékot."),
   T("O servidor recusou a conexão.", "A szerver elutasította a kapcsolatot."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "A szerver megtagadta a hozzáférést: jogosulatlan kulcs vagy fiók."),
   T("O servidor recusou o pedido.", "A szerver elutasította a kérést."),
   T("O servidor respondeu HTTP %d", "A szerver HTTP %d választ adott"),

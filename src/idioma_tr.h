@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Sunucu zamanında yanıt vermedi."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Sunucu sonuna gelmeden göndermeyi kesti (curl %d). Uygulama geleni tutar ya da kalanı yeniden ister."),
   T("O servidor recusou a conexão.", "Sunucu bağlantıyı reddetti."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Sunucu erişimi reddetti: yetkisiz anahtar ya da hesap."),
   T("O servidor recusou o pedido.", "Sunucu isteği reddetti."),
   T("O servidor respondeu HTTP %d", "Sunucu HTTP %d yanıtı verdi"),

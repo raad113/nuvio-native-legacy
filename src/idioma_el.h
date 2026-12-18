@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Ο διακομιστής δεν απάντησε εγκαίρως."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Ο διακομιστής σταμάτησε να στέλνει πριν το τέλος (curl %d). Η εφαρμογή κρατά ό,τι ήρθε ή ζητά ξανά το υπόλοιπο."),
   T("O servidor recusou a conexão.", "Ο διακομιστής αρνήθηκε τη σύνδεση."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Ο διακομιστής αρνήθηκε την πρόσβαση: κλειδί ή λογαριασμός χωρίς άδεια."),
   T("O servidor recusou o pedido.", "Ο διακομιστής αρνήθηκε το αίτημα."),
   T("O servidor respondeu HTTP %d", "Ο διακομιστής απάντησε HTTP %d"),

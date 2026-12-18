@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Serveren svarede ikke i tide."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Serveren holdt op med at sende før slutningen (curl %d). Appen beholder det, der kom, eller beder om resten igen."),
   T("O servidor recusou a conexão.", "Serveren afviste forbindelsen."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Serveren afviste adgang: nøgle eller konto uden tilladelse."),
   T("O servidor recusou o pedido.", "Serveren afviste forespørgslen."),
   T("O servidor respondeu HTTP %d", "Serveren svarede HTTP %d"),

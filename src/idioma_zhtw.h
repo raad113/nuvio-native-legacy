@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "伺服器沒有及時回應。"),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "伺服器在結束前停止傳送（curl %d）。應用程式保留已收到的部分，或重新要求剩餘部分。"),
   T("O servidor recusou a conexão.", "伺服器拒絕了連線。"),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "伺服器拒絕存取：金鑰或帳號沒有權限。"),
   T("O servidor recusou o pedido.", "伺服器拒絕了請求。"),
   T("O servidor respondeu HTTP %d", "伺服器回傳 HTTP %d"),

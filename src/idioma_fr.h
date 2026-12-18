@@ -3735,6 +3735,7 @@
   T("O servidor não respondeu dentro do prazo.", "Le serveur n’a pas répondu à temps."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Le serveur a cessé d’envoyer avant la fin (curl %d). L’app garde ce qui est arrivé ou redemande le reste."),
   T("O servidor recusou a conexão.", "Le serveur a refusé la connexion."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Le serveur a refusé l’accès : clé ou compte sans autorisation."),
   T("O servidor recusou o pedido.", "Le serveur a refusé la requête."),
   T("O servidor respondeu HTTP %d", "Le serveur a répondu HTTP %d"),

@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Server neodpovedal včas."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Server prestal posielať pred koncom (curl %d). Aplikácia si nechá, čo prišlo, alebo si o zvyšok povie znova."),
   T("O servidor recusou a conexão.", "Server odmietol spojenie."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Server odmietol prístup: kľúč alebo účet bez oprávnenia."),
   T("O servidor recusou o pedido.", "Server odmietol požiadavku."),
   T("O servidor respondeu HTTP %d", "Server odpovedal HTTP %d"),

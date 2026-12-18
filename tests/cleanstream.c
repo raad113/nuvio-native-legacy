@@ -27,6 +27,7 @@ int dados_apagar(const char *nome) { char c[512]; snprintf(c, sizeof c, "%s/%s",
 // --- network stand-in ---
 static const char *postResposta = "";   // the body the POST stand-in answers (marks read "status")
 static int nListas;                      // skip list fetches (reload after a mark)
+static int postStatus = 200;             // the POST stand-in's HTTP status
 static int resposta = 200;
 static const char *corpoResposta = "{\"skips\":[{\"startMs\":1000,\"endMs\":2000,\"channel\":\"both\"}],\"pending\":[]}";
 static char ultimaUrl[1024];
@@ -404,7 +405,7 @@ static int enviarTeste(const char *url, const char *corpo, char **resp) {
   if (postLento) usleep(200000);
   nPosts++; snprintf(postUrl, sizeof postUrl, "%s", url); snprintf(postCorpo, sizeof postCorpo, "%s", corpo);
   if (resp) *resp = strdup(postResposta);
-  return 200;
+  return postStatus;
 }
 static const char *IA_JSON =
   "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"}],\"pending\":[],"
@@ -526,6 +527,35 @@ static void marca_titulo_novo(void) {
   postLento = 0; postResposta = "";
 }
 
+// Review: after a non-IMDb title, a mark must not go to the previous film
+static void marca_sem_titulo_valido(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_pedir("tmdb:12345", 0, 0);
+  nPosts = 0; postResposta = "{\"status\":\"approved\"}";
+  cleanstream_marcar(120000, 125000, "sex", "low", "both", "Kissing (marked on TV)", "");
+  usleep(300000);
+  assert(nPosts == 0 && cleanstream_marca_resultado() == -1);
+  postResposta = "";
+}
+
+// Review: the server refusing a mark (400) is not an internet problem
+static void marca_recusada(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  postStatus = 400; postResposta = "{\"error\":\"too long\"}";
+  cleanstream_marcar(100000, 400000, "sex", "low", "both", "Kissing (marked on TV)", "");
+  int r = 0; for (int i = 0; i < 200 && !r; i++) { r = cleanstream_marca_resultado(); if (!r) usleep(10000); }
+  assert(r == -2);
+  postStatus = 500;
+  cleanstream_marcar(100000, 110000, "sex", "low", "both", "Kissing (marked on TV)", "");
+  r = 0; for (int i = 0; i < 200 && !r; i++) { r = cleanstream_marca_resultado(); if (!r) usleep(10000); }
+  assert(r == -1);
+  postStatus = 200; postResposta = "";
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -538,7 +568,7 @@ int main(void) {
   refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
   ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
-  marca_json(); marca_envia(); marca_titulo_novo();
-  printf("ok: cleanstream (25 tests)\n");
+  marca_json(); marca_envia(); marca_titulo_novo(); marca_sem_titulo_valido(); marca_recusada();
+  printf("ok: cleanstream (27 tests)\n");
   return 0;
 }

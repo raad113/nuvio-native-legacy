@@ -3735,6 +3735,7 @@
   { "O servidor não respondeu dentro do prazo.", "The server didn’t answer in time." },
   { "O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "The server stopped sending before the end (curl %d). The app keeps what arrived or asks for the rest again." },
   { "O servidor recusou a conexão.", "The server refused the connection." },
+  { "O servidor recusou esta marca (longa demais?).", "The server refused this mark (too long?)." },
   { "O servidor recusou o acesso: chave ou conta sem permissão.", "The server refused access: key or account without permission." },
   { "O servidor recusou o pedido.", "The server refused the request." },
   { "O servidor respondeu HTTP %d", "The server answered HTTP %d" },

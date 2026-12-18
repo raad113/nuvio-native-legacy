@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Serveris neatsakė laiku."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Serveris nustojo siųsti prieš pabaigą (curl %d). Programa pasilieka, kas atėjo, arba vėl prašo likusio."),
   T("O servidor recusou a conexão.", "Serveris atmetė ryšį."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Serveris atsisakė prieigos: raktas ar paskyra be leidimo."),
   T("O servidor recusou o pedido.", "Serveris atmetė užklausą."),
   T("O servidor respondeu HTTP %d", "Serveris atsakė HTTP %d"),

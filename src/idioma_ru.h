@@ -3735,6 +3735,7 @@
   T("O servidor não respondeu dentro do prazo.", "Сервер не ответил вовремя."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Сервер перестал отправлять до конца (curl %d). Приложение оставляет полученное или запрашивает остаток снова."),
   T("O servidor recusou a conexão.", "Сервер отклонил соединение."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Сервер отказал в доступе: ключ или аккаунт без разрешения."),
   T("O servidor recusou o pedido.", "Сервер отклонил запрос."),
   T("O servidor respondeu HTTP %d", "Сервер ответил HTTP %d"),

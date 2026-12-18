@@ -83,7 +83,8 @@ int  clean_marca_json(char *dst, size_t n, long ini_ms, long fim_ms, const char 
 // Manda a marca do titulo atual num fio (com as falas desta copia que cleanstream_local guardou).
 void cleanstream_marcar(long ini_ms, long fim_ms, const char *categoria, const char *severidade,
                         const char *canal, const char *comentario, const char *copia);
-// Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou.
+// Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou (rede),
+// -2 o servidor recusou (4xx: longa demais, marcas demais).
 int  cleanstream_marca_resultado(void);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));

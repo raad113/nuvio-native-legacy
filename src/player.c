@@ -6284,7 +6284,9 @@ static void cleanDesenharCobertura(void) {
 // Pode marcar agora: um titulo com o Nuvio Clean, perfil adulto, sem cartao nem painel na frente
 static int cleanPodeMarcar(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal() && comVideo &&
-         !visivel && cleanCartao < 0 && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte;
+         !visivel && cleanCartao < 0 && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte &&
+         // revisao: o OK que pula a abertura ou troca de fonte nao comeca uma marca
+         !trechoPulavel(NULL) && !skipFoco && !(durFonteAcaoAte && SDL_GetTicks() < durFonteAcaoAte);
 }
 static void cleanMandarMarca(int tipo) {
   cleanEscolha = 0;
@@ -6340,6 +6342,7 @@ static void cleanMarcaQuadro(void) {
   int r = cleanstream_marca_resultado();
   if (r == 2) player_toast(i18n("Enviado ✓ Já vale para todos. Obrigado!"), 4000u);
   else if (r == 1) player_toast(i18n("Enviado ✓ Vale para você agora, e para todos depois de confirmado."), 4500u);
+  else if (r == -2) player_toast(i18n("O servidor recusou esta marca (longa demais?)."), 4500u);
   else if (r < 0) player_toast(i18n("Não foi possível enviar a cena. Confira a internet."), 4500u);
   if (cleanMarcando) {
     long s = ((long)(posSeg * 1000.0f) - cleanMarcaIni) / 1000; if (s < 0) s = 0;

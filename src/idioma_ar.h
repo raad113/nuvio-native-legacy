@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "لم يستجب الخادم في الوقت المناسب."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "توقف الخادم عن الإرسال قبل النهاية (curl %d). يحتفظ التطبيق بما وصل أو يطلب الباقي مجددًا."),
   T("O servidor recusou a conexão.", "رفض الخادم الاتصال."),
+  T("O servidor recusou esta marca (longa demais?).", "رفض الخادم هذا التحديد (طويل جداً؟)."),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "رفض الخادم الوصول: مفتاح أو حساب بلا صلاحية."),
   T("O servidor recusou o pedido.", "رفض الخادم الطلب."),
   T("O servidor respondeu HTTP %d", "ردّ الخادم بـHTTP %d"),

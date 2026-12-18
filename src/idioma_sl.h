@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Strežnik se ni odzval pravočasno."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Strežnik je nehal pošiljati pred koncem (curl %d). Aplikacija obdrži, kar je prišlo, ali znova zahteva ostanek."),
   T("O servidor recusou a conexão.", "Strežnik je zavrnil povezavo."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Strežnik je zavrnil dostop: ključ ali račun brez dovoljenja."),
   T("O servidor recusou o pedido.", "Strežnik je zavrnil zahtevo."),
   T("O servidor respondeu HTTP %d", "Strežnik je odgovoril HTTP %d"),

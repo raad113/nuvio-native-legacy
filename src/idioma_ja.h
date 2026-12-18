@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "サーバーが時間内に応答しませんでした。"),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "サーバーが最後まで送る前に止まりました（curl %d）。アプリは届いた分を使うか、残りをもう一度要求します。"),
   T("O servidor recusou a conexão.", "サーバーが接続を拒否しました。"),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "サーバーがアクセスを拒否しました。キーかアカウントに権限がありません。"),
   T("O servidor recusou o pedido.", "サーバーがリクエストを拒否しました。"),
   T("O servidor respondeu HTTP %d", "サーバーの応答は HTTP %d"),

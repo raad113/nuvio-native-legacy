@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Máy chủ không phản hồi kịp."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Máy chủ ngừng gửi trước khi xong (curl %d). Ứng dụng giữ phần đã nhận hoặc xin lại phần còn thiếu."),
   T("O servidor recusou a conexão.", "Máy chủ từ chối kết nối."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Máy chủ từ chối truy cập: khóa hoặc tài khoản không có quyền."),
   T("O servidor recusou o pedido.", "Máy chủ từ chối yêu cầu."),
   T("O servidor respondeu HTTP %d", "Máy chủ trả về HTTP %d"),

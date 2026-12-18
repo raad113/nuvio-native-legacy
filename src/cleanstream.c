@@ -768,9 +768,9 @@ static void *marcaFio(void *arg) {
     char status[24] = "pending";
     if (resp) js_texto(resp, NULL, "status", status, sizeof status);
     r = !strcmp(status, "approved") ? 2 : 1;
-  }
+  } else if (st >= 400 && st <= 499) r = -2;   // o servidor recusou (longa demais, marcas demais...)
   free(resp);
-  printf("[nuvioclean] mark shared: HTTP %d (%s)\n", st, r == 2 ? "applies for everyone" : r == 1 ? "waits for a check" : "failed"); fflush(stdout);
+  printf("[nuvioclean] mark shared: HTTP %d (%s)\n", st, r == 2 ? "applies for everyone" : r == 1 ? "waits for a check" : r == -2 ? "refused by the server" : "failed"); fflush(stdout);
   int vale_ = 0;
   pthread_mutex_lock(&trava);
   if (p->g == geracao) { marcaResultado = r; vale_ = r > 0; }
@@ -821,6 +821,9 @@ void cleanstream_pedir(const char *imdb, int t, int e) {
   pthread_mutex_lock(&trava);
   p->g = ++geracao; nItens = 0;
   limparGeracaoLocked();
+  // Revisao: o titulo anterior sai ja (um id que nao e tt... nao fazia pedido e deixava o anterior:
+  // uma marca ia para o filme anterior e a lista dele voltava neste)
+  tituloAtual[0] = urlAtual[0] = nomeAtual[0] = 0; marcaResultado = 0;
   int ok = cleanstream_montar_url(p->url, sizeof p->url, base, imdb, t, e);
   estado = !base[0] ? CLEAN_SEM_SERVIDOR : ok ? CLEAN_CARREGANDO : CLEAN_NADA;
   pthread_mutex_unlock(&trava);
@@ -838,6 +841,7 @@ void cleanstream_desligar(void) {
   pthread_mutex_lock(&trava);
   ++geracao; nItens = 0; estado = CLEAN_NADA;
   limparGeracaoLocked();
+  tituloAtual[0] = urlAtual[0] = nomeAtual[0] = 0; marcaResultado = 0;
   pthread_mutex_unlock(&trava);
 }
 

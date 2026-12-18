@@ -3736,6 +3736,7 @@
   T("O servidor não respondeu dentro do prazo.", "Server tidak menjawab tepat waktu."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Server berhenti mengirim sebelum selesai (curl %d). Aplikasi memakai yang sudah datang atau meminta sisanya lagi."),
   T("O servidor recusou a conexão.", "Server menolak koneksi."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Server menolak akses: kunci atau akun tanpa izin."),
   T("O servidor recusou o pedido.", "Server menolak permintaan."),
   T("O servidor respondeu HTTP %d", "Server menjawab HTTP %d"),

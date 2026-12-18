@@ -3735,6 +3735,7 @@
   T("O servidor não respondeu dentro do prazo.", "Serverul nu a răspuns la timp."),
   T("O servidor parou de mandar antes do fim (curl %d). O app fica com o que veio ou pede o resto de novo.", "Serverul s-a oprit din trimis înainte de final (curl %d). Aplicația păstrează ce a venit sau cere restul din nou."),
   T("O servidor recusou a conexão.", "Serverul a refuzat conexiunea."),
+  T("O servidor recusou esta marca (longa demais?).", ""),
   T("O servidor recusou o acesso: chave ou conta sem permissão.", "Serverul a refuzat accesul: cheie sau cont fără permisiune."),
   T("O servidor recusou o pedido.", "Serverul a refuzat cererea."),
   T("O servidor respondeu HTTP %d", "Serverul a răspuns HTTP %d"),
