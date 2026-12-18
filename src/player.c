@@ -5871,10 +5871,15 @@ static void cleanSom(int mudo) {
   cleanMudo = mudo;
 }
 // Nudez/sexo cobertos: 25 % do volume do espectador (o mudo de palavra ganha)
+// Como o mudo: aplicado de novo quando o volume do espectador muda ou a cada 1 s (a fonte que
+// reabre volta ao ganho dela, e video_volume sem midia nao faz nada)
+static int cleanBaixoBase = -1; static Uint32 cleanBaixoEm;
 static void cleanAbaixar(int baixo) {
   if (baixo && !cleanMudo) {
     int v = cleanVolEspectador() * 25 / 100;
-    if (v != cleanBaixoVol) { video_volume(v); cleanBaixoVol = v; }
+    if (v != cleanBaixoVol || cacheboost_volume() != cleanBaixoBase || SDL_GetTicks() - cleanBaixoEm > 1000u) {
+      video_volume(v); cleanBaixoVol = v; cleanBaixoBase = cacheboost_volume(); cleanBaixoEm = SDL_GetTicks();
+    }
   } else if (!baixo && cleanBaixoVol >= 0) {
     cleanBaixoVol = -1;
     if (!cleanMudo) video_volume(cleanVolEspectador());

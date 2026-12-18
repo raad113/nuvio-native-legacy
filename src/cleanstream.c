@@ -397,8 +397,8 @@ static void posicionar(unsigned g) {
   }
   // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez por titulo
   refsNovoTitulo(g);
-  CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX]; int nr = 0;
-  for (int i = 0; i < n + nc + ni; i++) {
+  CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX + CLEAN_IA_MAX]; int nr = 0;
+  for (int i = 0; i < n + nc + ni && nr < (int)(sizeof refs / sizeof *refs); i++) {
     const char *id = i < n ? v[i].ref_id : i < n + nc ? c[i - n].ref_id : ia[i - n - nc].ref_id;
     int ja = !id[0];
     for (int k = 0; k < nr && !ja; k++) ja = !strcmp(refs[k].ref_id, id);

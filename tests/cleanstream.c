@@ -467,6 +467,21 @@ static void ia_errada_titulo_novo(void) {
   postLento = 0;
 }
 
+// Review: a list naming more refIds than one round can hold must not overflow
+static void muitas_refs_ia(void) {
+  CleanItem v[8]; int e;
+  char *j = malloc(200000); int k = sprintf(j, "{\"skips\":[");
+  for (int i = 0; i < 400; i++) k += sprintf(j + k, "%s{\"startMs\":%d,\"endMs\":%d,\"refId\":\"%016x\"}", i ? "," : "", 100000 + i * 10000, 104000 + i * 10000, 0x100000 + i);
+  k += sprintf(j + k, "],\"pending\":[],\"aiScenes\":[");
+  for (int i = 0; i < 200; i++) k += sprintf(j + k, "%s{\"refId\":\"%016x\",\"startMs\":%d,\"endMs\":%d,\"kind\":\"sex\"}", i ? "," : "", 0x900000 + i, 200000 + i * 9000, 203000 + i * 9000);
+  sprintf(j + k, "]}");
+  corpoResposta = j; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e); cleanstream_duracao(9000000);
+  usleep(1500000);
+  cleanstream_desligar(); usleep(200000);
+  free(j);
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -478,7 +493,7 @@ int main(void) {
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
   refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
-  ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo();
-  printf("ok: cleanstream (21 tests)\n");
+  ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
+  printf("ok: cleanstream (22 tests)\n");
   return 0;
 }
