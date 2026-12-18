@@ -151,7 +151,7 @@ static const Item TELA[] = {
       OPC(AJ_OCULTAR_FILMES_VISTOS), OPC(AJ_BIB_HOME), OPC(AJ_AMIGOS_ESTILO),
       // A curadoria da fileira Herói (#205): a fonte do cartão único.
       OPC(AJ_CURADORIA_URL),
-    ROT("Coleções"), OPC(AJ_COLECAO_EXIBICAO),
+    ROT("Coleções"), OPC(AJ_COLECAO_EXIBICAO), OPC(AJ_PASTA_NOME),
     ROT("Continuar assistindo"),
       OPC(AJ_CW_LIGADO), OPC(AJ_CW_OK), OPC(AJ_CW_ESTILO), OPC(AJ_CW_THUMB),
       OPC(AJ_CW_BLUR_PROX), OPC(AJ_CW_ORDEM), OPC(AJ_CW_NAO_EXIBIDOS),

@@ -1120,6 +1120,22 @@ object NvPlayer {
             }
         }
     }
+    // Nuvio Clean Legacy: o pulo de uma cena (cleanPular, player.c). NEXT_SYNC cai no quadro-chave
+    // seguinte ao alvo, sem decodificar do quadro-chave anterior ate o quadro exato: o pulo e
+    // bem mais rapido em 4K e nunca mostra a cena (o quadro-chave fica depois do fim dela). So
+    // este seek; os outros seguem exatos.
+    @JvmStatic fun buscarRapido(ms: Int) {
+        val pedido = pedidos.get()
+        principal.post {
+            if (pedido == pedidos.get()) {
+                val p = player ?: return@post
+                relatarAudio(sessao, "seek rapido alvoMs=$ms")
+                p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.NEXT_SYNC)
+                p.seekTo(ms.coerceAtLeast(0).toLong())
+                p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.DEFAULT)
+            }
+        }
+    }
     @JvmStatic fun volume(pct: Int) { principal.post { player?.volume = pct.coerceIn(0, 100) / 100f } }
     // F07: cache limit for the NEXT opens (MB, 0 = off) and the session volume
     // 0..200 (above 100 only while the audio is PCM).

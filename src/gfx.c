@@ -516,7 +516,12 @@ static const char *FS_CORPO[GFX_NMODOS] = {
   "  vec2 uv = uv0;\n"
   "  vec3 cor = (contem > 0.5 && (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0))\n"
   "    ? vec3(0.173)\n"
-  "    : texture2D(uTex, clamp(uv, 0.0, 1.0)).rgb;\n"
+  // NUVIO CLEAN LEGACY (dono, 18/12/2026: o texto dentro dos cartazes nao ficava legivel). O cartao
+  // pede a arte maior que o desenho (escalaBuf, folga da qualidade: 608 px para ~385) e o filtro
+  // MIPMAP_NEAREST arredonda o nivel: 1,58:1 caia no nivel 1 (304 px) e era ESTICADO, o que
+  // borrava nota, selo e titulo escritos na imagem. -0,5 de vies troca o arredondamento pelo
+  // piso: so passa ao nivel menor quando o cartao tem menos da metade da arte.
+  "    : texture2D(uTex, clamp(uv, 0.0, 1.0), -0.5).rgb;\n"
   "#endif\n"
   "  if (uFoco > 0.004) {\n"
   // uVarre = a LUZ ENTRANDO (revela.h): a faixa nasce fora do canto

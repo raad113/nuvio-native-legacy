@@ -356,3 +356,4 @@
   0, /* Nuvio Clean Legacy: skip flagged scenes and mute swear words: On (V_LIGA 0) */
   0, /* Nuvio Clean Legacy: Nuvio Clean opening animation: On (V_LIGA 0) */
   0, /* Nuvio Clean Legacy: opening sound: Shimmer */
+  1, /* Nuvio Clean Legacy: folder names on collection cards: Off (V_LIGA 1) */

@@ -58,6 +58,7 @@
 
 static jclass    gCls;      // GlobalRef: FindClass de fio do SDL nao acha classe do app
 static jmethodID mAbrir, mParar, mPausar, mBuscar, mVolume, mJanela, mEscolher;
+static jmethodID mBuscarRapido;   // Nuvio Clean Legacy: o pulo de cena (quadro-chave seguinte)
 static jmethodID mAbrirPosicao, mJanelaPronta, mLimitedConnections;
 // 2.0.3 (opcional): abrirRetomada(url, cab, inicioMs, fracao, geracao). So o
 // percentual conhecido (retomada da conta, sem registro local): o Kotlin
@@ -80,6 +81,8 @@ static int resolverMetodos(JNIEnv *env) {
   mParar    = (*env)->GetStaticMethodID(env, gCls, "parar", "()V");
   mPausar   = (*env)->GetStaticMethodID(env, gCls, "pausar", "(I)V");
   mBuscar   = (*env)->GetStaticMethodID(env, gCls, "buscar", "(I)V");
+  mBuscarRapido = (*env)->GetStaticMethodID(env, gCls, "buscarRapido", "(I)V");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mBuscarRapido = NULL; }
   mVolume   = (*env)->GetStaticMethodID(env, gCls, "volume", "(I)V");
   mJanela   = (*env)->GetStaticMethodID(env, gCls, "janela", "(IIIII)V");
   mJanelaPronta = (*env)->GetStaticMethodID(env, gCls, "janelaPronta", "()Z");
@@ -1093,6 +1096,13 @@ void video_buscar(double s) {
   posMs = (int)(s * 1000.0);   // a barra nao pode voltar enquanto o seek corre
   acaoMs = SDL_GetTicks();
   kInt(mBuscar, posMs);
+  terminou = 0;
+}
+void video_buscar_rapido(double s) {
+  if (!mBuscarRapido) { video_buscar(s); return; }
+  posMs = (int)(s * 1000.0);
+  acaoMs = SDL_GetTicks();
+  kInt(mBuscarRapido, posMs);
   terminou = 0;
 }
 // `encaixa` = 1: o quadro ENCAIXA no retangulo mantendo a proporcao (tarja),

@@ -66,6 +66,10 @@ void video_pausar(int pausado);
 // fundo da pagina de titulo (trailer.h); a reproducao normal nao mexe nisto.
 void video_volume(int pct);
 void video_buscar(double segundos);
+#ifdef NV_ANDROID
+// Nuvio Clean Legacy: o pulo de uma cena, para o quadro-chave seguinte (mais rapido que o exato).
+void video_buscar_rapido(double segundos);
+#endif
 
 // Retangulo do plano de video, em coordenadas de tela 1920x1080. Fica preso a
 // tela: pedir origem negativa ou tamanho maior que o painel APAGA o plano — um

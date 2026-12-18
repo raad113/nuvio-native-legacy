@@ -4043,11 +4043,16 @@ static void recuarAutomatico(double de, double para) {
 }
 
 // Busca do dono: se substitui uma busca de creditosAuto ainda armada, desarma.
+static int buscaRapida;   // Nuvio Clean Legacy: o proximo buscarUsuario e o pulo de uma cena
 static void buscarUsuario(double alvo) {
   if (comVideo && !ehCanal() && !strstr(video_url_atual(), "://127.0.0.1") && !strstr(video_url_atual(), "://localhost"))
     if (!xtream_url_limitada(video_url_atual())) seekprobe_iniciar(video_url_atual(), video_cabecalhos());   // #557: own proxies handle Range
   creditosauto_destino(&creditosAuto, alvo);
+#ifdef NV_ANDROID
+  if (buscaRapida) video_buscar_rapido(alvo); else
+#endif
   video_buscar(alvo);
+  buscaRapida = 0;
 #ifdef NV_TPK
   vooAtivo = 1; vooAlvo = alvo; vooDesde = SDL_GetTicks(); vooLivreEm = vooRetryEm = 0;
   vooTentativas = 0; vooFalhas = video_busca_falhas(); vooGer = fonteAcaoGeracao;
@@ -6001,7 +6006,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
 static void cleanPular(long destino) {
   cleanUltimoDestino = destino; cleanUltimoPuloEm = SDL_GetTicks();
   pularTrecho((double)destino / 1000.0);
-  if (comVideo) buscarUsuario(posSeg);
+  if (comVideo) { buscaRapida = 1; buscarUsuario(posSeg); }
 }
 
 // Os botoes do cartao: Pular · Nao pular · X (texto em portugues: a camada de texto traduz)
