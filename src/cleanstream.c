@@ -48,6 +48,8 @@ static unsigned versaoBase;           // muda a cada lista nova ou copia nova: r
 static char relato[4096];
 static char ultimoRelato[4096];     // o ultimo, que fica depois de sair do filme (Enviar registro)
 static char tituloAtual[64];
+static char urlAtual[1024], nomeAtual[64];   // o pedido da lista do titulo atual (recarregar depois de uma marca)
+static int marcaResultado;
 static char base[512] = NV_CLEANSTREAM_URL;
 // Stage 2b: as ancoras da lista, a legenda inglesa (com contagem de uso: a rodada a segura) e os
 // mudos dela nesta copia
@@ -663,23 +665,24 @@ void cleanstream_ingles_url(const char *url) {
 
 // === "Nao e cena" numa cena da IA de outras TVs ==============================================
 #ifndef NV_CLEANSTREAM_TESTE
-static int enviarPadrao(const char *url, const char *corpo) {
+static int enviarPadrao(const char *url, const char *corpo, char **resposta) {
   static const char *const cab[] = { "Content-Type: application/json", NULL };
   RedePedido q; RedeResposta r; memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
-  q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 12000; q.seguir = 1;
+  q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 15000; q.seguir = 1;
   int ok = rede_pedir(&q, &r), st = ok ? r.status : 0;
+  if (resposta) { *resposta = NULL; if (ok && r.corpo) { *resposta = r.corpo; r.corpo = NULL; } }
   rede_resposta_limpar(&r);
   return st;
 }
-static int (*enviar)(const char *, const char *) = enviarPadrao;
+static int (*enviar)(const char *, const char *, char **) = enviarPadrao;
 #else
-static int (*enviar)(const char *, const char *);
+static int (*enviar)(const char *, const char *, char **);
 #endif
-void cleanstream_definir_envio(int (*f)(const char *, const char *)) { if (f) enviar = f; }
+void cleanstream_definir_envio(int (*f)(const char *, const char *, char **)) { if (f) enviar = f; }
 typedef struct { char url[700], corpo[160]; } PedidoErrada;
 static void *erradaFio(void *arg) {
   PedidoErrada *p = arg;
-  int st = enviar ? enviar(p->url, p->corpo) : 0;
+  int st = enviar ? enviar(p->url, p->corpo, NULL) : 0;
   printf("[nuvioclean] AI scene reported as not a scene (HTTP %d)\n", st); fflush(stdout);
   free(p);
   return NULL;
@@ -705,6 +708,113 @@ void cleanstream_ia_errada(const CleanItem *it) {
   if (pthread_create(&fio, NULL, erradaFio, p) == 0) pthread_detach(fio); else free(p);
 }
 
+// === Marcar uma cena que faltou ===============================================================
+static int pos_(char *d, size_t n, size_t *k, const char *fmt, long a, long b) {
+  int w = snprintf(d + *k, n - *k, fmt, a, b);
+  if (w < 0 || (size_t)w >= n - *k) return 0;
+  *k += (size_t)w; return 1;
+}
+static int txt_(char *d, size_t n, size_t *k, const char *s) {   // texto JSON com aspas e escapes
+  if (*k + 2 >= n) return 0;
+  d[(*k)++] = '"';
+  for (; *s; s++) {
+    unsigned char c = (unsigned char)*s;
+    if (*k + 7 >= n) return 0;
+    if (c == '"' || c == '\\') { d[(*k)++] = '\\'; d[(*k)++] = (char)c; }
+    else if (c < 0x20) *k += (size_t)snprintf(d + *k, n - *k, "\\u%04x", c);
+    else d[(*k)++] = (char)c;
+  }
+  d[(*k)++] = '"'; d[*k] = 0;
+  return 1;
+}
+int clean_marca_json(char *d, size_t n, long ini, long fim, const char *cat, const char *sev, const char *canal,
+                     const char *com, const CleanFala *f, int nf, const char *fonte, long dur, const char *copia) {
+  size_t k = 0;
+  if (!d || n < 16) return -1;
+  d[0] = 0;
+  if (!pos_(d, n, &k, "{\"startMs\":%ld,\"endMs\":%ld,\"category\":", ini, fim)) return -1;
+  if (!txt_(d, n, &k, cat ? cat : "") || k + 16 >= n) return -1;
+  k += (size_t)snprintf(d + k, n - k, ",\"severity\":"); if (!txt_(d, n, &k, sev ? sev : "") || k + 16 >= n) return -1;
+  k += (size_t)snprintf(d + k, n - k, ",\"channel\":"); if (!txt_(d, n, &k, canal ? canal : "both") || k + 16 >= n) return -1;
+  k += (size_t)snprintf(d + k, n - k, ",\"comment\":"); if (!txt_(d, n, &k, com ? com : "") || k + 48 >= n) return -1;
+  k += (size_t)snprintf(d + k, n - k, ",\"contributor\":\"nuvio-clean-legacy\"");
+  if (f && nf >= CLEAN_REF_MIN_FALAS) {
+    if (nf > CLEAN_REF_MAX_FALAS) nf = CLEAN_REF_MAX_FALAS;
+    const char *kind = fonte && !strcmp(fonte, "embedded") ? "embedded" : "subtitle";
+    int w = dur > 0 ? snprintf(d + k, n - k, ",\"ref\":{\"kind\":\"%s\",\"durationMs\":%ld,\"cues\":[", kind, dur)
+                    : snprintf(d + k, n - k, ",\"ref\":{\"kind\":\"%s\",\"cues\":[", kind);
+    if (w < 0 || (size_t)w >= n - k) return -1;
+    k += (size_t)w;
+    for (int i = 0; i < nf; i++) if (!pos_(d, n, &k, i ? ",[%ld,%ld]" : "[%ld,%ld]", f[i].ini, f[i].fim)) return -1;
+    if (k + 3 >= n) return -1;
+    d[k++] = ']'; d[k++] = '}'; d[k] = 0;
+  }
+  if (copia && copia[0]) {
+    if (k + 20 >= n) return -1;
+    k += (size_t)snprintf(d + k, n - k, ",\"copy\":{\"name\":");
+    if (!txt_(d, n, &k, copia) || k + 3 >= n) return -1;
+    d[k++] = '}'; d[k] = 0;
+  }
+  if (k + 2 >= n) return -1;
+  d[k++] = '}'; d[k] = 0;
+  return (int)k;
+}
+typedef struct { unsigned g; char url[700]; char *corpo; Pedido lista; } PedidoMarca;
+static void *marcaFio(void *arg) {
+  PedidoMarca *p = arg;
+  char *resp = NULL;
+  int st = enviar ? enviar(p->url, p->corpo, &resp) : 0, r = -1;
+  if (st >= 200 && st <= 299) {
+    char status[24] = "pending";
+    if (resp) js_texto(resp, NULL, "status", status, sizeof status);
+    r = !strcmp(status, "approved") ? 2 : 1;
+  }
+  free(resp);
+  printf("[nuvioclean] mark shared: HTTP %d (%s)\n", st, r == 2 ? "applies for everyone" : r == 1 ? "waits for a check" : "failed"); fflush(stdout);
+  int vale_ = 0;
+  pthread_mutex_lock(&trava);
+  if (p->g == geracao) { marcaResultado = r; vale_ = r > 0; }
+  pthread_mutex_unlock(&trava);
+  // A lista de novo, para a marca valer ja (mesma geracao: as falas e a legenda inglesa ficam)
+  if (vale_ && p->lista.url[0]) {
+    CleanItem *v = malloc(sizeof *v * CLEAN_MAX);
+    if (v) { p->lista.g = p->g; tentar(&p->lista, v); free(v); }
+  }
+  free(p->corpo); free(p);
+  return NULL;
+}
+void cleanstream_marcar(long ini, long fim, const char *cat, const char *sev, const char *canal, const char *com, const char *copia) {
+  PedidoMarca *p = calloc(1, sizeof *p);
+  if (!p) return;
+  CleanFala *f = NULL; int nf = 0; char fonte[16] = ""; long dur = 0;
+  pthread_mutex_lock(&trava);
+  p->g = geracao;
+  int ok = base[0] && tituloAtual[0];
+  if (ok) {
+    char idc[128]; codificar(idc, sizeof idc, tituloAtual);
+    size_t lb = strlen(base);
+    snprintf(p->url, sizeof p->url, "%.*s/api/contribute/%s", (int)(lb && base[lb - 1] == '/' ? lb - 1 : lb), base, idc);
+    snprintf(p->lista.url, sizeof p->lista.url, "%s", urlAtual); snprintf(p->lista.nome, sizeof p->lista.nome, "%s", nomeAtual);
+    if (nLocal > 0 && (f = malloc(sizeof *f * (size_t)nLocal))) { memcpy(f, localFalas, sizeof *f * (size_t)nLocal); nf = nLocal; }
+    snprintf(fonte, sizeof fonte, "%s", localFonte); dur = durLocal;
+  }
+  pthread_mutex_unlock(&trava);
+  size_t cap = (size_t)nf * 26 + 2048;
+  if (ok) p->corpo = malloc(cap);
+  if (!ok || !p->corpo || clean_marca_json(p->corpo, cap, ini, fim, cat, sev, canal, com, f, nf, fonte, dur, copia) < 0) {
+    free(f); free(p->corpo); free(p);
+    pthread_mutex_lock(&trava); marcaResultado = -1; pthread_mutex_unlock(&trava);
+    return;
+  }
+  free(f);
+  pthread_t fio;
+  if (pthread_create(&fio, NULL, marcaFio, p) == 0) pthread_detach(fio); else { free(p->corpo); free(p); }
+}
+int cleanstream_marca_resultado(void) {
+  pthread_mutex_lock(&trava); int r = marcaResultado; marcaResultado = 0; pthread_mutex_unlock(&trava);
+  return r;
+}
+
 void cleanstream_pedir(const char *imdb, int t, int e) {
   Pedido *p = calloc(1, sizeof *p);
   if (!p) return;
@@ -719,6 +829,7 @@ void cleanstream_pedir(const char *imdb, int t, int e) {
   if (t > 0 && e > 0) snprintf(id, sizeof id, "%s:%d:%d", imdb, t, e); else snprintf(id, sizeof id, "%s", imdb);
   pthread_mutex_lock(&trava); snprintf(tituloAtual, sizeof tituloAtual, "%s", id); pthread_mutex_unlock(&trava);
   nomeSalvo(p->nome, sizeof p->nome, id);
+  pthread_mutex_lock(&trava); snprintf(urlAtual, sizeof urlAtual, "%s", p->url); snprintf(nomeAtual, sizeof nomeAtual, "%s", p->nome); marcaResultado = 0; pthread_mutex_unlock(&trava);
   pthread_t fio;
   if (pthread_create(&fio, NULL, trabalhar, p) == 0) pthread_detach(fio); else free(p);
 }

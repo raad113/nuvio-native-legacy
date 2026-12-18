@@ -70,8 +70,21 @@ int  cleanstream_mudos_legenda(CleanMudo *out, int max);
 // quadros, senao como estao quando as duracoes diferem ate 1,5 s; as outras ficam de fora.
 // "Nao e cena": POST /api/ai-scenes/<id>/wrong com os tempos do SERVIDOR, uma vez por cena.
 void cleanstream_ia_errada(const CleanItem *it);
-// Testes: quem faz o POST (status HTTP).
-void cleanstream_definir_envio(int (*f)(const char *url, const char *corpo));
+// Testes: quem faz o POST (status HTTP; *resposta = corpo malloc, ou NULL).
+void cleanstream_definir_envio(int (*f)(const char *url, const char *corpo, char **resposta));
+
+// --- Marcar uma cena que faltou (como o Nuvio Clean) ---
+// O corpo de POST /api/contribute: tempos desta copia, o tipo, e com 50 falas ou mais a impressao
+// digital desta copia (kind "embedded" ou "subtitle"); `copia` = nome do arquivo ("" = nenhum).
+// Bytes escritos, ou -1 quando nao cabe.
+int  clean_marca_json(char *dst, size_t n, long ini_ms, long fim_ms, const char *categoria, const char *severidade,
+                      const char *canal, const char *comentario, const CleanFala *falas, int nfalas,
+                      const char *fonte, long dur_ms, const char *copia);
+// Manda a marca do titulo atual num fio (com as falas desta copia que cleanstream_local guardou).
+void cleanstream_marcar(long ini_ms, long fim_ms, const char *categoria, const char *severidade,
+                        const char *canal, const char *comentario, const char *copia);
+// Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou.
+int  cleanstream_marca_resultado(void);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 

@@ -25,6 +25,8 @@ char *dados_ler(const char *nome) {
 int dados_apagar(const char *nome) { char c[512]; snprintf(c, sizeof c, "%s/%s", dir, nome); return unlink(c) == 0; }
 
 // --- network stand-in ---
+static const char *postResposta = "";   // the body the POST stand-in answers (marks read "status")
+static int nListas;                      // skip list fetches (reload after a mark)
 static int resposta = 200;
 static const char *corpoResposta = "{\"skips\":[{\"startMs\":1000,\"endMs\":2000,\"channel\":\"both\"}],\"pending\":[]}";
 static char ultimaUrl[1024];
@@ -48,7 +50,7 @@ static int buscar(const char *url, char **corpo, int *status) {
     for (int i = 0; i < 4; i++) if (refId[i] && !strcmp(r + 10, refId[i]) && refCorpo[i]) { *status = 200; *corpo = strdup(refCorpo[i]); return 200; }
     *status = 404; *corpo = NULL; return 404;
   }
-  snprintf(ultimaUrl, sizeof ultimaUrl, "%s", url);
+  snprintf(ultimaUrl, sizeof ultimaUrl, "%s", url); nListas++;
   if (atraso) usleep(300000);
   *status = resposta; *corpo = resposta == 200 ? strdup(corpoResposta) : NULL;
   return resposta;
@@ -398,9 +400,10 @@ static void sem_lista_ainda_silencia(void) {
 
 // --- shared AI scenes ---
 static int nPosts; static char postUrl[512], postCorpo[512]; static int postLento;
-static int enviarTeste(const char *url, const char *corpo) {
+static int enviarTeste(const char *url, const char *corpo, char **resp) {
   if (postLento) usleep(200000);
   nPosts++; snprintf(postUrl, sizeof postUrl, "%s", url); snprintf(postCorpo, sizeof postCorpo, "%s", corpo);
+  if (resp) *resp = strdup(postResposta);
   return 200;
 }
 static const char *IA_JSON =
@@ -482,6 +485,47 @@ static void muitas_refs_ia(void) {
   free(j);
 }
 
+// --- marks sent from the TV ---
+static void marca_json(void) {
+  static CleanFala f[60]; for (int i = 0; i < 60; i++) { f[i].ini = 1000 + i * 5000; f[i].fim = f[i].ini + 2000; }
+  char b[8192];
+  int k = clean_marca_json(b, sizeof b, 120000, 125000, "sex", "low", "both", "Kissing (marked on TV)", f, 60, "embedded", 7200000, "Movie.2160p.mkv");
+  assert(k > 0 && strstr(b, "\"startMs\":120000") && strstr(b, "\"endMs\":125000") && strstr(b, "\"category\":\"sex\""));
+  assert(strstr(b, "\"severity\":\"low\"") && strstr(b, "\"channel\":\"both\"") && strstr(b, "\"contributor\":\"nuvio-clean-legacy\""));
+  assert(strstr(b, "\"ref\":{\"kind\":\"embedded\",\"durationMs\":7200000,\"cues\":[[1000,3000],") && strstr(b, "\"copy\":{\"name\":\"Movie.2160p.mkv\"}"));
+  k = clean_marca_json(b, sizeof b, 1, 2000, "language", "medium", "audio", "x", f, 10, "subtitle-synced", 0, "");
+  assert(k > 0 && !strstr(b, "\"ref\"") && !strstr(b, "\"copy\""));
+  assert(clean_marca_json(b, 64, 120000, 125000, "sex", "low", "both", "x", f, 60, "embedded", 0, "") == -1);
+}
+static void marca_envia(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  enviarLocal(0);
+  nPosts = 0; postResposta = "{\"status\":\"approved\"}"; int antes = nListas;
+  cleanstream_marcar(120000, 125000, "sex", "low", "both", "Kissing (marked on TV)", "Movie.mkv");
+  int r = 0; for (int i = 0; i < 200 && !r; i++) { r = cleanstream_marca_resultado(); if (!r) usleep(10000); }
+  assert(r == 2 && cleanstream_marca_resultado() == 0);
+  { const char *x = "/api/contribute/tt0332452"; size_t lu = strlen(postUrl), lx = strlen(x); assert(lu > lx && !strcmp(postUrl + lu - lx, x)); }
+  assert(strstr(postCorpo, "\"ref\":{\"kind\":\"embedded\""));
+  for (int i = 0; i < 100 && nListas == antes; i++) usleep(10000);
+  assert(nListas > antes);
+  assert(cleanstream_quer_local());   // this copy's lines were kept by the reload
+  postResposta = "";
+}
+static void marca_titulo_novo(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  postLento = 1; postResposta = "{\"status\":\"pending\"}";
+  cleanstream_marcar(120000, 125000, "nudity", "medium", "both", "Nudity (marked on TV)", "");
+  cleanstream_pedir("tt0000777", 0, 0); esperar(v, 8, &e);
+  int antes = nListas;
+  usleep(500000);
+  assert(cleanstream_marca_resultado() == 0 && nListas == antes);
+  postLento = 0; postResposta = "";
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -494,6 +538,7 @@ int main(void) {
   refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
   ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
-  printf("ok: cleanstream (22 tests)\n");
+  marca_json(); marca_envia(); marca_titulo_novo();
+  printf("ok: cleanstream (25 tests)\n");
   return 0;
 }
