@@ -22,4 +22,10 @@ int clean_palavras_mudos(const CleanFrase *v, int n, const char *extras, CleanMu
 // 1 quando `pos_ms` cai num mudo (com `folga_ms` de cada lado). Busca binaria.
 int clean_mudo_em(const CleanMudo *v, int n, long pos_ms, long folga_ms);
 
+// Para cleanancoras.c: letra (qualquer alfabeto) e o proximo ponto de codigo de um texto UTF-8
+// (devolve quantos bytes leu; 0 no fim).
+#include <stdint.h>
+int clean_pal_letra(uint32_t c);
+int clean_pal_utf8(const char *s, uint32_t *c);
+
 #endif

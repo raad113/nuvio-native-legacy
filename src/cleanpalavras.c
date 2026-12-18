@@ -173,3 +173,14 @@ int clean_mudo_em(const CleanMudo *v, int n, long pos, long folga) {
   for (int i = lo - 1; i >= 0 && i >= lo - 2; i--) if (pos < v[i].fim_ms + folga) return 1;
   return 0;
 }
+
+int clean_pal_letra(uint32_t c) { return letra(c); }
+int clean_pal_utf8(const char *s, uint32_t *c) {
+  const unsigned char *p = (const unsigned char *)s;
+  if (!p || !*p) return 0;
+  if (*p < 0x80) { *c = *p; return 1; }
+  if ((*p & 0xE0) == 0xC0 && p[1]) { *c = ((uint32_t)(*p & 0x1F) << 6) | (p[1] & 0x3F); return 2; }
+  if ((*p & 0xF0) == 0xE0 && p[1] && p[2]) { *c = ((uint32_t)(*p & 0x0F) << 12) | ((uint32_t)(p[1] & 0x3F) << 6) | (p[2] & 0x3F); return 3; }
+  if ((*p & 0xF8) == 0xF0 && p[1] && p[2] && p[3]) { *c = ((uint32_t)(*p & 0x07) << 18) | ((uint32_t)(p[1] & 0x3F) << 12) | ((uint32_t)(p[2] & 0x3F) << 6) | (p[3] & 0x3F); return 4; }
+  *c = 0xFFFD; return 1;
+}
