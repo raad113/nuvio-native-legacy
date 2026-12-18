@@ -56,6 +56,10 @@ static char base[512] = NV_CLEANSTREAM_URL;
 #define CLEAN_ING_MAX_BYTES (3L * 1024L * 1024L)
 typedef struct { int usos; unsigned g; CleanFrase *f; int n; CleanRef ref; char origem[16]; } Ingles;
 static CleanAncora *ancs; static int nAncs;
+#define CLEAN_IA_MAX 200
+#define CLEAN_IA_DUR_MS 1500L
+static CleanItem iaBrutos[CLEAN_IA_MAX]; static int nIa;
+static struct { char ref[17]; long a, b; } iaEnviadas[64]; static int nIaEnviadas;
 static Ingles *ing;                  // a do titulo atual (g == geracao), ou NULL
 static int ingUrlDoPlayer;           // o player deu uma legenda inglesa: o OpenSubtitles nao a troca
 static CleanMudo *mudos; static int nMudos;
@@ -182,18 +186,21 @@ static void publicar(unsigned g, const CleanItem *v, int n, int e, const char *j
   int nc = json ? clean_correcoes(json, c, CLEAN_COR_MAX) : 0;
   CleanAncora *a = json ? malloc(sizeof *a * CLEAN_ANC_MAX) : NULL;
   int na = a ? clean_ancoras_extrair(json, a, CLEAN_ANC_MAX) : 0;
+  CleanItem *ia = json ? malloc(sizeof *ia * CLEAN_IA_MAX) : NULL;
+  int ni = ia ? clean_ia_extrair(json, ia, CLEAN_IA_MAX) : 0;
   pthread_mutex_lock(&trava);
   if (g == geracao) {
+    nIa = ni; if (ni) memcpy(iaBrutos, ia, sizeof *ia * (size_t)ni);
     free(ancs); ancs = na ? a : NULL; nAncs = na; if (na) a = NULL;
     if (n > CLEAN_MAX) n = CLEAN_MAX;
     if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); memcpy(brutos, v, sizeof *v * (size_t)n); }
     nItens = nBrutos = n < 0 ? 0 : n; estado = e;
     rodadas = 0; versaoBase++;        // tempos do servidor de novo ate a proxima rodada
     nCor = nc; if (nc) memcpy(cors, c, sizeof *c * (size_t)nc);
-    vale_ = nBrutos > 0;
+    vale_ = nBrutos > 0 || nIa > 0;
   }
   pthread_mutex_unlock(&trava);
-  free(a);
+  free(a); free(ia);
   if (vale_) disparar(g);
 }
 static int vale(unsigned g) { int v; pthread_mutex_lock(&trava); v = (g == geracao); pthread_mutex_unlock(&trava); return v; }
@@ -240,7 +247,7 @@ static void ingSoltarLocked(Ingles *x) {
   free(x->f); free(x->ref.falas); free(x);
 }
 static void limparGeracaoLocked(void) {
-  free(ancs); ancs = NULL; nAncs = 0;
+  free(ancs); ancs = NULL; nAncs = 0; nIa = 0; nIaEnviadas = 0;
   if (ing) { ingSoltarLocked(ing); ing = NULL; }
   free(mudos); mudos = NULL; nMudos = 0; ingUrlDoPlayer = 0; ingEstado[0] = 0;
   nBrutos = nCor = 0; free(localFalas); localFalas = NULL; nLocal = 0; localFonte[0] = 0;
@@ -272,6 +279,11 @@ static const CleanRef *obterRef(const char *b, const char *id) {
   char *corpo = NULL; int status = 0;
   if (buscar) buscar(url, &corpo, &status);
   CleanRef r; int ok = status >= 200 && status <= 299 && corpo && clean_ref_extrair(corpo, &r);
+  // Poucas falas: sem impressao digital, mas a duracao da copia marcada serve (cenas da IA)
+  if (!ok && status >= 200 && status <= 299 && corpo) {
+    double d = js_num(corpo, NULL, "durationMs", 0);
+    if (d > 0) { memset(&r, 0, sizeof r); r.dur_ms = (long)d; ok = 1; }
+  }
   free(corpo);
   if (!ok) return NULL;
   const CleanRef *out = NULL;
@@ -368,9 +380,11 @@ static void posicionar(unsigned g) {
   if (ing && ing->g == g) { en = ing; en->usos++; }
   if (en && nAncs > 0 && (an = malloc(sizeof *an * (size_t)nAncs))) { memcpy(an, ancs, sizeof *an * (size_t)nAncs); na = nAncs; }
   querMudos = mudosLigado;
+  CleanItem ia[CLEAN_IA_MAX]; int ni = durLocal > 0 ? nIa : 0;
+  if (ni > 0) memcpy(ia, iaBrutos, sizeof *ia * (size_t)ni);
   char estIng[sizeof ingEstado]; snprintf(estIng, sizeof estIng, "%s", ingEstado);
   pthread_mutex_unlock(&trava);
-  if (n <= 0 && !(en && local.n)) {
+  if (n <= 0 && ni <= 0 && !(en && local.n)) {
     pthread_mutex_lock(&trava); if (en) ingSoltarLocked(en); pthread_mutex_unlock(&trava);
     free(v); free(loc); free(an); return;
   }
@@ -384,8 +398,8 @@ static void posicionar(unsigned g) {
   // As impressoes digitais que interessam (itens e correcoes), baixadas uma vez por titulo
   refsNovoTitulo(g);
   CleanRefDe refs[CLEAN_MAX + CLEAN_COR_MAX]; int nr = 0;
-  for (int i = 0; i < n + nc && n > 0; i++) {
-    const char *id = i < n ? v[i].ref_id : c[i - n].ref_id;
+  for (int i = 0; i < n + nc + ni; i++) {
+    const char *id = i < n ? v[i].ref_id : i < n + nc ? c[i - n].ref_id : ia[i - n - nc].ref_id;
     int ja = !id[0];
     for (int k = 0; k < nr && !ja; k++) ja = !strcmp(refs[k].ref_id, id);
     if (!ja) { refs[nr].ref_id = id; refs[nr].ref = obterRef(b, id); nr++; }
@@ -397,6 +411,22 @@ static void posicionar(unsigned g) {
   if (n > 0) {
     alin = clean_posicionar_dlg(v, n, como, local.n ? &local : NULL, dur, refs, nr, c, nc, tem, ap, usaDlg ? &dlg : NULL, &med);
     for (int i = 0; i < n; i++) { long d = labs(v[i].ini_ms - orig[i].ini_ms); if (d > mov) mov = (int)d; }
+  }
+  // As cenas da IA de outras TVs: impressao digital, senao quadros, senao como estao quando as
+  // duracoes diferem ate 1,5 s; as outras ficam de fora
+  int niOk = 0, niFora = 0;
+  if (ni > 0) {
+    unsigned char comoIa[CLEAN_IA_MAX]; long medIa = 0;
+    clean_posicionar(ia, ni, comoIa, local.n ? &local : NULL, dur, refs, nr, NULL, 0, 0, 0, &medIa);
+    for (int i = 0; i < ni; i++) {
+      int fica = comoIa[i] == CLEAN_COMO_DIGITAL || comoIa[i] == CLEAN_COMO_QUADROS;
+      if (!fica) {
+        const CleanRef *r = NULL;
+        for (int k2 = 0; k2 < nr && !r; k2++) if (!strcmp(refs[k2].ref_id, ia[i].ref_id)) r = refs[k2].ref;
+        fica = r && r->dur_ms > 0 && labs(r->dur_ms - dur) <= CLEAN_IA_DUR_MS;
+      }
+      if (fica && n + niOk < CLEAN_MAX) ia[niOk++] = ia[i]; else niFora++;
+    }
   }
   // Os palavroes da legenda inglesa, nos tempos desta copia
   // Revisao: o deslocamento do filme inteiro primeiro (barato); sem ele, um alinhamento por
@@ -434,13 +464,16 @@ static void posicionar(unsigned g) {
     en->origem, en->n, !local.n ? "not lined up (no lines of this copy yet)" : md.temFilme ? "lined up" : "lined up near each scene only",
     na, clean_ancoras_pares(md.m), nmu);
   else if (estIng[0]) k += snprintf(rel + k, sizeof rel - (size_t)k, "  English subtitle: %s\n", estIng);
+  if (ni > 0) k += snprintf(rel + k, sizeof rel - (size_t)k, "  Shared AI scenes: %d (placed %d, left out %d)\n", ni, niOk, niFora);
   for (int i = 0; i < n && i < 40 && k < (int)sizeof rel - 120; i++) {
     char a[16], d[16]; tempo(a, sizeof a, orig[i].ini_ms); tempo(d, sizeof d, v[i].ini_ms);
     k += snprintf(rel + k, sizeof rel - (size_t)k, "  %s %s -> %s (%s)\n", orig[i].audio ? "word" : "scene", a, d, comoTexto(como[i]));
   }
   pthread_mutex_lock(&trava);
   if (g == geracao && ver == versaoBase) {
-    if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); nItens = n; movido = mov; }
+    if (n > 0) { memcpy(itens, v, sizeof *v * (size_t)n); movido = mov; }
+    if (niOk > 0) memcpy(itens + n, ia, sizeof *ia * (size_t)niOk);
+    if (n > 0 || ni > 0) nItens = n + niOk;
     if (en && local.n && querMudos) { free(mudos); mudos = mu; nMudos = nmu; mu = NULL; }
     rodadas++; memcpy(relato, rel, sizeof rel); memcpy(ultimoRelato, rel, sizeof rel);
   }
@@ -463,7 +496,7 @@ static void disparar(unsigned g) {
 }
 static void dispararAtual(void) {
   pthread_mutex_lock(&trava);
-  unsigned g = geracao; int tem = nBrutos > 0 || (ing && ing->g == geracao);
+  unsigned g = geracao; int tem = nBrutos > 0 || nIa > 0 || (ing && ing->g == geracao);
   pthread_mutex_unlock(&trava);
   if (tem) disparar(g);
 }
@@ -626,6 +659,50 @@ void cleanstream_ingles_url(const char *url) {
   pthread_mutex_lock(&trava); p->g = geracao; pthread_mutex_unlock(&trava);
   snprintf(p->url, sizeof p->url, "%s", url);
   ingDisparar(p);
+}
+
+// === "Nao e cena" numa cena da IA de outras TVs ==============================================
+#ifndef NV_CLEANSTREAM_TESTE
+static int enviarPadrao(const char *url, const char *corpo) {
+  static const char *const cab[] = { "Content-Type: application/json", NULL };
+  RedePedido q; RedeResposta r; memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
+  q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 12000; q.seguir = 1;
+  int ok = rede_pedir(&q, &r), st = ok ? r.status : 0;
+  rede_resposta_limpar(&r);
+  return st;
+}
+static int (*enviar)(const char *, const char *) = enviarPadrao;
+#else
+static int (*enviar)(const char *, const char *);
+#endif
+void cleanstream_definir_envio(int (*f)(const char *, const char *)) { if (f) enviar = f; }
+typedef struct { char url[700], corpo[160]; } PedidoErrada;
+static void *erradaFio(void *arg) {
+  PedidoErrada *p = arg;
+  int st = enviar ? enviar(p->url, p->corpo) : 0;
+  printf("[nuvioclean] AI scene reported as not a scene (HTTP %d)\n", st); fflush(stdout);
+  free(p);
+  return NULL;
+}
+void cleanstream_ia_errada(const CleanItem *it) {
+  if (!it || !it->ia || !clean_ref_id_valido(it->ref_id)) return;
+  PedidoErrada *p = calloc(1, sizeof *p);
+  if (!p) return;
+  pthread_mutex_lock(&trava);
+  int ja = 0;
+  for (int i = 0; i < nIaEnviadas && !ja; i++) ja = !strcmp(iaEnviadas[i].ref, it->ref_id) && iaEnviadas[i].a == it->srv_ini && iaEnviadas[i].b == it->srv_fim;
+  int ok = !ja && base[0] && tituloAtual[0] && nIaEnviadas < 64;
+  if (ok) {
+    memcpy(iaEnviadas[nIaEnviadas].ref, it->ref_id, 17); iaEnviadas[nIaEnviadas].a = it->srv_ini; iaEnviadas[nIaEnviadas].b = it->srv_fim; nIaEnviadas++;
+    char idc[128]; codificar(idc, sizeof idc, tituloAtual);
+    size_t lb = strlen(base);
+    snprintf(p->url, sizeof p->url, "%.*s/api/ai-scenes/%s/wrong", (int)(lb && base[lb - 1] == '/' ? lb - 1 : lb), base, idc);
+    snprintf(p->corpo, sizeof p->corpo, "{\"refId\":\"%s\",\"startMs\":%ld,\"endMs\":%ld}", it->ref_id, it->srv_ini, it->srv_fim);
+  }
+  pthread_mutex_unlock(&trava);
+  if (!ok) { free(p); return; }
+  pthread_t fio;
+  if (pthread_create(&fio, NULL, erradaFio, p) == 0) pthread_detach(fio); else free(p);
 }
 
 void cleanstream_pedir(const char *imdb, int t, int e) {

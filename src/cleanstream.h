@@ -64,6 +64,14 @@ void cleanstream_ingles_url(const char *url);
 void cleanstream_mudos_ligado(int ligado);
 // Os trechos a silenciar da legenda inglesa, ja nos tempos desta copia (ordenados).
 int  cleanstream_mudos_legenda(CleanMudo *out, int max);
+// --- Cenas da IA de outras TVs (aiScenes) ---
+// Vem com a lista; entram em cleanstream_itens (depois dos itens da lista, ia = 1) so depois de
+// uma rodada de posicionamento, nos tempos desta copia: pela impressao digital, senao por
+// quadros, senao como estao quando as duracoes diferem ate 1,5 s; as outras ficam de fora.
+// "Nao e cena": POST /api/ai-scenes/<id>/wrong com os tempos do SERVIDOR, uma vez por cena.
+void cleanstream_ia_errada(const CleanItem *it);
+// Testes: quem faz o POST (status HTTP).
+void cleanstream_definir_envio(int (*f)(const char *url, const char *corpo));
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 

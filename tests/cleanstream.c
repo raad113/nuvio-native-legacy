@@ -396,16 +396,89 @@ static void sem_lista_ainda_silencia(void) {
   free(lista); free(ingCorpo); ingCorpo = NULL; listaOs = NULL; resposta = 200;
 }
 
+// --- shared AI scenes ---
+static int nPosts; static char postUrl[512], postCorpo[512]; static int postLento;
+static int enviarTeste(const char *url, const char *corpo) {
+  if (postLento) usleep(200000);
+  nPosts++; snprintf(postUrl, sizeof postUrl, "%s", url); snprintf(postCorpo, sizeof postCorpo, "%s", corpo);
+  return 200;
+}
+static const char *IA_JSON =
+  "{\"skips\":[{\"startMs\":455374,\"endMs\":459374,\"refId\":\"8250fa053ad5fd8f\"}],\"pending\":[],"
+  "\"aiScenes\":[{\"refId\":\"8250fa053ad5fd8f\",\"startMs\":600000,\"endMs\":610000,\"kind\":\"nudity\"},"
+  "{\"refId\":\"8250fa053ad5fd8f\",\"startMs\":900000,\"endMs\":905000,\"kind\":\"kissing\"}]}";
+static int itensIa(CleanItem *v, int max, int *n) {
+  int e, k = cleanstream_itens(v, max, &e), m = 0;
+  for (int i = 0; i < k; i++) m += v[i].ia;
+  *n = k; return m;
+}
+static void ia_posicionadas(void) {
+  CleanItem v[8]; int e, n;
+  int nf = filmeA(); refId[0] = "8250fa053ad5fd8f"; free(refCorpo[0]); refCorpo[0] = refJson(A, nf);
+  corpoResposta = IA_JSON; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  assert(itensIa(v, 8, &n) == 0);                       // not before a placement round
+  cleanstream_duracao(9000000); enviarLocal(30000);
+  int m = 0;
+  for (int i = 0; i < 300 && (m = itensIa(v, 8, &n)) < 2; i++) usleep(10000);
+  assert(m == 2);
+  for (int i = 0; i < n; i++) if (v[i].ia) { long d = v[i].ini_ms - v[i].srv_ini; assert(d >= 29600 && d <= 30400); }
+  char rel[4096]; cleanstream_relato(rel, sizeof rel); assert(strstr(rel, "Shared AI scenes: 2"));
+}
+static void ia_sem_lugar(void) {
+  CleanItem v[8]; int e, n;
+  const char *j = "{\"skips\":[],\"pending\":[],\"aiScenes\":[{\"refId\":\"0123456789abcdef\",\"startMs\":600000,\"endMs\":610000,\"kind\":\"sex\"}]}";
+  refId[1] = "0123456789abcdef"; free(refCorpo[1]);
+  refCorpo[1] = strdup("{\"durationMs\":9000000,\"cues\":[]}");   // too few lines: no fingerprint, but its length
+  corpoResposta = j; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_duracao(9010000);                         // 10 s apart: left out
+  usleep(500000); assert(itensIa(v, 8, &n) == 0);
+  char rel[4096]; cleanstream_relato(rel, sizeof rel); assert(strstr(rel, "left out 1"));
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  cleanstream_duracao(9001000);                         // 1 s apart: kept as is
+  int m = 0; for (int i = 0; i < 300 && !(m = itensIa(v, 8, &n)); i++) usleep(10000);
+  assert(m == 1 && v[0].ini_ms == 600000);
+  refId[1] = NULL;
+}
+static void ia_errada_uma_vez(void) {
+  CleanItem v[8]; int e, n;
+  ia_posicionadas();
+  itensIa(v, 8, &n);
+  int k = 0; while (!v[k].ia) k++;
+  nPosts = 0;
+  cleanstream_ia_errada(&v[k]); cleanstream_ia_errada(&v[k]);
+  for (int i = 0; i < 100 && nPosts < 1; i++) usleep(10000);
+  usleep(100000);
+  assert(nPosts == 1);
+  { const char *x = "/api/ai-scenes/tt0332452/wrong"; size_t lu = strlen(postUrl), lx = strlen(x); assert(lu > lx && !strcmp(postUrl + lu - lx, x)); }
+  assert(strstr(postCorpo, "\"startMs\":600000") && strstr(postCorpo, "\"endMs\":610000") && strstr(postCorpo, "8250fa053ad5fd8f"));
+}
+static void ia_errada_titulo_novo(void) {
+  CleanItem v[8]; int n;
+  ia_posicionadas();
+  itensIa(v, 8, &n);
+  int k = 0; while (!v[k].ia) k++;
+  nPosts = 0; postLento = 1;
+  cleanstream_ia_errada(&v[k]);
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; cleanstream_pedir("tt0000777", 0, 0);
+  usleep(400000);
+  assert(nPosts <= 1 && (!nPosts || strstr(postUrl, "tt0332452")));
+  postLento = 0;
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
   cleanstream_definir_buscador(buscar);
   cleanstream_definir_leitor(lerTeste);
+  cleanstream_definir_envio(enviarTeste);
   cleanstream_definir_base("https://srv.example");
   cleanstream_definir_intervalo_ms(50);
   url(); carrega_salva_e_offline(); resposta_atrasada_descartada(); salvamentos_juntos(); ligado();
   refs_e_local(); local_titulo_velho(); ref_404(); aprendido_fica(); nova_copia(); muitas_impressoes(); relato_fica();
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
-  printf("ok: cleanstream (17 tests)\n");
+  ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo();
+  printf("ok: cleanstream (21 tests)\n");
   return 0;
 }
