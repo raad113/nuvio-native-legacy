@@ -45,6 +45,10 @@ typedef struct {
   int otimoKbps, maximoKbps, amostras, sustentadoKbps;
   int origem; // StreamfitOrigem; NENHUMA unless a host window was used
   uint64_t idadeMs;
+  // Nuvio Clean Legacy: 1 when the URL's own host was never measured and the newest fresh window
+  // of this network was used instead (resolver links such as AIOStreams redirect to a debrid host,
+  // so their own host never has a window; owner, 18/12/2026: a 36 Mbps remux on a ~30 Mbps line).
+  int outroHost;
 } StreamfitResultado;
 
 // Opaque per-device/network epoch from the caller. 0 = unknown. A change

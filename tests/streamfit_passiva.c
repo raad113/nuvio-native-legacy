@@ -50,9 +50,11 @@ static void ingestion(void) {
   CHECK(classify("https://cdn.invalid/m.mkv", 5000).origem == SF_ORIGEM_DIAGNOSTICO);
   CHECK(streamfitpassiva_receber(1, 5, "https://cdn.invalid", v8, 8, NOW + 2) == 8);
   CHECK(classify("https://cdn.invalid/m.mkv", 5000).origem == SF_ORIGEM_PASSIVA);
-  // Resolver-only source: its URL host was never measured; it stays unknown.
+  // Resolver-only source (AIOStreams): its URL host is never measured, so it borrows the newest
+  // window of this network (Nuvio Clean Legacy, 18/12/2026).
   r = classify("https://resolver.invalid/resolve/realdebrid/abc/1", 1000);
-  CHECK(r.classe == SF_DESCONHECIDA && r.razao == SF_SEM_MEDIDA && r.origem == SF_ORIGEM_NENHUMA);
+  CHECK(r.classe == SF_ADEQUADA && r.razao == SF_BITRATE_ESTIMADO && r.outroHost && r.origem == SF_ORIGEM_PASSIVA);
+  CHECK(classify("https://resolver.invalid/resolve/realdebrid/abc/1", 7000).classe == SF_PESADA);
   // Generation switch (new source / player closed) makes the old one stale.
   streamfitpassiva_permitir(6);
   CHECK(!streamfitpassiva_receber(1, 5, "https://cdn.invalid", v8, 8, NOW + 3));

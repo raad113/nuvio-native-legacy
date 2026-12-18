@@ -1335,6 +1335,12 @@ static int tocarFonteGuardada(void) {
   if (!alvo[0] || !fontevolta_pegar(alvo, sessao_usuario(), perfis_ativo(), SDL_GetTicks(), &s))
     return 0;
   if (!stream_filtro_permite(&s)) return 0;
+  // Nuvio Clean Legacy (dono, 18/12/2026): o link guardado pesado demais para a conexao nao volta
+  // sozinho; a busca normal escolhe uma copia que cabe.
+  if (stream_pesada_para_rede(&s, alvo)) {
+    printf("[voltafonte] guardada de lado: pesada demais para esta conexao\n");
+    return 0;
+  }
   if (fontesmortas_idade(&s) >= 0) {
     fontevolta_esquecer_alvo(alvo, sessao_usuario(), perfis_ativo(), "fonte falhou antes");
     return 0;

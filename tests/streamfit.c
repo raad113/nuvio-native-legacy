@@ -35,8 +35,11 @@ static void evidence(void) {
   CHECK(classificar("https://media.invalid/other",bytes(15000),7200)==SF_ADEQUADA);
   CHECK(r.necessarioKbps==15000 && r.otimoKbps==15000 && r.maximoKbps==18000 && r.idadeMs==1000);
   CHECK(classificar("https://media.invalid/a",bytes(15001),7200)==SF_PESADA);
-  CHECK(classificar("https://cdn.invalid/a",bytes(15001),7200)==SF_DESCONHECIDA && r.razao==SF_SEM_MEDIDA);
-  CHECK(classificar("https://media.invalid:8443/a",bytes(15001),7200)==SF_DESCONHECIDA);
+  // Nuvio Clean Legacy: a host never measured borrows the newest fresh window of this network.
+  CHECK(classificar("https://cdn.invalid/a",bytes(15001),7200)==SF_PESADA && r.outroHost && r.otimoKbps==15000);
+  CHECK(classificar("https://cdn.invalid/a",bytes(15000),7200)==SF_ADEQUADA && r.outroHost);
+  CHECK(classificar("https://media.invalid/a",bytes(15000),7200)==SF_ADEQUADA && !r.outroHost);
+  CHECK(classificar("https://media.invalid:8443/a",bytes(15001),7200)==SF_PESADA && r.outroHost);
   CHECK(classificar("https://media.invalid/a",0,7200)==SF_DESCONHECIDA && r.razao==SF_SEM_TAMANHO);
   CHECK(classificar("https://media.invalid/a",UINT64_MAX,7200)==SF_DESCONHECIDA);
   CHECK(classificar("https://media.invalid/a",bytes(5000),0)==SF_DESCONHECIDA && r.razao==SF_SEM_DURACAO);
@@ -77,7 +80,7 @@ static void evidence(void) {
     CHECK(streamfit_diagnostico(1,host,fast,8,NOW+STREAMFIT_IDADE_MS+100+k)==8);
   }
   streamfit_foto(&foto,NOW+STREAMFIT_IDADE_MS+200);CHECK(foto.n==STREAMFIT_HOSTS_MAX);
-  CHECK(classificar("https://age.invalid/a",bytes(5000),7200)==SF_DESCONHECIDA);
+  CHECK(classificar("https://age.invalid/a",bytes(5000),7200)==SF_ADEQUADA && r.outroHost); // evicted: borrows the newest
   streamfit_rede(0);streamfit_foto(&foto,NOW);CHECK(foto.n==0 && foto.rede==0);
 }
 

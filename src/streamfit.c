@@ -141,18 +141,27 @@ StreamfitClasse streamfit_classificar(const StreamfitFoto *foto, const char *url
   r.razao = SF_SEM_HOST;
   if (vazao_url_aviso(url) || !hostDe(url, host)) goto fim;
   r.razao = SF_SEM_MEDIDA;
-  for (int i = 0; i < foto->n && i < STREAMFIT_HOSTS_MAX; i++) {
-    const StreamfitHost *h = &foto->hosts[i];
-    if (strcmp(h->host, host)) continue;
+  {
+    // The URL's own host first; without one, the newest fresh window of this network (same
+    // connection: the network epoch changes when it does).
+    int achou = -1, outro = -1;
+    for (int i = 0; i < foto->n && i < STREAMFIT_HOSTS_MAX; i++) {
+      const StreamfitHost *h = &foto->hosts[i];
+      if (!strcmp(h->host, host)) { achou = i; break; }
+      if (h->amostras >= 5 && h->medidaMs <= foto->agoraMs && foto->agoraMs - h->medidaMs <= STREAMFIT_IDADE_MS &&
+          (outro < 0 || h->medidaMs > foto->hosts[outro].medidaMs)) outro = i;
+    }
+    if (achou < 0 && outro >= 0) { achou = outro; r.outroHost = 1; }
+    if (achou < 0) goto fim;
+    const StreamfitHost *h = &foto->hosts[achou];
     if (h->amostras < 5 || h->medidaMs > foto->agoraMs ||
-        foto->agoraMs - h->medidaMs > STREAMFIT_IDADE_MS) goto fim;
+        foto->agoraMs - h->medidaMs > STREAMFIT_IDADE_MS) { r.outroHost = 0; goto fim; }
     r.necessarioKbps = (double)bytes * 8.0 / segundos / 1000.0;
     r.otimoKbps = h->otimoKbps; r.maximoKbps = h->maximoKbps;
     r.amostras = h->amostras; r.idadeMs = foto->agoraMs - h->medidaMs;
     r.sustentadoKbps = h->sustentadoKbps; r.origem = h->origem;
     r.razao = SF_BITRATE_ESTIMADO;
     r.classe = r.necessarioKbps <= r.otimoKbps ? SF_ADEQUADA : SF_PESADA;
-    break;
   }
 fim:
   if (out) *out = r;

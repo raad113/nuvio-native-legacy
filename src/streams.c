@@ -1521,6 +1521,8 @@ static int pendenteRankCb(const char *nome, int plugin, void *u) {
   return fonteregra_ordem_rank(nome);
 }
 int  stream_cabe_no_teto(const Stream *s) { return s ? cabeNoTeto(s) : 1; }
+// Nuvio Clean Legacy: 1 quando a fonte foi medida como pesada demais para esta conexao.
+int  stream_pesada_para_rede(const Stream *s, const char *alvo) { return s ? fitPesadaAutoAlvo(s, alvo) : 0; }
 // O add-on `nome` pode dar fonte ao automatico ("Fontes do auto-play")? Para
 // app.c so esperar pela fonte lembrada quando ela poderia ser escolhida.
 int  stream_addon_no_escopo(const char *nome) {
@@ -2081,8 +2083,9 @@ static void logarEscolha(int escolhida, int pref, int modoPrimeira) {
   if (vice >= 0) faixaPontos(&lista[vice], b, sizeof b);
   r = fitAutoResultado(w);
   if (r.razao == SF_BITRATE_ESTIMADO)
-    snprintf(fit, sizeof fit, "%s need=%.0fkbps budget=%dkbps (%d samples)",
-             r.classe == SF_PESADA ? "heavy" : "fits", r.necessarioKbps, r.otimoKbps, r.amostras);
+    snprintf(fit, sizeof fit, "%s need=%.0fkbps budget=%dkbps (%d samples%s)",
+             r.classe == SF_PESADA ? "heavy" : "fits", r.necessarioKbps, r.otimoKbps, r.amostras,
+             r.outroHost ? ", this network's newest reading" : "");
   else
     snprintf(fit, sizeof fit, "unknown (%s, quality not downgraded)",
              r.razao == SF_SEM_REDE ? "no network epoch" : r.razao == SF_SEM_TAMANHO ? "no exact size" :
@@ -2685,7 +2688,12 @@ int stream_primeira_boa_sessao(int tentativas, uint64_t sessao) {
       // A lembrada entra na frente da fila, mas nunca fora do escopo: plugin
       // escolhido a mao num dia nao toca sozinho com "so add-ons" (bloqueador
       // 2.0.3).
-      if (!ordemDoAddon() && i == pref && fonteregra_no_escopo(&cfgEscopo, ehPlugin(&lista[i]))) posPref = q;
+      // Nuvio Clean Legacy (dono, 18/12/2026): a lembrada medida como pesada demais para a conexao
+      // nao vai na frente (um remux de 36 Mbps numa linha de ~30 parava a cada pulo de cena).
+      if (!ordemDoAddon() && i == pref && fonteregra_no_escopo(&cfgEscopo, ehPlugin(&lista[i]))) {
+        if (fitPesadaAutoAlvo(&lista[i], NULL)) printf("[fonte] lembrada de lado: pesada demais para esta conexao\n");
+        else posPref = q;
+      }
       pts[q] = pontos(&lista[i]);
       acima[q] = (unsigned char)acimaDoTetoAuto(&lista[i]);
       int mot = motivoForaDoAuto(i, &c.filtro);
@@ -2860,7 +2868,7 @@ int stream_auto_pode_decidir(int preferida, int prefPendente, int prazoPassou, i
   }
   for (q = 0; q < total; q++) {
     int i = ORD(q);
-    if (i == preferida) posPref = q;
+    if (i == preferida && !fitPesadaAutoAlvo(&lista[i], NULL)) posPref = q;   // pesada: nao na frente
     pts[q] = pontos(&lista[i]);
     acima[q] = (unsigned char)acimaDoTetoAuto(&lista[i]);
     excl[q] = (unsigned char)foraDoAuto(i);

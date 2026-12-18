@@ -396,6 +396,8 @@ void stream_definir_decoder4k(int hevc, int avc, int vp9, int av1);
 // (EAC3/AC4 sem suporte) nao bloqueiam codecs de video.
 void stream_automatico_erro_decoder(int indice, int codigo, int renderer);
 int  stream_cabe_no_teto(const Stream *s);
+// Nuvio Clean Legacy: 1 quando a fonte foi medida como pesada demais para esta conexao (StreamFit).
+int  stream_pesada_para_rede(const Stream *s, const char *alvo);
 
 // TORRENT SEM URL ESCOLHIDO A DEDO NA FOLHA. A escolha manual chamava
 // player_definir_fonte(s->url) com a url VAZIA — e player_definir_fonte volta

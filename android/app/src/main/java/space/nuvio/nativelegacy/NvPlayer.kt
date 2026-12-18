@@ -384,6 +384,9 @@ object NvPlayer {
     private const val PREPARO_MAX_US = 5_000_000L
     private const val PREPARO_ESPERA_MS = 30_000L
 
+    @Volatile private var arranqueRapidoAte = 0L
+    private const val ARRANQUE_RAPIDO_US = 1_000_000L
+
     private class CargaPlayer(val minMs: Int, maxMs: Int, val bytes: Int, preparando: Boolean) :
         DefaultLoadControl(DefaultAllocator(true, C.DEFAULT_BUFFER_SEGMENT_SIZE),
             minMs, maxMs, 2_500, 5_000, bytes, false, 0, false) {
@@ -412,9 +415,18 @@ object NvPlayer {
         override fun shouldContinueLoading(parameters: LoadControl.Parameters): Boolean =
             if (adotada) super.shouldContinueLoading(parameters)
             else parameters.bufferedDurationUs < PREPARO_MAX_US && allocator.totalBytesAllocated < tetoPreparo
-        override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean =
-            if (adotada) super.shouldStartPlayback(parameters)
-            else parameters.bufferedDurationUs >= 2_500_000L || allocator.totalBytesAllocated >= tetoPreparo
+        override fun shouldStartPlayback(parameters: LoadControl.Parameters): Boolean {
+            if (!adotada) return parameters.bufferedDurationUs >= 2_500_000L || allocator.totalBytesAllocated >= tetoPreparo
+            // Nuvio Clean Legacy (dono, 18/12/2026: "voltar ao filme depois de pular demora"): logo
+            // depois do pulo de uma cena, volta a tocar com 1 s carregado em vez de 2,5 s. Vale so
+            // para o primeiro arranque depois do pulo (e por 15 s no maximo).
+            if (android.os.SystemClock.elapsedRealtime() < arranqueRapidoAte &&
+                parameters.bufferedDurationUs >= ARRANQUE_RAPIDO_US) {
+                arranqueRapidoAte = 0L
+                return true
+            }
+            return super.shouldStartPlayback(parameters)
+        }
     }
 
     // Adoption keeps the samples already buffered. At its next progressive
@@ -1130,6 +1142,7 @@ object NvPlayer {
             if (pedido == pedidos.get()) {
                 val p = player ?: return@post
                 relatarAudio(sessao, "seek rapido alvoMs=$ms")
+                arranqueRapidoAte = android.os.SystemClock.elapsedRealtime() + 15_000L
                 p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.NEXT_SYNC)
                 p.seekTo(ms.coerceAtLeast(0).toLong())
                 p.setSeekParameters(androidx.media3.exoplayer.SeekParameters.DEFAULT)
