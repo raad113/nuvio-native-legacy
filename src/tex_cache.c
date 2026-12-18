@@ -2505,7 +2505,12 @@ SDL_Surface *tex_reduzir(SDL_Surface *src, int lw, int lh) {
   SDL_Surface *dst;
   int sw = src->w, sh = src->h;
   if (lw <= 0 || lh <= 0 || sw <= 0 || sh <= 0) return NULL;
-  if (sw <= 2 * lw && sh <= 2 * lh && !SDL_ISPIXELFORMAT_INDEXED(src->format->format))
+  // Nuvio Clean Legacy (dono, 18/12/2026: o texto das capas do Discover, WebP parado de 916 px
+  // reduzido a 544, saia quebrado): entre 1,4x e 2x a bilinear pula pixels e o traco fino das
+  // letras some em pedacos; ali vai a media de area. A bilinear fica ate 1,4x e no 2x exato (a
+  // piramide: as quatro amostras sao a celula inteira, a mesma media).
+  int doisExato = (sw == 2 * lw || sw == 2 * lw + 1) && (sh == 2 * lh || sh == 2 * lh + 1);
+  if (((sw * 5 <= lw * 7 && sh * 5 <= lh * 7) || doisExato) && !SDL_ISPIXELFORMAT_INDEXED(src->format->format))
     return reduzirBilinear(src, lw, lh);
   if (SDL_ISPIXELFORMAT_INDEXED(src->format->format)) {
     // SDL_ConvertPixels nao carrega a paleta. Imagem indexada e PNG pequeno
