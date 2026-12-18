@@ -157,6 +157,17 @@ static const Cap CAP[N20_NCAP] = {
       { "Teclado novo, com QR para digitar no celular", 0, 0, 0 } },
     { "Índice com prévia", "Memória e avançado", NULL },
     "Ajustes mais curtos, com prévia e Guia de uso." },
+  // Nuvio Clean Legacy (dono, 18/12/2026): o que o Nuvio Clean faz, no guia. Ultimo no vetor (os
+  // indices dos outros ficam), mas o primeiro capitulo mostrado (montarLista).
+  { 2, "aj_shield-check", "Nuvio Clean", 1, 0, "08.jpg",
+    { { "Cenas de beijo, nudez e sexo são <b>puladas</b> ou <b>cobertas</b> com a arte do filme desfocada; o filme segue por baixo.", 0, 0, 0 },
+      { "Palavrões: <b>desligado de fábrica</b> nos perfis adultos. Ligue em <b>Ajustes</b> ou no botão de alto-falante do player, só para um filme. Perfis infantis silenciam sempre.", 0, 0, 0 },
+      { "Faltou uma cena? <b>Segure OK</b> para marcar, aperte OK no fim e escolha o tipo.", 0, 0, 0 } },
+    { { "Cartão Pular · Não pular nos perfis adultos", 0, 0, 0 }, { "Cenas da IA de outras TVs, cobertas", 0, 0, 0 },
+      { "Tempos alinhados com a sua versão do filme", 0, 0, 0 }, { "Legenda em inglês baixada para silenciar e alinhar", 0, 0, 0 },
+      { "IA nesta TV: acha as cenas sozinha", "Em breve", TG_AMARELO, DA }, { "Linha de status da IA no player", "Em breve", TG_AMARELO, DA } },
+    { "Cena coberta", "Botão de palavrões", "Marcando uma cena" },
+    "Cenas puladas ou cobertas, palavrões no botão, marcar com OK." },
 };
 
 // ------------------------------------------------------------------ estado
@@ -1026,9 +1037,43 @@ static void cenaAjustes(int s) {
   }
 }
 
+// Nuvio Clean: a cena coberta (cobertura C), o botao de palavroes e uma marcacao em curso
+static void cenaNuvioClean(int s) {
+  img("08.jpg", (GfxRect){ 0, 0, 1280, 720 }, 0, 1);
+  if (s == 0) {
+    gfx_cor((GfxRect){ 0, 0, 1280, 720 }, 0, 0.02f, 0.03f, 0.05f, 0.82f);
+    { TxtLinha t = txt(TXT_G26B, "Uma cena de beijo · volta em 12 s"); txt_desenhar_alpha(t, 640 - t.w * 0.5f, 300, 1); }
+    { TxtLinha t = txt(TXT_G26B, "— Fique aqui. Eu já volto."); txt_desenhar_alpha(t, 640 - t.w * 0.5f, 620, 0.95f); }
+    { float x = 1280 - 34 - 470, y = 520; sTxt(TXT_G18M, "Escondida", x, y + 12, 0.9f); x += 112;
+      x += sChip("\xe2\x9c\x97 Não é cena", x, y, 42, 1, TXT_G18M) + 10; sChip("\xc3\x97", x, y, 42, 2, TXT_G18M); }
+  } else if (s == 1) {
+    sVeu((GfxRect){ 0, 720 * 0.6f, 1280, 720 * 0.4f + 1 }, 0, 0.85f);
+    { static const char *const IC[5] = { "pl_play-f", "pl_captions", "pl_audio-lines", "pl_layers", "pl_volume-x" };
+      float x = 60, y = 600, d = 56;
+      for (int i = 0; i < 5; i++) {
+        GfxRect r = { x, y, i == 4 ? 300.0f : d, d };
+        if (i == 4) { pilulaAc(r, 1); gfx_icone((GfxRect){ x + 14, y + 13, 30, 30 }, IC[i], 0.96f, 0.69f, 0.25f, 1);
+          { TxtLinha t = txtT(TXT_G18M, "Palavrões liberados"); txtMeio(t, x + 56, y, d, 1); } }
+        else { neutro(r, d * 0.5f, 0.10f, 1); icone(IC[i], (GfxRect){ x + 13, y + 13, 30, 30 }, 1); }
+        x += r.w + 12;
+      } }
+    { TxtLinha t = txt(TXT_G18R, "Silenciar palavrões desligado neste filme");
+      GfxRect p = { 640 - (t.w + 60) * 0.5f, 40, t.w + 60, 48 }; sIlha(p, 24); txtMeio(t, p.x + 30, p.y, 48, 1); }
+  } else {
+    { TxtLinha t = txt(TXT_G21B, "● Marcando 0:07"); GfxRect p = { 40, 40, t.w + 40, 54 };
+      gfx_cor(p, 0.5f, 0.78f, 0.12f, 0.12f, 0.92f); txtMeio(t, p.x + 20, p.y, 54, 1); }
+    sVeu((GfxRect){ 0, 720 * 0.62f, 1280, 720 * 0.38f + 1 }, 0, 0.8f);
+    { TxtLinha q = txt(TXT_G21B, "Que cena era?"); txt_desenhar_alpha(q, 640 - q.w * 0.5f, 540, 1); }
+    { static const char *const OP[6] = { "Beijo · 8", "Nudez", "Sexo", "Violência", "Palavrão", "Cancelar" };
+      float w = 0; for (int i = 0; i < 6; i++) w += txt(TXT_G18M, OP[i]).w + 36 + (i ? 10 : 0);
+      float x = 640 - w * 0.5f;
+      for (int i = 0; i < 6; i++) x += sChip(OP[i], x, 590, 42, i == 0 ? 1 : 2, TXT_G18M) + 10; }
+  }
+}
+
 typedef void (*CenaFn)(int s);
 static const CenaFn CENA[N20_NCAP] = { cenaVisual, cenaDescanso, cenaHome, cenaTitulo, cenaPlayer, cenaFontes,
-                                      cenaSocial, cenaPerfis, cenaServidores, cenaPlugins, cenaAjustes };
+                                      cenaSocial, cenaPerfis, cenaServidores, cenaPlugins, cenaAjustes, cenaNuvioClean };
 static int nEst(int c) { return CAP[c].st[2] ? 3 : 2; }
 
 // ------------------------------------------------------------------ a lista
@@ -1036,7 +1081,8 @@ static void montarLista(void) {
   int c, cur = idx >= 0 && idx < nLista ? lista[idx] : N20_HERO;
   nLista = 0;
   lista[nLista++] = N20_HERO;
-  for (c = 0; c < N20_NCAP; c++) if (!essencial || CAP[c].ess) lista[nLista++] = c;
+  lista[nLista++] = N20_NCAP - 1;   // Nuvio Clean Legacy: o capitulo Nuvio Clean primeiro
+  for (c = 0; c < N20_NCAP - 1; c++) if (!essencial || CAP[c].ess) lista[nLista++] = c;
   lista[nLista++] = N20_RESUMO;
   lista[nLista++] = N20_FIM;
   for (idx = 0; idx < nLista; idx++) if (lista[idx] == cur) return;

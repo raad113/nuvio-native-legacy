@@ -62,7 +62,7 @@ static void regras(void) {
   assert(novidades20_aberto());
   assert(existe(N20_ARQ) && existe(NF_ARQ_180));
   // Guia completo: hero + 11 capitulos + resumo + fim.
-  assert(novidades20_telas() == 14 && novidades20_tela_tipo(0) == N20_HERO);
+  assert(novidades20_telas() == 15 && novidades20_tela_tipo(0) == N20_HERO && novidades20_tela_tipo(1) == N20_NCAP - 1);
   assert(novidades20_tela_tipo(12) == N20_RESUMO && novidades20_tela_tipo(13) == N20_FIM);
   // Hero: cima/baixo trocam o botao (com volta).
   assert(novidades20_foco() == 0);
@@ -71,7 +71,7 @@ static void regras(void) {
   tecla(SDLK_DOWN); assert(novidades20_foco() == 0);
   // "Só o que muda pra mim": esconde Servidores e Plugins/P2P.
   tecla(SDLK_DOWN); tecla(SDLK_RETURN);
-  assert(novidades20_essencial() && novidades20_telas() == 12 && novidades20_tela() == 1);
+  assert(novidades20_essencial() && novidades20_telas() == 13 && novidades20_tela() == 1);
   for (i = 0; i < novidades20_telas(); i++) {
     int t = novidades20_tela_tipo(i);
     assert(t != 8 && t != 9);
