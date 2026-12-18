@@ -237,7 +237,11 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 // IDs estaveis: a ordem visual e de navegacao vem de transporteAcoes.
 // Na serie, Anterior/Proximo ficam ao lado do Play; o restante conserva a ordem.
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
-       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE, PLR_NBTNS };
+       PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
+       PLR_MUDO,   // Nuvio Clean Legacy: palavroes silenciados (sim/nao) neste filme, perfis adultos
+       PLR_NBTNS };
+static int cleanBotaoMudo(void);     // a secao NUVIO CLEAN diz se o botao aparece
+static int cleanMudoDesligado;       // o botao desligou o silenciar neste titulo
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -3380,6 +3384,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_AUDIO, 1};
   a[n++] = (PlrAcao){PLR_ASPECTO, 1};
   a[n++] = (PlrAcao){PLR_FONTES, 1};
+  if (cleanBotaoMudo()) a[n++] = (PlrAcao){PLR_MUDO, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
   return n;
@@ -4246,6 +4251,11 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_AUDIO: pedFaixas = 1; break;
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
+    case PLR_MUDO:
+      cleanMudoDesligado = !cleanMudoDesligado;
+      player_toast(i18n(cleanMudoDesligado ? "Silenciar palavrões desligado neste filme" : "Silenciar palavrões ligado"), 2500u);
+      printf("[nuvioclean] muting switched %s with the mute button\n", cleanMudoDesligado ? "off" : "on"); fflush(stdout);
+      break;
     case PLR_EPISODIOS:
       if (ehCanal()) pedGuia = 1;
       else if (epE > 0) episodios_abrir(idxAtual(), epT, epE);
@@ -5369,6 +5379,7 @@ static const char *iconeBotao(int i) {
     case PLR_PROXIMO:   return "pl_chevron-right";
     case PLR_REINICIAR: return "pl_rotate-ccw";
     case PLR_NESTE:     return "pl_users";
+    case PLR_MUDO:      return cleanMudoDesligado ? "pl_volume-x" : "pl_volume-2";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
   }
 }
@@ -5382,6 +5393,7 @@ static const char *rotuloBotao(int i) {
     case PLR_PROXIMO:   return "Próximo episódio";
     case PLR_REINICIAR: return "Assistir do começo";
     case PLR_NESTE:     return "Neste episódio";
+    case PLR_MUDO:      return cleanMudoDesligado ? "Palavrões liberados" : "Silenciar palavrões";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
   }
 }
@@ -5923,7 +5935,7 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   if (!strcmp(chave, cleanChave)) return;
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
-  cleanMudosLimpar(); cleanInglesPedido = 0;
+  cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoDesligado = 0;
   snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb ? imdb : ""); cleanT = t; cleanE = e;
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
@@ -6245,6 +6257,10 @@ static void cleanDesenharCobertura(void) {
   txt_desenhar(t, (NV_TELA_W - (float)t.w) * 0.5f, NV_TELA_H * 0.42f);
 }
 
+static int cleanBotaoMudo(void) {
+  return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal();
+}
+
 static void cleanQuadro(void) {
   if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
@@ -6272,7 +6288,7 @@ static void cleanQuadro(void) {
   // Stage 2b: os palavroes das legendas valem mesmo sem nenhum item da lista
   cleanstream_mudos_ligado(ajustes_legenda_mudo());
   if (SDL_GetTicks() - cleanMudosIngEm > 1000u) { cleanMudosIngEm = SDL_GetTicks(); cleanNIng = cleanstream_mudos_legenda(cleanMudosIng, CLEAN_MUDOS_MAX); }
-  int mudoLeg = ajustes_legenda_mudo() &&
+  int mudoLeg = !cleanMudoDesligado && ajustes_legenda_mudo() &&
     (clean_mudo_em(cleanMudosEmb, cleanNEmb, pos, 250) || clean_mudo_em(cleanMudosTela, cleanNTela, pos, 250) ||
      clean_mudo_em(cleanMudosIng, cleanNIng, pos, 250));
   if (cleanN <= 0) {
@@ -6291,7 +6307,7 @@ static void cleanQuadro(void) {
       if (!cleanNotou && mov >= 1000) { cleanNotou = 1; player_toast(i18n("Tempos dos pulos alinhados com esta versão do filme"), 3500u); }
     } }
   // Palavras: mudo enquanto tocam
-  int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc) || mudoLeg;
+  int mudo = (!cleanMudoDesligado && clean_mudo_ativo(cleanItens, cleanN, pos, esc)) || mudoLeg;
   if (mudo != cleanMudo) cleanSom(mudo);
   else if (mudo && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
   // Cobertura C das cenas da IA de outras TVs
@@ -7820,6 +7836,9 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       { float tamanho = toque ? 64.0f / gfx_escala_ui() : 30.0f;
         float ix = transporteCurto ? r.x + (diametro - tamanho) * 0.5f :
           x + (PLR_BTN_D - 30.0f) * 0.5f + (22.0f - (PLR_BTN_D - 30.0f) * 0.5f) * f;
+        if (i == PLR_MUDO && cleanMudoDesligado)   // desligado: ambar, como no Nuvio Clean
+          gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, 0.96f, 0.69f, 0.25f, alpha * 0.96f);
+        else
         gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
         if (!transporteCurto && f > 0.05f) {
           TxtLinha l = txt_linha(TXT_G21B, rot, tinta, tinta, tinta, 255);
