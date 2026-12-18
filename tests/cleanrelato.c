@@ -83,6 +83,7 @@ static void linhas_chave(void) {
   while (k < n) k += (size_t)sprintf(log + k, "[player] filler line number %zu\n", k);
   char *j = cleanrelato_corpo("error", "v", "p", NULL, log);
   assert(strstr(j, "[desc] addon Arab Cinemeta: manifesto HTTP 403") && strstr(j, "[addons] Arab Cinemeta off"));
+  { char ult[64]; snprintf(ult, sizeof ult, "[player] filler line number"); assert(strstr(j, ult)); }   // the recent ones too
   assert(strlen(j) < CLEANRELATO_MAX_TEXTO * 11 / 10);
   free(j); free(log);
 }

@@ -43,26 +43,43 @@ static int chave(const char *l) {
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }
+// As linhas-chave guardam o COMECO da sessao (addons, fileiras: ate metade) e o mais RECENTE
+// (o filme e a fonte: a outra metade, as mais novas). So o fim, o filme enchia tudo e os
+// addons saiam; so o comeco, o filme nao entrava.
+static void juntaChave(char *buf, size_t *k, size_t cap, const char *l, size_t n, int rolar) {
+  if (n >= cap - 1) return;
+  if (!rolar && *k + n >= cap - 1) return;
+  while (rolar && *k + n >= cap - 1) {
+    char *nl = strchr(buf, '\n'); size_t tira = nl ? (size_t)(nl - buf + 1) : *k;
+    memmove(buf, buf + tira, *k - tira + 1); *k -= tira;
+  }
+  memcpy(buf + *k, l, n); *k += n; buf[*k] = 0;
+  if (buf[*k - 1] != '\n') { buf[(*k)++] = '\n'; buf[*k] = 0; }
+}
 static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch) {
-  size_t n = strlen(t), kc = 0; char *o = malloc(n + 1), *w = o;
+  size_t n = strlen(t), k1 = 0, k2 = 0, meio = nch / 2; char *o = malloc(n + 1), *w = o;
+  char *fim = nch > 2 ? malloc(meio) : NULL;
   *fora = 0;
   if (nch) chaves[0] = 0;
-  if (!o) return NULL;
+  if (fim) fim[0] = 0;
+  if (!o) { free(fim); return NULL; }
   for (const char *l = t; *l; ) {
     const char *f = strchr(l, '\n'); size_t k = f ? (size_t)(f - l + 1) : strlen(l);
     if (medicao(l)) (*fora)++;
     else {
       memcpy(w, l, k); w += k;
-      if (chave(l) && nch > 1 && k < nch - 1) {
-        // cabe sempre a mais nova: as mais velhas saem pela frente
-        while (kc + k >= nch - 1) { char *nl = strchr(chaves, '\n'); size_t tira = nl ? (size_t)(nl - chaves + 1) : kc; memmove(chaves, chaves + tira, kc - tira + 1); kc -= tira; }
-        memcpy(chaves + kc, l, k); kc += k; chaves[kc] = 0;
-        if (!f) { chaves[kc++] = '\n'; chaves[kc] = 0; }
+      if (chave(l) && fim) {
+        if (k1 + k < meio - 1) juntaChave(chaves, &k1, meio, l, k, 0);
+        else juntaChave(fim, &k2, meio, l, k, 1);
       }
     }
     l += k;
   }
   *w = 0;
+  if (fim) {
+    if (k2) { size_t u = strlen(chaves); snprintf(chaves + u, nch - u, "%s%s", k1 ? "...\n" : "", fim); }
+    free(fim);
+  }
   return o;
 }
 
