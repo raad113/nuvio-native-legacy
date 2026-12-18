@@ -2,6 +2,7 @@
 #include "cleanregras.h"
 #include "js.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -45,6 +46,7 @@ static int lerLista(const char *j, const char *chave, int confirmada, CleanItem 
     char ref[24] = "";
     js_texto(p, f, "refId", ref, sizeof ref);
     if (clean_ref_id_valido(ref)) memcpy(c.ref_id, ref, 17);
+    c.srv_ini = c.ini_ms; c.srv_fim = c.fim_ms;
     out[n++] = c;
   }
   return n;
@@ -82,8 +84,11 @@ double clean_escala(double dur_copia_s, double dur_marcada_s) {
 
 static long em(long ms, double escala) { return escala == 1.0 ? ms : lround((double)ms * escala); }
 
+static int iaPula(const CleanItem *c) { return !strcmp(c->categoria, "kissing") || !strcmp(c->categoria, "sex"); }
 static int conta(const CleanItem *c, int infantil) {
   if (c->audio) return 0;
+  // IA de outras TVs: so o perfil infantil pula, e so beijo e sexo (a nudez e coberta)
+  if (c->ia) return infantil && iaPula(c);
   return infantil ? (c->confirmada || c->criancas) : !c->disputada;
 }
 
@@ -113,6 +118,38 @@ int clean_cena_ativa(const CleanItem *v, int n, long pos_ms, double escala, int 
   if (destino <= pos_ms) return -1;
   if (destino_ms) *destino_ms = destino;
   return achou;
+}
+
+int clean_ia_extrair(const char *json, CleanItem *out, int max) {
+  int n = 0;
+  if (!json || !out) return 0;
+  for (const char *p = js_array(json, NULL, "aiScenes"); p && n < max; p = js_prox(js_fim(p))) {
+    const char *f = js_fim(p);
+    if (!f || *p != '{') continue;
+    double a = js_num(p, f, "startMs", -1), b = js_num(p, f, "endMs", -1);
+    char ref[24] = "", kind[16] = "";
+    js_texto(p, f, "refId", ref, sizeof ref); js_texto(p, f, "kind", kind, sizeof kind);
+    if (a < 0 || b <= a || !clean_ref_id_valido(ref)) continue;
+    if (strcmp(kind, "kissing") && strcmp(kind, "nudity") && strcmp(kind, "sex")) continue;
+    CleanItem c; memset(&c, 0, sizeof c);
+    c.ini_ms = c.srv_ini = (long)a; c.fim_ms = c.srv_fim = (long)b; c.ia = 1; c.criancas = 1;
+    memcpy(c.ref_id, ref, 17); snprintf(c.categoria, sizeof c.categoria, "%s", kind);
+    out[n++] = c;
+  }
+  qsort(out, (size_t)n, sizeof *out, porInicio);
+  return n;
+}
+
+int clean_coberta(const CleanItem *v, int n, long pos_ms, int infantil, const unsigned char *dispensada, long *fim_ms) {
+  long d;
+  if (clean_cena_ativa(v, n, pos_ms, 1.0, infantil, 0, &d) >= 0) return -1;   // o pulo/cartao ganha
+  for (int i = 0; i < n; i++) {
+    if (!v[i].ia || (dispensada && dispensada[i])) continue;
+    if (infantil && strcmp(v[i].categoria, "nudity")) continue;
+    long a = v[i].ini_ms - CLEAN_MARGEM_MS, b = v[i].fim_ms + CLEAN_MARGEM_MS - CLEAN_MARGEM_FIM_MS;
+    if (pos_ms >= a && pos_ms < b) { if (fim_ms) *fim_ms = b; return i; }
+  }
+  return -1;
 }
 
 int clean_mudo_ativo(const CleanItem *v, int n, long pos_ms, double escala) {

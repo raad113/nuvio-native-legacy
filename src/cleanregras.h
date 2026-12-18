@@ -17,6 +17,8 @@ typedef struct {
   char categoria[16], severidade[8];
   long dur_ms;      // duracao da copia marcada (0 = desconhecida)
   char ref_id[17];  // impressao digital da copia marcada (16 hex; vazio = nenhuma)
+  int ia;           // cena da IA de outras TVs (aiScenes): categoria = kissing/nudity/sex
+  long srv_ini, srv_fim;   // os tempos do servidor (ficam depois do posicionamento)
 } CleanItem;
 
 // Margens do Nuvio Clean: ativa de inicio - 1 s ate fim + 1 s - 0,3 s; o pulo cai em fim + 1 s + 50 ms.
@@ -37,6 +39,12 @@ double clean_escala(double dur_copia_s, double dur_marcada_s);
 // pulo cai, passando pelas cenas que se encostam; com dur_ms > 0, no maximo dur_ms - 1 s.
 int clean_cena_ativa(const CleanItem *v, int n, long pos_ms, double escala, int infantil,
                      long dur_ms, long *destino_ms);
+// As cenas da IA de outras TVs (`aiScenes`: [{refId,startMs,endMs,kind}]): refId valido e
+// kind kissing/nudity/sex; ordenadas. Devolve quantas.
+int clean_ia_extrair(const char *json, CleanItem *out, int max);
+// A cena da IA a COBRIR em `pos_ms` (adulto: todas; infantil: so nudez), fora das dispensadas e
+// de onde clean_cena_ativa age; *fim_ms = o fim com a margem. -1 = nenhuma.
+int clean_coberta(const CleanItem *v, int n, long pos_ms, int infantil, const unsigned char *dispensada, long *fim_ms);
 // 1 quando uma palavra marcada esta tocando em `pos_ms` (todos os perfis).
 int clean_mudo_ativo(const CleanItem *v, int n, long pos_ms, double escala);
 

@@ -93,10 +93,50 @@ static void impressao_digital(void) {
   assert(!strcmp(v[0].ref_id, "8250fa053ad5fd8f"));
   assert(v[1].ref_id[0] == 0 && v[2].ref_id[0] == 0 && v[3].ref_id[0] == 0);
 }
+// --- Shared AI scenes (aiScenes) ---
+static CleanItem ia(long a, long b, const char *kind) { CleanItem c = cena(a, b); c.ia = 1; c.confirmada = 0; snprintf(c.categoria, sizeof c.categoria, "%s", kind); return c; }
+static void ia_ler(void) {
+  const char *j = "{\"skips\":[],\"aiScenes\":[{\"refId\":\"8250fa053ad5fd8f\",\"startMs\":50000,\"endMs\":60000,\"kind\":\"sex\"},"
+    "{\"refId\":\"8250fa053ad5fd8f\",\"startMs\":10000,\"endMs\":12000,\"kind\":\"kissing\"},"
+    "{\"refId\":\"nothex\",\"startMs\":1,\"endMs\":2,\"kind\":\"nudity\"},"
+    "{\"refId\":\"8250fa053ad5fd8f\",\"startMs\":70000,\"endMs\":72000,\"kind\":\"violence\"}]}";
+  CleanItem v[8]; int n = clean_ia_extrair(j, v, 8);
+  assert(n == 2 && v[0].ini_ms == 10000 && !strcmp(v[0].categoria, "kissing") && v[0].ia == 1 && v[1].ini_ms == 50000);
+  assert(!strcmp(v[0].ref_id, "8250fa053ad5fd8f") && v[0].srv_ini == 10000 && v[0].srv_fim == 12000);
+  CleanItem w[4]; assert(clean_extrair(JSON, w, 4) == 3 && w[0].srv_ini == 2000 && w[0].ia == 0);
+}
+static void ia_adulto_cobre(void) {
+  CleanItem v[1] = { ia(100000, 110000, "nudity") }; long fim = 0, d = 0;
+  assert(clean_coberta(v, 1, 100000, 0, NULL, &fim) == 0);
+  assert(clean_cena_ativa(v, 1, 100000, 1.0, 0, 0, &d) == -1);
+  assert(clean_coberta(v, 1, 200000, 0, NULL, &fim) == -1);
+}
+static void ia_crianca(void) {
+  CleanItem v[2] = { ia(100000, 110000, "kissing"), ia(200000, 210000, "nudity") }; long fim = 0, d = 0;
+  assert(clean_cena_ativa(v, 2, 100000, 1.0, 1, 0, &d) == 0 && d == 110000 + CLEAN_MARGEM_MS + CLEAN_POUSO_MS);
+  assert(clean_coberta(v, 2, 100000, 1, NULL, &fim) == -1);
+  assert(clean_cena_ativa(v, 2, 200000, 1.0, 1, 0, &d) == -1);
+  assert(clean_coberta(v, 2, 200000, 1, NULL, &fim) == 1);
+}
+static void ia_sob_cena(void) {
+  CleanItem v[2] = { cena(100000, 110000), ia(105000, 120000, "nudity") }; long fim = 0;
+  assert(clean_coberta(v, 2, 106000, 0, NULL, &fim) == -1);
+  assert(clean_coberta(v, 2, 112000, 0, NULL, &fim) == 1);
+}
+static void ia_meio(void) {
+  CleanItem v[1] = { ia(100000, 120000, "sex") }; long fim = 0;
+  assert(clean_coberta(v, 1, 115000, 0, NULL, &fim) == 0 && fim == 120000 + CLEAN_MARGEM_MS - CLEAN_MARGEM_FIM_MS);
+}
+static void ia_dispensada(void) {
+  CleanItem v[1] = { ia(100000, 120000, "sex") }; long fim = 0; unsigned char d[1] = { 1 };
+  assert(clean_coberta(v, 1, 110000, 0, d, &fim) == -1);
+}
+
 int main(void) {
   impressao_digital();
+  ia_ler(); ia_adulto_cobre(); ia_crianca(); ia_sob_cena(); ia_meio(); ia_dispensada();
   extrai_skips_e_pending(); json_ruim(); margem(); encadeia(); fim_do_filme();
   infantil_e_adulto(); mudo(); escala_quadros();
-  printf("ok: cleanregras (9 tests)\n");
+  printf("ok: cleanregras (15 tests)\n");
   return 0;
 }
