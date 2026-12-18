@@ -39,7 +39,7 @@ static int medicao(const char *l) {
 #define CLEANRELATO_CHAVE 8000
 static int chave(const char *l) {
   static const char *const P[] = { "[desc]", "[addons]", "[home]", "[fileiras]", "[col]", "[colecao]",
-                                   "[colecoes]", "[poster]", "[descoberta]", "[nuvioclean]", "[queda]", "[legsync]", "[legenda]", "[autosync]", "[legref]", NULL };
+                                   "[colecoes]", "[poster]", "[descoberta]", "[nuvioclean]", "[queda]", "[legsync]", "[legenda]", "[autosync]", "[legref]", "[fonte]", "[fontecache]", "[voltafonte]", "[fonteregra]", "[player]", NULL };
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }
