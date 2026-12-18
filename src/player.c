@@ -1371,7 +1371,9 @@ static const char *prefsArquivo(void) {
 // ajustes.txt, que espelha as chaves de layout do app web. Padrao: tamanho 2
 // (o do aparelho), branco, sem fundo, posicao central, contorno.
 // -1 preserves the legacy outline preference until a border colour is chosen.
-static VideoLegendaEstilo legEstilo = { 120, 0, 0, 3, 1, 0, 0, TXT_FAMILIA_INTER, 0, -1 };
+// Nuvio Clean Legacy (dono, 18/12/2026): a fonte de legenda padrao e Tinos, a forma do Times New Roman
+// (com o arabe em Naskh Regular, text.c).
+static VideoLegendaEstilo legEstilo = { 120, 0, 0, 3, 1, 0, 0, TXT_FAMILIA_TINOS, 0, -1 };
 // Ver player_leg_estilo_tocou, em player.h: o que a pessoa mexeu vence o que o
 // arquivo ASS pede. Persistido junto com o resto — a preferencia nao pode
 // valer so ate desligar a TV.
@@ -1382,7 +1384,7 @@ static void prefsLer(void) {
   prefsLidas = 1;
   legEstilo.corBorda = -1;
   FILE *f = fopen(prefsArquivo(), "r");
-  char chave[64]; int v, sinalNovo = 0, temAtraso = 0, bordaExplicita = 0;
+  char chave[64]; int v, sinalNovo = 0, temAtraso = 0, bordaExplicita = 0, tinosNc = 0;
   if (!f) return;
   while (fscanf(f, "%63s %d", chave, &v) == 2) {
     // Valor de outra versao (ou arquivo editado a mao) cai no padrao em vez de
@@ -1406,6 +1408,7 @@ static void prefsLer(void) {
     else if (!strcmp(chave, "leg_familia") && v >= 0 && v < TXT_FAMILIA_N) legEstilo.familia = v;
     else if (!strcmp(chave, "leg_negrito") && (v == 0 || v == 1)) legEstilo.negrito = v;
     else if (!strcmp(chave, "leg_tocado")  && v >= 0) legTocado = v;
+    else if (!strcmp(chave, "leg_tinos_nc") && v == 1) tinosNc = 1;
   }
   fclose(f);
   // Older players wrote default Black even when no border colour was chosen.
@@ -1415,6 +1418,8 @@ static void prefsLer(void) {
   // later) was tuned under the inverted sign. Negate once; the marker written
   // by prefsGravar keeps this from running again.
   if (!sinalNovo && temAtraso) { legEstilo.atrasoMs = -legEstilo.atrasoMs; prefsGravar(); }
+  // Nuvio Clean Legacy: Tinos uma vez em cada TV; depois a escolha da pessoa fica (a marca abaixo).
+  if (!tinosNc) { legEstilo.familia = TXT_FAMILIA_TINOS; prefsGravar(); }
 }
 
 static int prefsGravar(void) {
@@ -1433,6 +1438,7 @@ static int prefsGravar(void) {
   fprintf(f, "leg_atraso_sinal 1\n");
   fprintf(f, "leg_opacidade %d\n", legEstilo.opacidade);
   fprintf(f, "leg_familia %d\n", legEstilo.familia);
+  fprintf(f, "leg_tinos_nc 1\n");
   fprintf(f, "leg_negrito %d\n", legEstilo.negrito);
   fprintf(f, "leg_tocado %d\n", legTocado);
   fprintf(f, "leg_cor_borda %d\n", legEstilo.corBorda);

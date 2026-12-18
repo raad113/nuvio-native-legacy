@@ -78,6 +78,7 @@ static float escalaTxt = 1.0f;
 static int camada;
 static char arabeBoldCaminho[600];   // Real Sans Arabic Bold (#335), set by txt_iniciar
 static char naskhBoldCaminho[600];   // Matching Bold for the Naskh fallback
+static char naskhRegCaminho[600];    // Nuvio Clean Legacy: Naskh Regular, Arabic with the Tinos subtitle font
 static int arabeCorpo;
 static void arabeBoldFechar(void);
 static int pisoCam[TXT_NCAM];
@@ -145,7 +146,7 @@ static unsigned char tentouLegendaLGCam[TXT_NCAM][TXT_LEG_N];
 #define tentouLegendaLG (tentouLegendaLGCam[camada])
 const char *const TXT_FAMILIAS_PT[TXT_FAMILIA_N] = {
   "Inter", "LG Display", "Droid Sans", "Montserrat", "Roboto",
-  "Atkinson Hyperlegible Next", "JetBrains Sans"
+  "Atkinson Hyperlegible Next", "JetBrains Sans", "Tinos (Times)"
 };
 
 static Entrada cache[MAX_LINHAS];
@@ -1323,6 +1324,10 @@ int txt_iniciar(const char *dirRecursos, float escala) {
     if (bp) { snprintf(base, sizeof base, "%s", bp); SDL_free(bp); }
   }
 
+  snprintf(caminhoPeso[TXT_FAMILIA_TINOS][0], 512, "%sfonts/Tinos-Regular.ttf", base);
+  snprintf(caminhoPeso[TXT_FAMILIA_TINOS][1], 512, "%sfonts/Tinos-Regular.ttf", base);
+  snprintf(caminhoPeso[TXT_FAMILIA_TINOS][2], 512, "%sfonts/Tinos-Bold.ttf", base);
+  snprintf(naskhRegCaminho, sizeof naskhRegCaminho, "%sfonts/NotoNaskhArabic-Regular.ttf", base);
   snprintf(caminhoPeso[TXT_FAMILIA_INTER][0], 512, "%sfonts/InterDisplay-Regular.ttf", base);
   snprintf(caminhoPeso[TXT_FAMILIA_INTER][1], 512, "%sfonts/InterDisplay-Medium.ttf", base);
   snprintf(caminhoPeso[TXT_FAMILIA_INTER][2], 512, "%sfonts/InterDisplay-Bold.ttf", base);
@@ -1574,6 +1579,22 @@ static TTF_Font *arabeBoldFace(TTF_Font *regular) {
   }
   return NULL;
 }
+// Nuvio Clean Legacy (dono, 18/12/2026): com a fonte de legenda Tinos (Times), o arabe vai em Naskh
+// REGULAR, o traco fino do arabe do Times New Roman, e nao em Naskh Bold. Mesmo cache por corpo.
+static struct { int corpo; TTF_Font *f; } naskhRegCache[TXT_NCAM][ARABE_BOLD_N];
+static TTF_Font *naskhRegularFace(void) {
+  int i;
+  if (!naskhRegCaminho[0] || arabeCorpo < 4) return NULL;
+  for (i = 0; i < ARABE_BOLD_N; i++) {
+    if (naskhRegCache[camada][i].corpo == arabeCorpo) return naskhRegCache[camada][i].f;
+    if (!naskhRegCache[camada][i].corpo) {
+      naskhRegCache[camada][i].corpo = arabeCorpo;
+      naskhRegCache[camada][i].f = TTF_OpenFont(naskhRegCaminho, arabeCorpo);
+      return naskhRegCache[camada][i].f;
+    }
+  }
+  return NULL;
+}
 static void arabeBoldFechar(void) {
   int c, i;
   for (c = 0; c < TXT_NCAM; c++)
@@ -1581,6 +1602,8 @@ static void arabeBoldFechar(void) {
       if (arabeBoldCache[c][i].f) TTF_CloseFont(arabeBoldCache[c][i].f);
       arabeBoldCache[c][i].f = NULL; arabeBoldCache[c][i].corpo = 0;
       arabeBoldCache[c][i].regular = NULL;
+      if (naskhRegCache[c][i].f) TTF_CloseFont(naskhRegCache[c][i].f);
+      naskhRegCache[c][i].f = NULL; naskhRegCache[c][i].corpo = 0;
     }
 }
 
@@ -2012,8 +2035,10 @@ static int larguraLinhaMedir(TxtEstilo estilo, const char *s, TxtFamilia familia
   int estiloAnt, novo = 0;
   arabeCorpo = (int)(corpoAtual(estilo) * ESC_T + 0.5f);
   if (bidi_tem_arabe(v) && !txtTemLatim(v)) {   // #335, #205: Naskh Bold em todo peso
-    TTF_Font *bf = arabeBoldFace(fonte);
-    if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; }
+    TTF_Font *bf = familia == TXT_FAMILIA_TINOS && !(enfase & TXT_ENF_NEGRITO) ? naskhRegularFace() : NULL;
+    if (bf) fonte = bf;                         // Tinos: Naskh Regular, o traco do Times New Roman
+    else { bf = arabeBoldFace(fonte);
+      if (bf) { fonte = bf; enfase &= ~TXT_ENF_NEGRITO; } }
     // Keep synthetic bold when the bundled Bold face is unavailable.
   }
   if (enfase) fonte = fonteComEnfase(familia, estilo, fonte, enfase, &novo);

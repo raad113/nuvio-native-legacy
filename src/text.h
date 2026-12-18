@@ -226,6 +226,7 @@ typedef enum {
   TXT_FAMILIA_ROBOTO,
   TXT_FAMILIA_ATKINSON,
   TXT_FAMILIA_JETBRAINS,
+  TXT_FAMILIA_TINOS,      // Nuvio Clean Legacy: serif like Times New Roman (Apache-2.0); Arabic in Naskh Regular
   TXT_FAMILIA_N,
   // Imported identities; never persisted as bundled family IDs.
   TXT_FAMILIA_IMPORTADA1 = 100, TXT_FAMILIA_IMPORTADA2, TXT_FAMILIA_IMPORTADA_UI
