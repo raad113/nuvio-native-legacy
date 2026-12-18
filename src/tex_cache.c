@@ -41,6 +41,7 @@ static int arqDiscoTem(const char *dst);
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include "webp.h"
+#include "cleanrelato.h"
 #include "jpegrapido.h"
 #include "corviva.h"
 #include "artereserva.h"
@@ -2747,8 +2748,29 @@ static int fallbackCabe(int w, int h) {
 #endif
 }
 
+// Nuvio Clean Legacy (dono, 18/12/2026: as capas do Discover seguiam ilegiveis): WebP ANIMADO vai
+// primeiro ao leitor proprio (webp.c monta o quadro FINAL). No Android o jpeg_rapido e o
+// BitmapFactory, que le qualquer formato e devolve so o PRIMEIRO quadro de um animado — o titulo
+// que entra deslizando saia rasgado. Sem libwebp o caminho de sempre continua (primeiro quadro).
+static int webpAnimado(const unsigned char *b, size_t n) {
+  return b && n >= 30 && !memcmp(b, "RIFF", 4) && !memcmp(b + 8, "WEBP", 4) &&
+         !memcmp(b + 12, "VP8X", 4) && (b[20] & 0x02);
+}
 static SDL_Surface *decodeArteMem(const unsigned char *b, size_t n, int limite,
                                   int *ow, int *oh) {
+#ifndef __EMSCRIPTEN__
+  if (webpAnimado(b, n)) {
+    SDL_Surface *a = webp_carregar_larg_mem(b, n, limite, ow, oh);
+    static int notas;
+    if (notas < 4) {   // as primeiras no topo do relato enviado (cleanrelato.h)
+      char ln[160]; notas++;
+      snprintf(ln, sizeof ln, "[webp] capa animada %dx%d: %s", ow ? *ow : 0, oh ? *oh : 0,
+               a ? "quadro final montado" : "leitor proprio falhou, primeiro quadro");
+      printf("%s\n", ln); cleanrelato_anotar(ln);
+    }
+    if (a) return a;
+  }
+#endif
   SDL_Surface *s = jpeg_rapido_carregar_mem(b, n, limite, ow, oh);
 #ifndef __EMSCRIPTEN__
   if (!s && fallbackCabe(*ow, *oh)) {
@@ -2766,6 +2788,14 @@ static SDL_Surface *decodeArteMem(const unsigned char *b, size_t n, int limite,
 
 static SDL_Surface *decodeArteArquivo(const char *caminho, int limite,
                                       int *ow, int *oh) {
+#ifndef __EMSCRIPTEN__
+  { unsigned char cab[32]; FILE *f = caminho ? fopen(caminho, "rb") : NULL; size_t k = 0;
+    if (f) { k = fread(cab, 1, sizeof cab, f); fclose(f); }
+    if (webpAnimado(cab, k)) {
+      SDL_Surface *a = webp_carregar_larg(caminho, limite, ow, oh);
+      if (a) return a;
+    } }
+#endif
   SDL_Surface *s = jpeg_rapido_carregar(caminho, limite, ow, oh);
   if (!s && fallbackCabe(*ow, *oh)) {
     s = webp_carregar_larg(caminho, limite, ow, oh);
