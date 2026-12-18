@@ -5838,6 +5838,17 @@ static int cleanMudo = 0, cleanAvisado = 0, cleanPausou = 0, cleanContado = 0;
 static long cleanUltimoDestino = -1; static Uint32 cleanUltimoPuloEm = 0;
 static char cleanChave[96];
 static int cleanVolMudo = -1; static Uint32 cleanMudoEm = 0;
+// Stage 2b: palavroes das legendas. A embutida (tempos do video), a mostrada (tempos da tela) e a
+// inglesa baixada (cleanstream, ja nos tempos desta copia), conferidas com 250 ms de folga.
+#define CLEAN_MUDOS_MAX 3000
+static CleanMudo *cleanMudosEmb, *cleanMudosTela; static int cleanNEmb, cleanNTela;
+static CleanMudo cleanMudosIng[CLEAN_MUDOS_MAX]; static int cleanNIng; static Uint32 cleanMudosIngEm;
+static long cleanMudosChave = -1;       // a legenda mostrada cujos palavroes ja foram lidos
+static char cleanImdb[32]; static int cleanT, cleanE, cleanInglesPedido;
+static void cleanMudosLimpar(void) {
+  free(cleanMudosEmb); free(cleanMudosTela); cleanMudosEmb = cleanMudosTela = NULL;
+  cleanNEmb = cleanNTela = cleanNIng = 0; cleanMudosChave = -1; cleanMudosIngEm = 0;
+}
 
 // O som volta ao volume do espectador (cacheboost_volume, ate 100 no player; acima de 100 o
 // reforco do processador continua valendo), nunca a 100 fixo. Mudo: 0 no player, aplicado de
@@ -5885,16 +5896,37 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   if (!strcmp(chave, cleanChave)) return;
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
+  cleanMudosLimpar(); cleanInglesPedido = 0;
+  snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb ? imdb : ""); cleanT = t; cleanE = e;
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
   cleanAlinhadoVisto = cleanNotou = cleanDurEnviada = 0;
   cleanUrlVista = 0;   // a chave da copia sai quando a fonte comecar (cleanLeituraPasso)
-  if (cleanstream_ligado()) cleanstream_pedir(imdb, t, e); else cleanstream_desligar();
+  if (cleanstream_ligado()) { cleanstream_pedir(imdb, t, e); cleanstream_mudos_ligado(ajustes_legenda_mudo()); }
+  else cleanstream_desligar();
 }
 static void cleanParar(void) {
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 3;
-  cleanstream_desligar(); cleanZerar(); cleanChave[0] = 0;
+  cleanstream_desligar(); cleanZerar(); cleanMudosLimpar(); cleanChave[0] = 0;
+}
+
+// Os palavroes de uma legenda (ingles e arabe, cleanpalavras.c), nos tempos do video
+static void cleanMudosDe(LegendaDocumento *doc, double (*tela)(double), CleanMudo **dst, int *ndst, const char *qual) {
+  int n = 0;
+  const LegendaCue *c = doc ? legenda_documento_dados(doc, &n) : NULL;
+  CleanFrase *f = n > 0 ? malloc(sizeof *f * (size_t)n) : NULL;
+  CleanMudo *m = malloc(sizeof *m * CLEAN_MUDOS_MAX);
+  int k = 0, nm = 0;
+  for (int i = 0; f && i < n; i++) {
+    double a = tela ? tela(c[i].inicio) : c[i].inicio, b = tela ? tela(c[i].fim) : c[i].fim;
+    if (a < 0 || b <= a) continue;
+    f[k++] = (CleanFrase){ (long)(a * 1000.0), (long)(b * 1000.0), c[i].texto };
+  }
+  if (m && k) nm = clean_palavras_mudos(f, k, "", m, CLEAN_MUDOS_MAX);
+  free(f);
+  free(*dst); *dst = m; *ndst = m ? nm : 0;
+  printf("[nuvioclean] %d word(s) to mute from the %s subtitle\n", *ndst, qual); fflush(stdout);
 }
 
 static void cleanEnviarDoc(LegendaDocumento *doc, const char *fonte, double (*tela)(double)) {
@@ -5912,6 +5944,10 @@ static void cleanEnviarDoc(LegendaDocumento *doc, const char *fonte, double (*te
   }
   cleanstream_local(v, m, fonte);
   free(v);
+  if (ajustes_legenda_mudo()) {
+    if (tela) cleanMudosDe(doc, tela, &cleanMudosTela, &cleanNTela, "shown");
+    else cleanMudosDe(doc, NULL, &cleanMudosEmb, &cleanNEmb, "built-in");
+  }
 }
 
 // A legenda mostrada: o instante do video em que cada fala aparece. O overlay desenha a
@@ -5922,6 +5958,51 @@ static double cleanTelaDe(double s) {
   int lo = 0, hi = cleanNAmostra;
   while (lo < hi) { int m = (lo + hi) / 2; if (cleanAmostra[m] < s) lo = m + 1; else hi = m; }
   return lo < cleanNAmostra ? lo * 0.5 : -1.0;
+}
+
+// A amostra da posicao da legenda mostrada a cada 0,5 s (cleanTelaDe); 1 = pronta
+static int cleanAmostrar(int atraso) {
+  int n = (int)(duracaoSeg / 0.5f) + 1;
+  cleanAmostra = malloc(sizeof *cleanAmostra * (size_t)n);
+  if (!cleanAmostra) return 0;
+  double ultimo = -1e18;
+  for (int i = 0; i < n; i++) {
+    double p = legsync_posicao(i * 0.5);
+    double v = p <= AUTOSYNC_SEM_LEGENDA / 2 ? ultimo : p + atraso / 1000.0;
+    cleanAmostra[i] = ultimo = v > ultimo ? v : ultimo;   // sempre crescente
+  }
+  cleanNAmostra = n;
+  return 1;
+}
+static void cleanAmostraSoltar(void) { free(cleanAmostra); cleanAmostra = NULL; cleanNAmostra = 0; }
+// Stage 2b: os palavroes da legenda MOSTRADA, de novo quando ela, a geracao, o atraso ou o acerto
+// do AutoSync mudam (com a embutida ja lida, a fase 2 nao roda e isto cobre a mostrada)
+static void cleanMudosMostrada(int sensivel) {
+  if (!ajustes_legenda_mudo() || sensivel || !duracaoReal) return;
+  LegSyncVisao vs = legsync_visao(0);
+  int sincronizada = vs.fase == LEGSYNC_ACEITA, atraso = legsync_offset_ms(legEstilo.atrasoMs);
+  long chave = ((long)legenda_geracao() * 100003L + atraso) * 2 + sincronizada;
+  if (chave == cleanMudosChave) return;
+  LegendaDocumentoInfo info; memset(&info, 0, sizeof info);
+  LegendaDocumento *doc = legenda_documento_ativo(legenda_geracao(), &info);
+  if (!doc) { if (cleanNTela) { free(cleanMudosTela); cleanMudosTela = NULL; cleanNTela = 0; } return; }
+  cleanMudosChave = chave;
+  if (cleanAmostrar(atraso)) { cleanMudosDe(doc, cleanTelaDe, &cleanMudosTela, &cleanNTela, "shown"); cleanAmostraSoltar(); }
+  legenda_documento_liberar(doc);
+}
+// O nome do arquivo para o OpenSubtitles (so o ultimo pedaco do link, sem a consulta)
+static void cleanExtras(char *dst, size_t n, const char *url) {
+  const char *q = url ? strchr(url, '?') : NULL, *fim = q ? q : url ? url + strlen(url) : NULL, *ini = url;
+  size_t k = 0;
+  for (const char *p = url; p && p < fim; p++) if (*p == '/') ini = p + 1;
+  if (!ini || ini >= fim) { dst[0] = 0; return; }
+  k = (size_t)snprintf(dst, n, "filename=");
+  for (const char *p = ini; p < fim && k + 4 < n; p++) {
+    unsigned char c = (unsigned char)*p;
+    if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-' || c == '_') dst[k++] = (char)c;
+    else k += (size_t)snprintf(dst + k, n - k, "%%%02X", c);
+  }
+  dst[k] = 0;
 }
 
 static void cleanLeituraPasso(double folga, int sensivel) {
@@ -5939,8 +6020,15 @@ static void cleanLeituraPasso(double folga, int sensivel) {
         if (cleanLeitor) legref_cancelar(cleanLeitor);
         cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
         cleanDurEnviada = 0; cleanAlinhadoVisto = 0;
+        cleanMudosLimpar();
+        // Stage 2b: a legenda inglesa, uma vez por titulo (OpenSubtitles, pelo nome do arquivo)
+        if (!cleanInglesPedido && cleanImdb[0]) {
+          char extras[400]; cleanExtras(extras, sizeof extras, u);
+          cleanInglesPedido = 1; cleanstream_ingles_pedir(cleanImdb, cleanT, cleanE, extras);
+        }
       }
     } }
+  if (cleanUrlVista && cleanLeituraFase == 3) cleanMudosMostrada(sensivel);
   if (!cleanUrlVista || cleanLeituraFase == 3) { if (cleanUrlVista && duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); } return; }
   if (duracaoReal && !cleanDurEnviada) { cleanDurEnviada = 1; cleanstream_duracao((long)(duracaoSeg * 1000.0f)); }
   if (cleanLeituraFase == 0) {
@@ -5993,18 +6081,10 @@ static void cleanLeituraPasso(double folga, int sensivel) {
   printf("[nuvioclean] this copy's timing from the shown subtitle (%s, delay %d ms)\n",
          sincronizada ? "synced by AutoSync" : "not synced", atraso);
   fflush(stdout);
-  int n = (int)(duracaoSeg / 0.5f) + 1;
-  cleanAmostra = malloc(sizeof *cleanAmostra * (size_t)n);
-  if (cleanAmostra) {
-    double ultimo = -1e18;
-    for (int i = 0; i < n; i++) {
-      double p = legsync_posicao(i * 0.5);
-      double v = p <= AUTOSYNC_SEM_LEGENDA / 2 ? ultimo : p + atraso / 1000.0;
-      cleanAmostra[i] = ultimo = v > ultimo ? v : ultimo;   // sempre crescente
-    }
-    cleanNAmostra = n;
+  if (cleanAmostrar(atraso)) {
     cleanEnviarDoc(doc, sincronizada ? "subtitle-synced" : "subtitle", cleanTelaDe);
-    free(cleanAmostra); cleanAmostra = NULL; cleanNAmostra = 0;
+    cleanMudosChave = chave;
+    cleanAmostraSoltar();
   }
   legenda_documento_liberar(doc);
 }
@@ -6080,8 +6160,18 @@ static void cleanQuadro(void) {
     cleanContado = 1;
     if (!cleanAvisado) player_toast(nota, 4000u);
   }
-  if (cleanN <= 0) { cleanSom(0); cleanCartao = -1; return; }
   long pos = (long)(posSeg * 1000.0f), dur = (duracaoReal ? (long)(duracaoSeg * 1000.0f) : 0), destino = 0;
+  // Stage 2b: os palavroes das legendas valem mesmo sem nenhum item da lista
+  cleanstream_mudos_ligado(ajustes_legenda_mudo());
+  if (SDL_GetTicks() - cleanMudosIngEm > 1000u) { cleanMudosIngEm = SDL_GetTicks(); cleanNIng = cleanstream_mudos_legenda(cleanMudosIng, CLEAN_MUDOS_MAX); }
+  int mudoLeg = ajustes_legenda_mudo() &&
+    (clean_mudo_em(cleanMudosEmb, cleanNEmb, pos, 250) || clean_mudo_em(cleanMudosTela, cleanNTela, pos, 250) ||
+     clean_mudo_em(cleanMudosIng, cleanNIng, pos, 250));
+  if (cleanN <= 0) {
+    if (mudoLeg != cleanMudo) cleanSom(mudoLeg);
+    else if (mudoLeg && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
+    cleanCartao = -1; return;
+  }
   long durMarcada = 0;
   for (int i = 0; i < cleanN && !durMarcada; i++) durMarcada = cleanItens[i].dur_ms;
   double esc = cleanstream_alinhado(NULL) ? 1.0 : clean_escala(video_duracao(), durMarcada / 1000.0);
@@ -6093,7 +6183,7 @@ static void cleanQuadro(void) {
       if (!cleanNotou && mov >= 1000) { cleanNotou = 1; player_toast(i18n("Tempos dos pulos alinhados com esta versão do filme"), 3500u); }
     } }
   // Palavras: mudo enquanto tocam
-  int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc);
+  int mudo = clean_mudo_ativo(cleanItens, cleanN, pos, esc) || mudoLeg;
   if (mudo != cleanMudo) cleanSom(mudo);
   else if (mudo && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
   // Cenas

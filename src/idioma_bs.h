@@ -5008,6 +5008,8 @@
   T("Seções", "Odjeljci"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "Pratite ljude na Traktu ili dodajte prijatelje s Nuvija."),
   T("Siga uma série e os próximos episódios aparecem aqui.", "Pratite seriju i sljedeće epizode pojavit će se ovdje."),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", ""),
+  T("Silenciar palavrões das legendas", ""),
   T("Sim, pode mandar", "Da, može slati"),
   T("Sim, pode me mostrar", "Da, možete me prikazivati"),
   T("Simkl", "Simkl"),

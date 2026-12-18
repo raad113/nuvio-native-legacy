@@ -158,6 +158,7 @@ int ajustes_pular_abertura(void);
 int ajustes_nuvio_clean(void);
 int ajustes_abertura_nc(void);
 int ajustes_pasta_nome(void);    // Nuvio Clean Legacy: folder names on collection cards (off by default)   // Nuvio Clean Legacy: Nuvio Clean opening on
+int ajustes_legenda_mudo(void);  // Nuvio Clean Legacy: mute swear words from subtitles (on by default)
 int ajustes_som_abertura(void);  // 0 Shimmer, 1 Chime, 2 Off
 int ajustes_pular_resumo(void);
 // #331: a contagem do proximo episodio nos creditos (desligado de fabrica; contagem configuravel, padrao 5 s).

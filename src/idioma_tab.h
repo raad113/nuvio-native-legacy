@@ -5007,6 +5007,8 @@
   { "Seções", "Sections" },
   { "Siga pessoas no Trakt ou adicione amigos do Nuvio.", "Follow people on Trakt or add Nuvio friends." },
   { "Siga uma série e os próximos episódios aparecem aqui.", "Follow a series and its next episodes show up here." },
+  { "Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", "Mutes swear words that appear in subtitles (the one shown, the built-in one and an English subtitle downloaded in the background), in English and Arabic. Applies to this TV only." },
+  { "Silenciar palavrões das legendas", "Mute swear words from subtitles" },
   { "Sim, pode mandar", "Yes, go ahead" },
   { "Sim, pode me mostrar", "Yes, you can show me" },
   { "Simkl", "Simkl" },

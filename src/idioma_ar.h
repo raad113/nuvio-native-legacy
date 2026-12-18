@@ -5008,6 +5008,8 @@
   T("Seções", "الأقسام"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "تابع أشخاصًا على Trakt أو أضف أصدقاء في Nuvio."),
   T("Siga uma série e os próximos episódios aparecem aqui.", "تابع مسلسلًا لتظهر حلقاته التالية هنا."),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", "يكتم الشتائم التي تظهر في الترجمة (المعروضة والمدمجة وترجمة إنجليزية تُنزَّل في الخلفية)، بالإنجليزية والعربية. ينطبق على هذا التلفاز فقط."),
+  T("Silenciar palavrões das legendas", "كتم الشتائم من الترجمة"),
   T("Sim, pode mandar", "نعم، تابع"),
   T("Sim, pode me mostrar", "نعم، يمكنك عرضي"),
   T("Simkl", "Simkl"),

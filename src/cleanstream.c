@@ -481,6 +481,7 @@ void cleanstream_nova_copia(const char *chave) {
   temAprendido = tem; aprendido = ms;
   if (nBrutos > 0) memcpy(itens, brutos, sizeof *itens * (size_t)nBrutos);
   nItens = nBrutos; rodadas = movido = 0; relato[0] = 0; versaoBase++;
+  free(mudos); mudos = NULL; nMudos = 0;   // eram nos tempos da copia anterior
   pthread_mutex_unlock(&trava);
 }
 void cleanstream_duracao(long dur_ms) {

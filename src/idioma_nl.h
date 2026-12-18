@@ -5008,6 +5008,8 @@
   T("Seções", "Secties"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "Volg mensen op Trakt of voeg Nuvio-vrienden toe."),
   T("Siga uma série e os próximos episódios aparecem aqui.", "Volg een serie en de volgende afleveringen verschijnen hier."),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", ""),
+  T("Silenciar palavrões das legendas", ""),
   T("Sim, pode mandar", "Ja, stuur maar"),
   T("Sim, pode me mostrar", "Ja, je mag me tonen"),
   T("Simkl", "Simkl"),

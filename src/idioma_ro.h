@@ -5007,6 +5007,8 @@
   T("Seções", "Secțiuni"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "Urmărește persoane pe Trakt sau adaugă prieteni din Nuvio."),
   T("Siga uma série e os próximos episódios aparecem aqui.", "Urmărește un serial și următoarele episoade apar aici."),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", ""),
+  T("Silenciar palavrões das legendas", ""),
   T("Sim, pode mandar", "Da, poți trimite"),
   T("Sim, pode me mostrar", "Da, mă poți arăta"),
   T("Simkl", "Simkl"),

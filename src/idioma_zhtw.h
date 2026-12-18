@@ -5008,6 +5008,8 @@
   T("Seções", "區段"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "在 Trakt 追蹤其他人，或新增 Nuvio 好友。"),
   T("Siga uma série e os próximos episódios aparecem aqui.", "追蹤一部劇集，接下來的劇集會顯示在這裡。"),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", ""),
+  T("Silenciar palavrões das legendas", ""),
   T("Sim, pode mandar", "可以，傳送吧"),
   T("Sim, pode me mostrar", "好的，可以顯示我"),
   T("Simkl", "Simkl"),

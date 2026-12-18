@@ -5008,6 +5008,8 @@
   T("Seções", "Bölümler"),
   T("Siga pessoas no Trakt ou adicione amigos do Nuvio.", "Trakt'te kişileri takip et veya Nuvio arkadaşları ekle."),
   T("Siga uma série e os próximos episódios aparecem aqui.", "Bir diziyi takip et, sonraki bölümler burada görünsün."),
+  T("Silencia os palavrões que aparecem nas legendas (a mostrada, a embutida e uma legenda em inglês baixada em segundo plano), em inglês e em árabe. Vale só nesta TV.", ""),
+  T("Silenciar palavrões das legendas", ""),
   T("Sim, pode mandar", "Evet, gönderebilir"),
   T("Sim, pode me mostrar", "Evet, beni gösterebilirsin"),
   T("Simkl", "Simkl"),
