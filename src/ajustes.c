@@ -2388,7 +2388,7 @@ static int valor[] = {
 static const int valorPadrao[] = {
 #include "ajustes_ux_padrao.inc"
 };
-static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao;
+static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao, visualLeveVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
@@ -2412,6 +2412,15 @@ static void performanceAutoMigrar(void) {
   // Nuvio Clean Legacy (dono, 18/12/2026): silenciar palavroes DESLIGADO de fabrica nos perfis
   // adultos (quem quiser liga, aqui ou no botao do player); uma vez, para quem ja tinha o ligado.
   // Perfis infantis silenciam sempre.
+  // Nuvio Clean Legacy (dono, 18/12/2026: "Legacy as vezes trava ao passar entre as fileiras"; a
+  // home media ~39 fps com vidro e cor viva no Google TV Streamer): painel SOLIDO e destaque FIXO
+  // (Jade) de fabrica; uma vez para quem ja tinha. Quem trocar depois, fica.
+  if (visualLeveVersao < 1) {
+    valor[AJ_VIDRO] = 1;
+    if (valor[AJ_TEMA] >= AJ_N_TEMAS && valor[AJ_TEMA] < AJ_N_TEMAS_OPC && ajustes_cor_viva() != CORVIVA_DESLIGADA) valor[AJ_TEMA] = 8;
+    visualLeveVersao = 1;
+    gravar();
+  }
   if (mudoPadraoVersao < 1) {
     valor[AJ_LEGENDA_MUDO] = 1;
     mudoPadraoVersao = 1;
@@ -4812,7 +4821,7 @@ void ajustes_dir(const char *dir) {
   char caminho[600], linha[96];
   int viuLingua[3] = { 0, 0, 0 };
   int escalaVersao = 0;
-  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = mudoPadraoVersao = 0;
+  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = mudoPadraoVersao = visualLeveVersao = 0;
   for (unsigned i = 0; i < sizeof performanceAuto / sizeof *performanceAuto; i++)
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   /* viuLingua: [AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_AUD_LINGUA] vistos no
@@ -4918,6 +4927,7 @@ void ajustes_dir(const char *dir) {
     if (!strcmp(chave, "logoNuvioCleanVersaoLocal")) { logoNcVersao = v; continue; }
     if (!strcmp(chave, "syncAudioVersaoLocal")) { syncAudioVersao = v; continue; }
     if (!strcmp(chave, "mudoPadraoVersaoLocal")) { mudoPadraoVersao = v; continue; }
+    if (!strcmp(chave, "visualLeveVersaoLocal")) { visualLeveVersao = v; continue; }
     if (!strcmp(chave, "performanceAutoVersaoLocal")) { performanceAutoVersao = v; continue; }
     // "resolucao_ui" (ate a 2.0.1) virou "resolucaoUi" com Automatica na
     // frente: ver res_migrar. A chave nova, quando existe, vence.
@@ -5151,11 +5161,11 @@ void ajustes_dir(const char *dir) {
   { char *m = dados_ler("aparencia-20.txt");
     if (m) free(m);
     else {
-      printf("[ajustes] aparencia -> Da arte + Cor da logo + Frost, sem vidro (migracao unica da 2.0)\n");
-      valor[AJ_TEMA] = AJ_TEMA_DINAMICA;
+      printf("[ajustes] aparencia -> Jade + Frost, sem vidro (migracao unica da 2.0; Nuvio Clean Legacy: sem cor viva)\n");
+      valor[AJ_TEMA] = 8;   // Nuvio Clean Legacy (dono, 18/12/2026): Jade fixo, nao Da arte
       valor[AJ_COR_LOGO] = 0;        // V_LIGA: 0 = Ligado
       valor[AJ_FUNDO] = FUNDO_FROST;
-      if (performanceAutoVersao < 1) valor[AJ_VIDRO] = 1;
+      valor[AJ_VIDRO] = 1;
       dados_gravar("aparencia-20.txt", "1\n");
       gravar();
     } }
@@ -5279,6 +5289,7 @@ static int gravar(void) {
   fprintf(f, "logoNuvioCleanVersaoLocal %d\n", logoNcVersao);
   fprintf(f, "syncAudioVersaoLocal %d\n", syncAudioVersao);
   fprintf(f, "mudoPadraoVersaoLocal %d\n", mudoPadraoVersao);
+  fprintf(f, "visualLeveVersaoLocal %d\n", visualLeveVersao);
   fprintf(f, "performanceAutoVersaoLocal %d\n", performanceAutoVersao);
   if (memoriaEscolhida) fprintf(f, "texturasEscolhaLocal 1\n");
   if (bibliotecaFonteEscolhida) fprintf(f, "bibliotecaFonteEscolhidaLocal 1\n");

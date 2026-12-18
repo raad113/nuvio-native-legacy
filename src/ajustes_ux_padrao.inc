@@ -97,7 +97,7 @@
   // ultimo degrau e o ingles. Quem prefere outro troca em Ajustes -> Interface,
   // e a escolha fica gravada (e desliga o automatico).
   0, 2, 0,          /* language, animations Automatic, resolution Automatic */
-  AJ_TEMA_DINAMICA, /* tema (cor de destaque): Da arte desde a 2.0 (dono, 05/10/2026: era Imersiva) */
+  8,                /* tema (cor de destaque): Jade, fixo. Nuvio Clean Legacy (dono, 18/12/2026): sem cor viva (Da arte pesava na GPU) */
   0,                /* cor da logo (so com tema dinamico): ligada */
   // O COMENTARIO ANTIGO AQUI ESTAVA ERRADO, e o erro so nao machucou por sorte.
   // Ele dizia `0, 0, /* versao, espaco */` logo depois do idioma, mas esta
@@ -152,7 +152,7 @@
   0,                /* itens por fileira: 12, como sempre foi (ver V_ITENS_FIL) */
   TXT_FAMILIA_INTER,/* fonte da interface: independente da legenda */
   0,                /* efeitos visuais do .tpk: automatico (adaptativo, ate o nivel 1) */
-  2,                /* glass interface: Automatic */
+  1,                /* glass interface: Solid. Nuvio Clean Legacy (owner, 18/12/2026): glass lagged on the Google TV Streamer */
   1,                /* servidor P2P: DESLIGADO (V_LIGA: 1 = Desligado) */
   0, 0,             /* endereco, testar: acoes */
   0,                /* posteres personalizados: DESLIGADO (indice 0) */
