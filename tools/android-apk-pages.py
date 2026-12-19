@@ -16,6 +16,20 @@ PT_LOAD = 1
 PT_GNU_RELRO = 0x6474E552
 
 
+def relro_seguro(loads, address, memory_size):
+    """True when protecting GNU_RELRO up to the next 16 KB boundary touches no other mapped byte.
+
+    The linker rounds the RELRO end UP to a page. That is only harmful when the rounded part
+    overlaps a LOAD segment (writable data would become read-only). Prebuilt libraries such as
+    ONNX Runtime end RELRO exactly where their LOAD ends, before padding to the next 16 KB page.
+    """
+    end = address + memory_size
+    if end % PAGE_SIZE == 0:
+        return True
+    rounded = end + PAGE_SIZE - end % PAGE_SIZE
+    return not any(start < rounded and start + size > end for start, size in loads)
+
+
 def check_elf(data, abi):
     """Return load-segment count, minimum alignment and a list of errors."""
     if len(data) < 64 or data[:4] != b'\x7fELF':
@@ -30,20 +44,24 @@ def check_elf(data, abi):
         raise ValueError('invalid/unsupported ELF program-header table')
     if phoff < 64 or phoff + entsize * count > len(data):
         raise ValueError('truncated ELF program-header table')
-    aligns, errors = [], []
+    aligns, errors, loads, relros = [], [], [], []
     for index in range(count):
         kind, _, offset, address, _, file_size, memory_size, align = struct.unpack_from(
             '<IIQQQQQQ', data, phoff + index * entsize)
         if kind == PT_LOAD:
             aligns.append(align)
+            loads.append((address, memory_size))
             if align < PAGE_SIZE or align & (align - 1):
                 errors.append(f'LOAD[{index}] alignment={align}, expected a power of two >= {PAGE_SIZE}')
             elif offset % align != address % align:
                 errors.append(f'LOAD[{index}] offset/address are not congruent modulo alignment')
             if file_size > memory_size or offset + file_size > len(data):
                 errors.append(f'LOAD[{index}] invalid file/memory range')
-        elif kind == PT_GNU_RELRO and (address + memory_size) % PAGE_SIZE:
-            errors.append(f'GNU_RELRO[{index}] end is not {PAGE_SIZE}-byte aligned')
+        elif kind == PT_GNU_RELRO:
+            relros.append((index, address, memory_size))
+    for index, address, memory_size in relros:
+        if not relro_seguro(loads, address, memory_size):
+            errors.append(f'GNU_RELRO[{index}] end is not {PAGE_SIZE}-byte aligned and its page reaches mapped data')
     if not aligns:
         raise ValueError('ELF has no LOAD segment')
     return len(aligns), min(aligns), errors
