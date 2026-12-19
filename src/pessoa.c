@@ -1,4 +1,5 @@
 #include "pessoa.h"
+#include <SDL2/SDL.h>
 #include "descoberta.h"
 #include "ajustes.h"
 #include "idbase.h"
@@ -121,9 +122,14 @@ static void buscarPremios(unsigned g, long id) {
   if (premios_url(url, sizeof url, id) <= 0) return;
   // O Wikidata pede um User-Agent que diga quem chama (sem dados de ninguem)
   const char *cab[] = { "User-Agent: NuvioCleanLegacy/3 (Android TV app)", "Accept: application/sparql-results+json", NULL };
-  char *corpo = rede_baixar_com(url, 20, cab);
+  int st = 0;
+  char *corpo = rede_baixar_st(url, 25, cab, &st);
+  // Uma tentativa a mais quando nao veio nada (rede lenta, o Wikidata ocupado)
+  if (!corpo || st < 200 || st > 299) { free(corpo); corpo = NULL; SDL_Delay(1500); st = 0; corpo = rede_baixar_st(url, 25, cab, &st); }
+  if (corpo && (st < 200 || st > 299)) { printf("[pessoa] awards from Wikidata: HTTP %d: %.120s\n", st, corpo); free(corpo); corpo = NULL; }
   Premio *v = corpo ? calloc(PES_PREMIOS, sizeof *v) : NULL;
   int n = v ? premios_ler(corpo, v, PES_PREMIOS) : -1;
+  if (!corpo) printf("[pessoa] awards from Wikidata: no answer (HTTP %d)\n", st);
   free(corpo);
   pthread_mutex_lock(&trava);
   if (g == geracao) {
@@ -133,7 +139,15 @@ static void buscarPremios(unsigned g, long id) {
   }
   pthread_mutex_unlock(&trava);
   free(v);
-  printf("[pessoa] awards from Wikidata: %d\n", n); fflush(stdout);
+  // Quantos casam com os creditos desta pagina (o resto e de trabalhos fora dela ou sem trabalho)
+  int casam = 0;
+  pthread_mutex_lock(&trava);
+  for (int i = 0; g == geracao && i < nCred; i++) {
+    char l[160];
+    if (premios_linha(premios, nPremios, cred[i].tmdb, cred[i].tipo, cred[i].im, l, sizeof l, "W", "N")) casam++;
+  }
+  pthread_mutex_unlock(&trava);
+  printf("[pessoa] awards from Wikidata: %d, on %d title(s) of this page\n", n, casam); fflush(stdout);
 }
 
 // NUVIO CLEAN LEGACY: O SELO "VISTO" NA FILMOGRAFIA. O historico (Trakt e local) e indexado

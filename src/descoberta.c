@@ -7223,6 +7223,28 @@ static int tmdbElenco(const char *json, CatItem *d, int soVazios) {
     d->nElenco++;
   }
   free(t);
+  // NUVIO CLEAN LEGACY: a direcao na frente do elenco (dono, 19/12/2026: "I can't see the director").
+  // Do "crew" dos mesmos creditos (filme: job "Director"), com foto e id do TMDB, papel "Diretor";
+  // quem ja esta na fileira nao entra de novo.
+  { int postos = 0;
+    for (p = js_array(json, NULL, "crew"); p && postos < 2; p = js_prox(js_fim(p))) {
+      const char *f = js_fim(p);
+      char job[32] = "", nome[64] = "", caminho[128] = "";
+      js_texto(p, f, "job", job, sizeof job);
+      if (strcmp(job, "Director")) continue;
+      js_texto(p, f, "name", nome, sizeof nome);
+      if (!nome[0] || elencoIndice(d, nome) >= 0) continue;
+      if (d->nElenco == CAT_ELENCO_MAX) d->nElenco--;   // o ultimo ator cede o lugar
+      memmove(&d->elenco[postos + 1], &d->elenco[postos], sizeof d->elenco[0] * (size_t)(d->nElenco - postos));
+      memset(&d->elenco[postos], 0, sizeof d->elenco[0]);
+      snprintf(d->elenco[postos].nome, sizeof d->elenco[postos].nome, "%s", nome);
+      snprintf(d->elenco[postos].papel, sizeof d->elenco[postos].papel, "%s", i18n("Diretor"));
+      d->elenco[postos].tmdb = (long)js_num(p, f, "id", 0.0);
+      if (js_texto(p, f, "profile_path", caminho, sizeof caminho) && caminho[0] == '/')
+        snprintf(d->elenco[postos].foto, sizeof d->elenco[postos].foto, "https://image.tmdb.org/t/p/w185%s", caminho);
+      d->nElenco++;
+      postos++;
+    } }
   return casados;
 }
 
