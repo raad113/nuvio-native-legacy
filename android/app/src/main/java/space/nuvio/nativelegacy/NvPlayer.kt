@@ -142,6 +142,9 @@ object NvPlayer {
         private set
     @Volatile var porqueSemFonteIa: String = "no film yet"
         private set
+    /** O link que esta abrindo agora (a IA so usa a FonteIa deste link; nunca vai para o registro). */
+    @Volatile var urlParaIa: String = ""
+        private set
 
     @JvmStatic fun iaLigar(ligar: Int, chave: String) {
         val c = activity?.applicationContext ?: return
@@ -1475,6 +1478,7 @@ object NvPlayer {
         principal.removeCallbacks(estavelRun)
         val minha = sessao
         urlAtual = url
+        urlParaIa = url
         cabAtual = cabecalhos
         inicioAtualMs = inicioMs
         geracaoNative = geracao

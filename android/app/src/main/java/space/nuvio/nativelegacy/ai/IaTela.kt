@@ -96,6 +96,7 @@ object IaTela {
     @Volatile private var relato = ""
     // Lendo a frente no cache do player (LeitorCache): a cobertura usa as regras do cache
     @Volatile private var adiante = false
+    @Volatile private var leitorAtual: LeitorCache? = null
     @Volatile private var frenteS = 0
 
     /** Do tique do NvPlayer (fio principal). */
@@ -118,7 +119,11 @@ object IaTela {
             chave = if (ligar) chaveCopia else ""
             ctx = context.applicationContext
             estado = if (ligar) E_COMECANDO else E_DESLIGADA
+            adiante = false; frenteS = 0
+            posMs = 0L; bufMs = 0L   // a posicao do filme anterior nao vale para abrir o leitor deste
         }
+        // O leitor do filme anterior para ja (revisao: seguia decodificando ate ~20 s)
+        leitorAtual?.soltar(); leitorAtual = null
         if (!ligar) return
         val t = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
@@ -161,7 +166,7 @@ object IaTela {
     private fun rodar(c: Context, minha: Int) {
         fun vale() = minha == geracao
         // Uma falha que fechou o app da ultima vez: a IA fica desligada (o C desliga o ajuste)
-        if (ModeloCena.guarda.fechouDurante(c) || NudeNet.guarda.fechouDurante(c)) {
+        if (ModeloCena.guarda.fechouDurante(c) || NudeNet.guarda.fechouDurante(c) || LeitorCache.guarda.fechouDurante(c)) {
             if (vale()) { estado = E_FECHOU; relato = "the app closed during the AI last time; turned off" }
             return
         }
@@ -172,11 +177,25 @@ object IaTela {
         }
         if (!vale()) return
         carregar(c)
-        // Primeiro a frente, no cache do player; sem ele (ou desistindo), pela tela como antes
-        val porque = lerAdiante(c, minha)
-        if (porque == PARAR || !vale()) return
-        if (porque != null) { relato = "reading ahead off: $porque"; Log.i(TAG, "[ia] $relato") }
-        synchronized(trava) { if (vale()) estado = E_VENDO else return }
+        // Primeiro a frente, no cache do player; sem ele (ou desistindo), pela tela como antes. Quando o
+        // motivo passa (o filme ainda nao estava no cache), tenta de novo a cada minuto, ate 8 vezes.
+        var rodadas = 0
+        while (vale()) {
+            val porque = lerAdiante(c, minha)
+            rodadas++
+            if (porque == PARAR || porque == null || !vale()) return
+            val deNovo = porque.startsWith(DE_NOVO) && rodadas < 8
+            relato = "reading ahead off: ${porque.removePrefix(DE_NOVO)}" + if (deNovo) " (trying again in a minute)" else ""
+            Log.i(TAG, "[ia] $relato")
+            synchronized(trava) { if (vale()) estado = E_VENDO else return }
+            val prazo = if (deNovo) SystemClock.elapsedRealtime() + 60_000L else Long.MAX_VALUE
+            if (loopTela(c, minha, prazo) != 0) return
+        }
+    }
+
+    /** O jeito antigo, pela tela: ate [prazo] (0 = acabou o prazo, tentar ler a frente de novo) ou o fim (1). */
+    private fun loopTela(c: Context, minha: Int, prazo: Long): Int {
+        fun vale() = minha == geracao
         val tropeco = Tropeco()
         var copiaFalhas = 0
         var corFalhas = 0
@@ -186,20 +205,21 @@ object IaTela {
         var relatoEm = SystemClock.elapsedRealtime()
         var salvoEm = SystemClock.elapsedRealtime()
         while (vale()) {
+            if (SystemClock.elapsedRealtime() > prazo) return 0
             val rapido = ultMs < RAPIDO_ATE_MS && posMs - marcadaEm < RAPIDO_POR_MS
             val passo = if (rapido) PASSO_RAPIDO_MS else PASSO_MS
             Thread.sleep((passo - (SystemClock.elapsedRealtime() - inicio)).coerceIn(100L, passo))
-            if (!vale()) return
+            if (!vale()) return 1
             val agora = SystemClock.elapsedRealtime()
             if (agora - salvoEm > 60_000L) { salvoEm = agora; synchronized(trava) { salvar() } }
             if (agora - relatoEm > 60_000L) { relatoEm = agora; relato = linha() }
             if (tropeco.notar(agora, perdidos)) {
-                if (!vale()) return
+                if (!vale()) return 1
                 estado = E_TROPECOU
                 relato = "stopped for this film: it was stuttering (${linha()})"
                 Log.i(TAG, "[ia] $relato")
                 synchronized(trava) { salvar() }
-                return
+                return 1
             }
             if (!tocando || agora - tiqueEm > 2_000L) continue
             inicio = agora
@@ -207,9 +227,9 @@ object IaTela {
             val bmp = copiar()
             if (bmp == null) {
                 if (++copiaFalhas >= 5) {
-                    if (!vale()) return
+                    if (!vale()) return 1
                     estado = E_SEM_IMAGEM; relato = "the picture can't be copied on this copy"
-                    Log.i(TAG, "[ia] $relato"); return
+                    Log.i(TAG, "[ia] $relato"); return 1
                 }
                 continue
             }
@@ -229,9 +249,9 @@ object IaTela {
                 val n = px.size.coerceAtLeast(1)
                 if (Ajudantes.corEstranha((r / n).toInt(), (g / n).toInt(), (b / n).toInt())) {
                     if (++corFalhas >= 10) {
-                        if (!vale()) return
+                        if (!vale()) return 1
                         estado = E_SEM_IMAGEM; relato = "the copied picture comes out green or purple (Dolby Vision?)"
-                        Log.i(TAG, "[ia] $relato"); return
+                        Log.i(TAG, "[ia] $relato"); return 1
                     }
                     continue
                 }
@@ -245,11 +265,11 @@ object IaTela {
                     }
                     if (notas == null) {
                         if (ModeloCena.falhou || NudeNet.falhou) {
-                            if (!vale()) return
+                            if (!vale()) return 1
                             val fechou = (ModeloCena.erro ?: NudeNet.erro).orEmpty().contains("closed")
                             estado = if (fechou) E_FECHOU else E_NAO_RODA
                             relato = "the AI can't run here: ${ModeloCena.erro ?: NudeNet.erro}"
-                            Log.i(TAG, "[ia] $relato"); return
+                            Log.i(TAG, "[ia] $relato"); return 1
                         }
                         continue
                     }
@@ -264,10 +284,12 @@ object IaTela {
                 bmp.recycle()
             }
         }
+        return 1
     }
 
     private enum class Fim { OK, PRETA, COR, MODELO, NULO }
     private const val PARAR = "\u0000stop"
+    private const val DE_NOVO = "\u0001"
 
     /**
      * O trabalho de uma imagem, pela tela ou lida a frente: quase preta conta como limpa sem avaliar;
@@ -304,28 +326,43 @@ object IaTela {
 
     /**
      * Le o filme a frente da tela no cache do player (plano 2026-12-19-ai-look-ahead). Devolve por que
-     * parou para voltar a tela, [PARAR] quando a IA deve parar de vez, ou null quando o filme acabou.
+     * parou para voltar a tela ([DE_NOVO] na frente quando vale tentar de novo daqui a um minuto),
+     * [PARAR] quando a IA deve parar de vez, ou null quando a IA foi desligada ou trocou de filme.
      */
     private fun lerAdiante(c: Context, minha: Int): String? {
         fun vale() = minha == geracao
-        val fonte = space.nuvio.nativelegacy.NvPlayer.fonteIa ?: return space.nuvio.nativelegacy.NvPlayer.porqueSemFonteIa.ifEmpty { "no disk cache" }
-        val leitor = LeitorCache(c, fonte)
-        try {
-            var aberto = false
-            for (t in 0 until 3) {
-                if (!vale()) return null
-                if (leitor.abrir(posMs)) { aberto = true; break }
-                Thread.sleep(5_000L)
-            }
-            if (!aberto) return "the film didn't open from the cache: ${leitor.motivo}"
+        val np = space.nuvio.nativelegacy.NvPlayer
+        // TV de pouca memoria: um segundo decodificador ao lado do filme pesa demais (revisao)
+        if (np.poucaRamAparelho) return "a low-memory TV (the screen is used instead)"
+        // A fonte DESTE filme: o C pode ligar a IA antes de o player abrir a copia nova (revisao)
+        var fonte: space.nuvio.nativelegacy.NvPlayer.FonteIa? = null
+        for (t in 0 until 20) {
             if (!vale()) return null
-            adiante = true
-            estado = E_ADIANTE
-            Log.i(TAG, "[ia] reading ahead on (decoder ${leitor.decoder})")
-            relato = "reading ahead on (decoder ${leitor.decoder})"
+            val f = np.fonteIa
+            if (f != null && f.url == np.urlParaIa) { fonte = f; break }
+            Thread.sleep(500L)
+        }
+        if (fonte == null) {
+            val porque = np.porqueSemFonteIa
+            // Sem cache, HLS/DASH e pouco espaco nao mudam neste filme; "ainda abrindo" pode mudar
+            return if (porque.contains("HLS") || porque.contains("off") || porque.contains("space")) porque
+                   else DE_NOVO + (porque.ifEmpty { "the film's disk cache isn't ready" })
+        }
+        val leitor = LeitorCache(c, fonte)
+        leitorAtual = leitor
+        if (!vale()) { leitor.soltar(); return null }
+        try {
+            if (!leitor.abrir(posMs)) return if (vale()) DE_NOVO + "the film didn't open from the cache: ${leitor.motivo}" else null
+            synchronized(trava) {
+                if (!vale()) return null
+                adiante = true
+                estado = E_ADIANTE
+                relato = "reading ahead on (decoder ${leitor.decoder})"
+            }
+            Log.i(TAG, "[ia] $relato")
             val tropeco = Tropeco()
             var cursor = posMs - RegrasLeitura.PASSO_MS
-            var falhas = 0; var lidas = 0; var msTot = 0L
+            var conta = RegrasLeitura.Contagem()
             var relatoEm = SystemClock.elapsedRealtime(); var salvoEm = relatoEm
             while (vale()) {
                 val agora = SystemClock.elapsedRealtime()
@@ -335,35 +372,48 @@ object IaTela {
                 val tela = posMs
                 val volta = RegrasLeitura.recomecar(cursor, tela)
                 if (volta != cursor) cursor = volta - RegrasLeitura.PASSO_MS   // uma busca: le de novo a partir da tela
-                frenteS = ((cursor - tela) / 1000L).toInt().coerceAtLeast(0)
+                synchronized(trava) { if (vale()) frenteS = ((cursor - tela) / 1000L).toInt().coerceAtLeast(0) }
                 val prox = RegrasLeitura.proximo(cursor, tela, bufMs)
                 if (prox == null) { Thread.sleep(500L); continue }
                 val t0 = SystemClock.elapsedRealtime()
                 when (val r = leitor.quadro(prox)) {
                     is LeitorCache.Resultado.Quadro -> {
-                        falhas = 0
                         val fim = try { processar(c, minha, r.posMs, r.bmp) {} } finally { r.bmp.recycle() }
                         if (fim == Fim.MODELO) {
-                            if (!vale()) return null
-                            val fechou = (ModeloCena.erro ?: NudeNet.erro).orEmpty().contains("closed")
-                            estado = if (fechou) E_FECHOU else E_NAO_RODA
-                            relato = "the AI can't run here: ${ModeloCena.erro ?: NudeNet.erro}"
+                            synchronized(trava) {
+                                if (!vale()) return null
+                                val fechou = (ModeloCena.erro ?: NudeNet.erro).orEmpty().contains("closed")
+                                estado = if (fechou) E_FECHOU else E_NAO_RODA
+                                relato = "the AI can't run here: ${ModeloCena.erro ?: NudeNet.erro}"
+                            }
                             return PARAR
                         }
-                        if (fim == Fim.OK) { val ms = SystemClock.elapsedRealtime() - t0; lidas++; msTot += ms; msTotal += ms }
+                        val ms = SystemClock.elapsedRealtime() - t0
+                        // A imagem ja passou na tela quando ficou pronta: a leitura nao esta a frente
+                        val atras = if (r.posMs < posMs) conta.atras + 1 else 0
+                        conta = when (fim) {
+                            Fim.OK, Fim.PRETA -> conta.copy(faltas = 0, erros = 0, inuteis = 0, atras = atras,
+                                lidas = conta.lidas + 1, msTotal = conta.msTotal + ms)
+                            else -> conta.copy(faltas = 0, erros = 0, inuteis = conta.inuteis + 1, atras = atras)
+                        }
+                        if (fim == Fim.OK) msTotal += ms
                         cursor = maxOf(prox, r.posMs)
                     }
-                    is LeitorCache.Resultado.NaoGuardado -> { falhas++; Thread.sleep(1_000L) }
+                    is LeitorCache.Resultado.NaoGuardado -> { conta = conta.copy(faltas = conta.faltas + 1); Thread.sleep(1_000L) }
                     is LeitorCache.Resultado.Repetido -> cursor = prox
-                    is LeitorCache.Resultado.Falhou -> { falhas++; cursor = prox; leitor.motivo?.let { relato = "reading ahead: $it" } }
+                    is LeitorCache.Resultado.Falhou -> { conta = conta.copy(erros = conta.erros + 1); cursor = prox }
                 }
-                RegrasLeitura.desistir(falhas, if (lidas > 0) msTot / lidas else 0L, lidas)?.let { return it }
+                leitor.inutil?.let { return it }
+                RegrasLeitura.desistir(conta)?.let { why ->
+                    // Faltas no cache podem passar (o player baixa mais): tentar de novo depois
+                    return if (conta.faltas >= RegrasLeitura.FALHAS_MAX) DE_NOVO + why else why
+                }
             }
             return null
         } finally {
-            adiante = false
-            frenteS = 0
+            synchronized(trava) { if (minha == geracao) { adiante = false; frenteS = 0 } }
             leitor.soltar()
+            if (leitorAtual === leitor) leitorAtual = null
         }
     }
 

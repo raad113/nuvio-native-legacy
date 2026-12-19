@@ -56,8 +56,14 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
     private var reader: ImageReader? = null
     private var tamanho: Pair<Int, Int>? = null
     @Volatile private var erro: PlaybackException? = null
-    @Volatile private var aviso: CountDownLatch? = null
+    @Volatile private var aviso: CountDownLatch? = null      // uma imagem chegou (ou erro)
+    @Volatile private var pronto: CountDownLatch? = null     // o filme abriu (ou erro)
     private var assinatura: IntArray? = null
+    /** Imagens de 10 bits (HDR) que o decodificador so entrega como P010 (Android 13+). */
+    @Volatile private var useP010 = false
+    /** Por que este leitor nunca vai dar imagens (formato que o Android nao entrega): a IA volta a tela. */
+    @Volatile var inutil: String? = null
+        private set
 
     /** Por que o leitor falhou por ultimo (para o registro; sem o link). */
     @Volatile var motivo: String? = null
@@ -65,7 +71,10 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
     @Volatile var decoder: String? = null
         private set
 
-    internal val guarda = Guarda("leitor")
+    companion object {
+        /** A bandeira de seguranca do decodificador do leitor (como a dos modelos). */
+        internal val guarda = Guarda("leitor")
+    }
 
     /** Roda [bloco] no fio do leitor e espera o resultado (no maximo [prazoMs]). */
     private fun <T> noFio(prazoMs: Long, bloco: () -> T): T? {
@@ -76,11 +85,16 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
     }
 
     /** Abre o filme no cache a partir de [posMs] (onde o player baixou); false (com [motivo]) quando nao da. */
-    fun abrir(posMs: Long): Boolean {
+    fun abrir(posMs: Long): Boolean = guarda.rodar(context) { abrirInterno(posMs) }
+
+    private fun abrirInterno(posMs: Long): Boolean {
         erro = null
-        val pronto = CountDownLatch(1)
-        aviso = pronto
+        val abriu = CountDownLatch(1)
+        pronto = abriu
         val montou = noFio(5_000L) {
+            // Uma tentativa anterior: solta o player e o leitor de imagens dela (revisao: vazavam)
+            runCatching { player?.release() }; player = null
+            runCatching { reader?.close() }; reader = null
             val seletor = MediaCodecSelector { mime, seguro, tunel ->
                 // Dolby Vision: o player usa o decodificador HEVC/AVC da camada base
                 if (mime == MimeTypes.VIDEO_DOLBY_VISION) emptyList()
@@ -108,15 +122,15 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
                 ) { decoder = decoderName }
             })
             p.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) aviso?.countDown() }
-                override fun onPlayerError(error: PlaybackException) { erro = error; aviso?.countDown() }
+                override fun onPlaybackStateChanged(state: Int) { if (state == Player.STATE_READY) pronto?.countDown() }
+                override fun onPlayerError(error: PlaybackException) { erro = error; pronto?.countDown(); aviso?.countDown() }
             })
             p.setMediaItem(MediaItem.Builder().setUri(fonte.url).build(), posMs.coerceAtLeast(0L))
             p.prepare()
             true
         } ?: false
         if (!montou) { motivo = motivo ?: "the reader couldn't be set up"; return false }
-        if (!pronto.await(15_000L, TimeUnit.MILLISECONDS)) { motivo = "the film didn't open from the cache in 15 s"; return false }
+        if (!abriu.await(12_000L, TimeUnit.MILLISECONDS)) { motivo = "the film didn't open from the cache in 12 s"; return false }
         erro?.let { motivo = descrever(it); return false }
         return noFio(3_000L) {
             val f = player?.videoFormat
@@ -127,7 +141,8 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
 
     private fun fazerReader(w: Int, h: Int) {
         reader?.close()
-        val r = ImageReader.newInstance(w, h, ImageFormat.YUV_420_888, 3)
+        val formato = if (useP010 && android.os.Build.VERSION.SDK_INT >= 33) ImageFormat.YCBCR_P010 else ImageFormat.YUV_420_888
+        val r = ImageReader.newInstance(w, h, formato, 2)
         r.setOnImageAvailableListener({ aviso?.countDown() }, handler)
         reader = r
         tamanho = w to h
@@ -135,11 +150,15 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
     }
 
     /** A imagem-chave em [posMs] ou logo depois, com [altura] px de altura. Nunca le o que nao esta no cache. */
-    fun quadro(posMs: Long, altura: Int = 224): Resultado = guarda.rodar(context) { lerQuadro(posMs, altura) }
+    fun quadro(posMs: Long, altura: Int = 224): Resultado {
+        val r = guarda.rodar(context) { lerQuadro(posMs, altura) }
+        if (r is Resultado.Quadro) guarda.deuCerto(context)
+        return r
+    }
 
     private fun lerQuadro(posMs: Long, altura: Int): Resultado {
-        val chegou = CountDownLatch(1)
-        aviso = chegou
+        var espera = CountDownLatch(1)
+        aviso = espera
         val pediu = noFio(2_000L) {
             val p = player ?: return@noFio false
             if (erro != null) { erro = null; p.prepare() }   // depois de um trecho fora do cache
@@ -149,22 +168,21 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
             true
         } ?: false
         if (!pediu) return Resultado.Falhou(motivo ?: "not open")
-        // Espera a imagem (ou o erro), ate 8 s; uma imagem velha que chega antes e descartada no fio
+        // Ate 8 s pela imagem (ou o erro). O aviso novo e posto ANTES de olhar, para uma imagem que chega
+        // entre o olhar e o esperar nao se perder (revisao)
         val prazo = System.currentTimeMillis() + 8_000L
-        var res: Resultado? = null
-        while (res == null) {
-            val resta = prazo - System.currentTimeMillis()
-            if (resta <= 0) return Resultado.Falhou("no picture within 8 s")
-            chegou.await(resta, TimeUnit.MILLISECONDS)
+        while (true) {
+            val r = noFio(3_000L) { pegar()?.let { img -> converter(img, altura) } }
+            if (r != null) return r
             erro?.let { e -> return if (faltaNoCache(e)) Resultado.NaoGuardado else Resultado.Falhou(descrever(e)) }
-            res = noFio(3_000L) { pegar()?.let { img -> converter(img, altura) } }
-            if (res == null && chegou.count == 0L) {
-                // Avisou sem imagem utilizavel: espera o proximo aviso
-                val novo = CountDownLatch(1); aviso = novo
-                if (!novo.await(resta.coerceAtMost(2_000L), TimeUnit.MILLISECONDS)) return Resultado.Falhou("no picture within 8 s")
+            inutil?.let { return Resultado.Falhou(it) }
+            val resta = prazo - System.currentTimeMillis()
+            if (resta <= 0 || !espera.await(resta, TimeUnit.MILLISECONDS)) {
+                return Resultado.Falhou("no picture within 8 s")
             }
+            espera = CountDownLatch(1)
+            aviso = espera
         }
-        return res
     }
 
     /** No fio do leitor: a imagem em bitmap, ou Repetido quando e igual a anterior. */
@@ -197,7 +215,11 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
             val m = Regex("(\\d+)x(\\d+)").find(e.message.orEmpty())
             val w = m?.groupValues?.get(1)?.toIntOrNull(); val h = m?.groupValues?.get(2)?.toIntOrNull()
             if (w != null && h != null && (w to h) != tamanho) fazerReader(w, h)
-            else motivo = "picture: ${e.javaClass.simpleName}: ${e.message?.take(100)}"
+            else if (!useP010 && android.os.Build.VERSION.SDK_INT >= 33) {
+                // Formato errado: imagem de 10 bits (HDR) que nao vem em 8 bits; refaz o leitor em P010
+                useP010 = true
+                tamanho?.let { (tw, th) -> fazerReader(tw, th) }
+            } else inutil = "the picture format can't be read (${e.javaClass.simpleName})"
             null
         }
     }
@@ -214,7 +236,7 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
         val ow = (sw.toLong() * oh / sh).toInt().coerceAtLeast(1)
         val y = img.planes[0]; val u = img.planes[1]; val v = img.planes[2]
         val yb = y.buffer; val ub = u.buffer; val vb = v.buffer
-        val hi = if (y.pixelStride == 2) 1 else 0   // 10 bits em 2 bytes: o byte alto e o valor de 8 bits
+        val hi = if (useP010 || y.pixelStride == 2) 1 else 0   // 10 bits em 2 bytes: o byte alto e o valor de 8 bits
         val px = IntArray(ow * oh)
         for (oy in 0 until oh) {
             val sy = crop.top + (oy.toLong() * sh / oh).toInt(); val cy = sy / 2
@@ -246,7 +268,7 @@ class LeitorCache(private val context: Context, private val fonte: NvPlayer.Font
 
     /** Solta tudo (sem esperar): o player, o leitor de imagens e o fio. */
     fun soltar() {
-        aviso?.countDown()
+        aviso?.countDown(); pronto?.countDown()
         handler.post {
             runCatching { player?.release() }; player = null
             runCatching { reader?.close() }; reader = null

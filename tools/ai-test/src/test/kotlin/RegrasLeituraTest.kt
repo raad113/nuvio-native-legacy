@@ -10,7 +10,10 @@ class RegrasLeituraTest {
     @Test fun nextReadIsTwoSecondsOnAndWaitsWhenAhead() {
         assertEquals(12_000L, RegrasLeitura.proximo(10_000, 10_000, 120_000))
         assertNull(RegrasLeitura.proximo(70_001, 10_000, 120_000))   // more than 60 s ahead
-        assertNull(RegrasLeitura.proximo(10_000, 10_000, 14_000))    // the buffer minus 5 s is reached
+        assertNull(RegrasLeitura.proximo(10_000, 10_000, 14_000))    // the edge of what is downloaded
+        // Review: the 15 s margin covers a 5 MB cache fragment still being written (low bitrates)
+        assertNull(RegrasLeitura.proximo(10_000, 10_000, 26_000))
+        assertEquals(12_000L, RegrasLeitura.proximo(10_000, 10_000, 28_000))
     }
 
     @Test fun readingRestartsAfterASeek() {
@@ -20,10 +23,17 @@ class RegrasLeituraTest {
     }
 
     @Test fun givesUpWhenTooSlowOrNothingCached() {
-        assertNotNull(RegrasLeitura.desistir(15, 300, 5))
-        assertNotNull(RegrasLeitura.desistir(0, 4_500, 6))
-        assertNull(RegrasLeitura.desistir(3, 900, 10))
-        assertNull(RegrasLeitura.desistir(0, 4_500, 2))   // the average needs 5 pictures
+        val ok = RegrasLeitura.Contagem()
+        assertNull(RegrasLeitura.desistir(ok))
+        assertNotNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(faltas = 15)))
+        assertNotNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(erros = 5)))         // decode failures
+        assertNotNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(inuteis = 10)))      // green/purple pictures
+        assertNotNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(atras = 5)))         // can't stay ahead of the screen
+        // The speed is judged once, at the 5th picture: over 2.5 s a picture can't keep ahead
+        assertNotNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(lidas = 5, msTotal = 5 * 3_000L)))
+        assertNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(lidas = 5, msTotal = 5 * 1_500L)))
+        assertNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(lidas = 9, msTotal = 9 * 3_000L)))   // later slow pictures (a body check in a scene) don't stop it
+        assertNull(RegrasLeitura.desistir(RegrasLeitura.Contagem(lidas = 2, msTotal = 2 * 9_000L)))
     }
 
     @Test fun aheadCoverJoinsCloseUps() {
