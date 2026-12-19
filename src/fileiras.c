@@ -98,6 +98,7 @@ static int   carregado;
 // nasce nesta versao ja nasce limpo; so o que veio de antes passa por ela, e
 // uma vez so. Ver fil_migrar_197.
 static int   migrado197;
+static int   bibPosta;   // NUVIO CLEAN: Biblioteca ja posta depois de Continuar assistindo
 static int   registroSujo;   // ver fil_gravar_registro
 // FONTE DO DESTAQUE. "" = automatico (os primeiros titulos do catalogo, que e
 // o que a home sempre fez), "*" = sorteio do catalogo, qualquer outra coisa = a
@@ -188,6 +189,12 @@ int fil_origem_de(const char *chave) {
   if (!chave || !chave[0]) return FIL_ORIGEM_APP;
   if (!strcmp(chave, "continue_watching") ||
       !strcmp(chave, "social_activity") ||
+      // NUVIO CLEAN: a fileira da Biblioteca e as listas de pasta postas na
+      // Home (colfixas) sao montadas pelo app. Contadas como catalogo, nenhum
+      // addon as declarava e a Home as escondia (semDecl/semAddon): o dono
+      // moveu a Biblioteca para 3a e ela sumiu (19/12/2026).
+      !strcmp(chave, "library") ||
+      !strncmp(chave, "nvcolfix_", 9) ||
       !strcmp(chave, "last_session")) return FIL_ORIGEM_APP;
   if (!strncmp(chave, "collection_", 11)) return FIL_ORIGEM_COLECAO;
   return FIL_ORIGEM_CATALOGO;
@@ -324,6 +331,8 @@ static void gravar(void) {
         "limite %d\nordem %d\n", limite, ordemLocal);
   if (migrado197 && k < cap)
     k += (size_t)snprintf(txt + k, cap - k, "migracao 197\n");
+  if (bibPosta && k < cap)
+    k += (size_t)snprintf(txt + k, cap - k, "biblioteca_posta 1\n");
   // Linha propria e com prefixo, como `limite` e `ordem`: o leitor ignora
   // prefixo que nao conhece, entao um arquivo escrito por esta versao continua
   // valendo numa anterior (ela so nao ve o destaque) e vice-versa.
@@ -365,6 +374,7 @@ static void carregar(void) {
   FILE *f;
   carregado = 1;
   donoAuto[0] = 0;
+  bibPosta = 0;
   // ZERA A FONTE DO DESTAQUE ANTES DE LER, e nao so ao achar a linha.
   //
   // `heroFonte` e estatico e carregar() roda de novo na TROCA DE PERFIL. Sem
@@ -397,6 +407,8 @@ static void carregar(void) {
       limite = limita(atoi(buf + 7), FIL_LIMITE_MIN, FIL_LIMITE_MAX);
     } else if (!strncmp(buf, "ordem ", 6)) {
       ordemLocal = atoi(buf + 6) ? 1 : 0;
+    } else if (!strcmp(buf, "biblioteca_posta 1")) {
+      bibPosta = 1;
     } else if (!strcmp(buf, "migracao 197")) {
       migrado197 = 1;
     } else if (!strncmp(buf, "hero ", 5)) {
@@ -1368,6 +1380,29 @@ static void registrar(const FilPassada *passada, const char *chave,
   // reescrita por chave e escrita em flash sem motivo. O flush e explicito, em
   // fil_gravar_registro. E "so quando MUDOU": a descoberta registra as mesmas
   // ~16 chaves a cada ciclo de sync, e nenhuma delas e novidade.
+  // NUVIO CLEAN: UMA VEZ por perfil, a Biblioteca vai para logo depois de
+  // "Continuar assistindo" na lista. Nova, ela entrava no fim, e com ordem
+  // propria da pessoa a Home a desenhava por ultimo ("I found it at the
+  // last"). Depois disso quem manda e a pessoa: mover em Ajustes vale.
+  if (!bibPosta && !strcmp(chave, "library")) {
+    int ib = -1, ic = -1, k, alvo;
+    for (k = 0; k < nLinhas; k++) {
+      if (!strcmp(linhas[k].chave, "library")) ib = k;
+      else if (!strcmp(linhas[k].chave, "continue_watching")) ic = k;
+    }
+    if (ib >= 0) {
+      alvo = ic >= 0 ? ic + 1 : 0;
+      if (alvo > ib) alvo--;
+      if (alvo != ib) {
+        Linha t = linhas[ib];
+        if (ib < alvo) memmove(&linhas[ib], &linhas[ib + 1], sizeof(Linha) * (size_t)(alvo - ib));
+        else memmove(&linhas[alvo + 1], &linhas[alvo], sizeof(Linha) * (size_t)(ib - alvo));
+        linhas[alvo] = t;
+      }
+      bibPosta = 1;
+      grava = 1;
+    }
+  }
   if (grava) registroSujo = 1;
   pthread_mutex_unlock(&trava);
 }
@@ -2159,6 +2194,7 @@ void fil_esquecer(void) {
   limiteOrigem = 0;
   carregado = 1;   // nao reler o arquivo de quem saiu
   migrado197 = 1;  // lista vazia: nada a limpar
+  bibPosta = 0;
   memset(linhas, 0, sizeof linhas);
   gravar();
   registroSujo = 0;  // just written; nothing pending for a later switch to flush
