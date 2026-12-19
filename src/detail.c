@@ -7848,11 +7848,20 @@ static void desenhaPessoa(float a) {
             txt_desenhar_alpha(lp, x, yl, a * 0.95f);
             yl += lp.h + 4.0f;
           }
-          { char pr[160];
-            if (pessoa_premios_linha(i, pr, sizeof pr, i18n("Venceu"), i18n("Indicado"))) {
-              TxtLinha lr = txt_linha_corta(TXT_MINI, pr, 236, 196, 92, 255, PES_CARD_W);
-              txt_desenhar_alpha(lr, x, yl, a);
-            } } } }
+          (void)yl; } }
+      // Premio: uma aba no alto do cartaz, "Oscar Nominee" / "Oscar Winner" (o dono preferiu o
+      // jeito dos cartazes da Home a linha dourada embaixo, 19/12/2026). Vencedor: aba dourada.
+      { char nome[32]; int venceu = 0;
+        if (pessoa_premios_selo(i, nome, sizeof nome, &venceu)) {
+          char rot[64]; snprintf(rot, sizeof rot, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
+          int cv = venceu ? 40 : 255;
+          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cv, cv - (venceu ? 10 : 0), cv - (venceu ? 20 : 0), 255, r.w - 64.0f);
+          float tw = (float)lt.w + 24.0f, th = (float)lt.h + 10.0f;
+          GfxRect ab = { r.x + (r.w - tw) * 0.5f, r.y + 6.0f, tw, th };
+          if (venceu) gfx_cor(ab, 8.0f, 236 / 255.0f, 196 / 255.0f, 92 / 255.0f, 0.95f * a);
+          else gfx_cor(ab, 8.0f, 0.10f, 0.11f, 0.14f, 0.82f * a);
+          txt_desenhar_alpha(lt, ab.x + 12.0f, ab.y + 5.0f, a);
+        } }
     }
 #ifdef NV_TOUCH_UI
     if (telefoneui_ativo()) gfx_sem_recorte();

@@ -28,6 +28,11 @@ void premios_curto(const char *rotulo, char *dst, size_t n);
 // certo ("movie"/"tv") ou pelo IMDb. Devolve 1 quando ha alguma coisa (dst "" quando nao).
 int  premios_linha(const Premio *v, int n, long tmdb, const char *tipo, const char *imdb,
                    char *dst, size_t tam, const char *txtVenceu, const char *txtIndicado);
+// The tag on a credit's poster ("Oscar" + won/nominated): the most important award of that title,
+// in the order Oscar, Golden Globe, BAFTA, Emmy, Palme d'Or, Venice, Berlinale, SAG, Critics'
+// Choice, then any other; a win beats a nomination of the same award. Razzies never. 1 when found.
+int  premios_selo(const Premio *v, int n, long tmdb, const char *tipo, const char *imdb,
+                  char *dst, size_t tam, int *venceu);
 // Totais para a ficha: recebidos e indicacoes (o Razzie, "pior do ano", nao conta).
 void premios_contar(const Premio *v, int n, int *venceu, int *indicado);
 #endif

@@ -73,6 +73,22 @@ static void linha_do_cartaz(void) {
   assert(premios_linha(v, n, 42, "movie", "", b, sizeof b, "Won", "Nominated") == 0);
 }
 
+// The tag on the poster: the biggest award of the title, a win beating a nomination of the same award
+static void selo_do_cartaz(void) {
+  Premio v[16]; int n = premios_ler(RESP, v, 16), w = -1; char b[32];
+  // Creed: Oscar nomination outranks the Golden Globe win
+  assert(premios_selo(v, n, 312221, "movie", "", b, sizeof b, &w) == 1 && !strcmp(b, "Oscar") && w == 0);
+  assert(premios_selo(v, n, 1405, "tv", "", b, sizeof b, &w) == 1 && !strcmp(b, "Emmy") && w == 0);
+  assert(premios_selo(v, n, 42, "movie", "", b, sizeof b, &w) == 0 && !b[0]);
+  // A Razzie alone never makes a tag
+  Premio r[1]; memset(r, 0, sizeof r);
+  snprintf(r[0].nome, sizeof r[0].nome, "Golden Raspberry Award for Worst Actor"); r[0].venceu = 1; r[0].tmdb_filme = 7;
+  assert(premios_selo(r, 1, 7, "movie", "", b, sizeof b, &w) == 0);
+  // A win of a smaller award still shows when there is nothing bigger
+  snprintf(r[0].nome, sizeof r[0].nome, "Golden Globe Award for Best Actor"); r[0].venceu = 1;
+  assert(premios_selo(r, 1, 7, "movie", "", b, sizeof b, &w) == 1 && !strcmp(b, "Golden Globe") && w == 1);
+}
+
 static void totais(void) {
   Premio v[16]; int n = premios_ler(RESP, v, 16), w = 0, i = 0;
   premios_contar(v, n, &w, &i);
@@ -89,7 +105,7 @@ static void endereco(void) {
 }
 
 int main(void) {
-  le_a_resposta(); resposta_com_espacos(); nomes_curtos(); linha_do_cartaz(); totais(); endereco();
-  printf("ok: premios (6 tests)\n");
+  le_a_resposta(); resposta_com_espacos(); nomes_curtos(); linha_do_cartaz(); selo_do_cartaz(); totais(); endereco();
+  printf("ok: premios (7 tests)\n");
   return 0;
 }

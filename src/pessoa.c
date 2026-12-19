@@ -534,6 +534,15 @@ int pessoa_premios_linha(int i, char *dst, size_t tam, const char *venceu, const
   pthread_mutex_unlock(&trava);
   return r;
 }
+int pessoa_premios_selo(int i, char *dst, size_t tam, int *venceu) {
+  if (!dst || !tam) return 0;
+  dst[0] = 0;
+  pthread_mutex_lock(&trava);
+  int r = i >= 0 && i < nCred && nPremios > 0 &&
+          premios_selo(premios, nPremios, cred[i].tmdb, cred[i].tipo, cred[i].im, dst, tam, venceu);
+  pthread_mutex_unlock(&trava);
+  return r;
+}
 int pessoa_premios_total(int *venceu, int *indicado) {
   pthread_mutex_lock(&trava);
   int r = premiosProntos && nPremios > 0;

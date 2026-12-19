@@ -142,6 +142,27 @@ int premios_linha(const Premio *v, int n, long tmdb, const char *tipo, const cha
   return 1;
 }
 
+int premios_selo(const Premio *v, int n, long tmdb, const char *tipo, const char *imdb,
+                 char *dst, size_t tam, int *venceu) {
+  static const char *const ORDEM[] = { "Oscar", "Golden Globe", "BAFTA", "Emmy", "Palme d'Or", "Venice",
+                                       "Berlinale", "SAG Award", "Critics' Choice" };
+  const int NO = (int)(sizeof ORDEM / sizeof ORDEM[0]);
+  int melhor = -1, nota = 1 << 30;
+  if (dst && tam) dst[0] = 0;
+  for (int i = 0; i < n; i++) {
+    if (!casa(&v[i], tmdb, tipo, imdb) || tem(v[i].nome, "Golden Raspberry")) continue;
+    char c[24]; premios_curto(v[i].nome, c, sizeof c);
+    int k = NO;
+    for (int j = 0; j < NO; j++) if (!strcmp(c, ORDEM[j])) { k = j; break; }
+    int s = k * 2 + (v[i].venceu ? 0 : 1);   // menor = mais importante
+    if (s < nota) { nota = s; melhor = i; }
+  }
+  if (melhor < 0) return 0;
+  if (dst && tam) premios_curto(v[melhor].nome, dst, tam);
+  if (venceu) *venceu = v[melhor].venceu;
+  return 1;
+}
+
 void premios_contar(const Premio *v, int n, int *venceu, int *indicado) {
   int a = 0, b = 0;
   for (int i = 0; i < n; i++) {
