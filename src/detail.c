@@ -7818,6 +7818,29 @@ static void desenhaPessoa(float a) {
       } else {
         gfx_cor(r, raioCartaz(PES_CARD_W, PES_CARD_H), 0.13f, 0.13f, 0.13f, a);
       }
+      // Premio: uma faixa no alto do cartaz, "Oscar Winner +2" / "Oscar Nominee" (o dono escolheu a
+      // opcao C do mock-up, 19/12/2026): dourada com letra escura = venceu, verde-azulada com letra
+      // branca = indicado. Desenhada ANTES do selo "visto", que fica por cima no canto.
+      { char nome[32]; int venceu = 0, outros = 0;
+        if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros)) {
+          char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
+          // "+N": outros premios do titulo (Globo de Ouro, BAFTA...) alem do que a faixa mostra
+          if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
+          int cr = venceu ? 35 : 255, cg = venceu ? 28 : 255, cb = venceu ? 10 : 255;
+          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 20.0f);
+          float fh = (float)lt.h + 12.0f;
+          float br = venceu ? 236 / 255.0f : 0.09f, bg = venceu ? 196 / 255.0f : 0.42f, bb = venceu ? 92 / 255.0f : 0.40f;
+          // Cantos de cima iguais aos do cartaz: um retangulo arredondado mais alto, cortado na altura da faixa
+          float rp = raioCartaz(PES_CARD_W, PES_CARD_H) * r.h, alto = fh + rp * 2.0f;
+#ifdef NV_TOUCH_UI
+          if (telefoneui_ativo()) gfx_cor((GfxRect){ r.x, r.y, r.w, fh }, 0.0f, br, bg, bb, 0.95f * a);
+          else
+#endif
+          { gfx_recorte(r.x, r.y, r.w, fh);
+            gfx_cor((GfxRect){ r.x, r.y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+            gfx_sem_recorte(); }
+          txt_desenhar_alpha(lt, r.x + (r.w - (float)lt.w) * 0.5f, r.y + 6.0f, a);
+        } }
       // NUVIO CLEAN LEGACY: o selo "visto" tambem na filmografia (o mesmo dos cartazes da Home)
       if (ajustes_selo_visto() && pessoa_credito_imdb(i)[0]) {
         const char *im = pessoa_credito_imdb(i);
@@ -7849,21 +7872,6 @@ static void desenhaPessoa(float a) {
             yl += lp.h + 4.0f;
           }
           (void)yl; } }
-      // Premio: uma aba no alto do cartaz, "Oscar Nominee" / "Oscar Winner" (o dono preferiu o
-      // jeito dos cartazes da Home a linha dourada embaixo, 19/12/2026). Vencedor: aba dourada.
-      { char nome[32]; int venceu = 0, outros = 0;
-        if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros)) {
-          char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
-          // "+N": outros premios do titulo (Globo de Ouro, BAFTA...) alem do que a aba mostra
-          if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
-          int cv = venceu ? 40 : 255;
-          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cv, cv - (venceu ? 10 : 0), cv - (venceu ? 20 : 0), 255, r.w - 64.0f);
-          float tw = (float)lt.w + 24.0f, th = (float)lt.h + 10.0f;
-          GfxRect ab = { r.x + (r.w - tw) * 0.5f, r.y + 6.0f, tw, th };
-          if (venceu) gfx_cor(ab, 8.0f, 236 / 255.0f, 196 / 255.0f, 92 / 255.0f, 0.95f * a);
-          else gfx_cor(ab, 8.0f, 0.09f, 0.42f, 0.40f, 0.95f * a);   // indicado: verde-azulado cheio (o escuro sumia em cartaz escuro)
-          txt_desenhar_alpha(lt, ab.x + 12.0f, ab.y + 5.0f, a);
-        } }
     }
 #ifdef NV_TOUCH_UI
     if (telefoneui_ativo()) gfx_sem_recorte();
