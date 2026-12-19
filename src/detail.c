@@ -7810,9 +7810,13 @@ static void desenhaPessoa(float a) {
         txt_desenhar_alpha(lc, x, y + PES_CARD_H + 12.0f, a);
         { const char *ano = pessoa_credito_ano(i);
           const char *pap = pessoa_credito_papel(i);
-          char sub[96];
-          snprintf(sub, sizeof sub, "%s%s%s", ano,
-                   (ano[0] && pap[0]) ? "  \xc2\xb7  " : "", pap);
+          char sub[112], nt[16] = "";
+          // NUVIO CLEAN LEGACY: a nota do TMDB em cada filme (dono, 19/12/2026)
+          int nota = pessoa_credito_nota(i);
+          if (nota > 0) snprintf(nt, sizeof nt, "\xe2\x98\x85 %d.%d", nota / 10, nota % 10);
+          snprintf(sub, sizeof sub, "%s%s%s%s%s", ano,
+                   (ano[0] && nt[0]) ? "  \xc2\xb7  " : "", nt,
+                   ((ano[0] || nt[0]) && pap[0]) ? "  \xc2\xb7  " : "", pap);
           if (sub[0]) {
             TxtLinha ls = txt_linha_corta(TXT_MINI, sub, 140, 144, 153, 255,
                                           PES_CARD_W);

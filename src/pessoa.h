@@ -38,5 +38,7 @@ const char *pessoa_credito_imdb(int i);
 // imdb_id; e por estes dois que se chega ao id que o Cinemeta entende.
 long pessoa_credito_tmdb(int i);
 const char *pessoa_credito_tipo(int i);
+// Nota do TMDB x10 (74 = 7,4); 0 quando ha menos de 20 votos.
+int pessoa_credito_nota(int i);
 
 #endif

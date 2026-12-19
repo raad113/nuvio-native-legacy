@@ -23,6 +23,7 @@ typedef struct {
   long tmdb;
   char tipo[8];          // "movie" ou "tv"
   double pop;
+  int nota;              // nota do TMDB x10 (74 = 7,4); 0 = poucos votos ou nenhuma
 } Credito;
 static Credito cred[PES_MAX];
 static int nCred;
@@ -252,6 +253,8 @@ static void buscarPedido(const Pedido *pedido) {
         ach[k].tipo[0] = 0;
         js_texto(p, fim, "media_type", ach[k].tipo, sizeof ach[k].tipo);
         ach[k].pop = js_num(p, fim, "popularity", 0.0);
+        // A nota so com votos bastantes: um 10,0 de dois votos nao diz nada
+        ach[k].nota = js_num(p, fim, "vote_count", 0.0) >= 20 ? (int)(js_num(p, fim, "vote_average", 0.0) * 10.0 + 0.5) : 0;
         // O mesmo titulo duas vezes (dois papeis, varias temporadas): fica o primeiro
         { int rep = 0;
           for (int q = 0; q < k && !rep; q++) rep = ach[q].tmdb && ach[q].tmdb == ach[k].tmdb && !strcmp(ach[q].tipo, ach[k].tipo);
@@ -294,6 +297,7 @@ static void buscarPedido(const Pedido *pedido) {
         snprintf(cred[i].po, sizeof cred[i].po, "%s", ach[i].po);
         snprintf(cred[i].im,   sizeof cred[i].im,   "%s", ach[i].im);
         cred[i].tmdb = ach[i].tmdb;
+        cred[i].nota = ach[i].nota;
         snprintf(cred[i].tipo, sizeof cred[i].tipo, "%s", ach[i].tipo);
       }
       nCred = k;
@@ -384,4 +388,7 @@ long pessoa_credito_tmdb(int i) {
 }
 const char *pessoa_credito_tipo(int i) {
   return (i >= 0 && i < nCred) ? cred[i].tipo : "";
+}
+int pessoa_credito_nota(int i) {
+  return (i >= 0 && i < nCred) ? cred[i].nota : 0;
 }
