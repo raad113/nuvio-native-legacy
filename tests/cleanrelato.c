@@ -69,7 +69,11 @@ static void sem_medicoes(void) {
                     "FPS=23.5 pior=129.0ms\n[tex-trace] decode x\n[t] 12 ms\n[home] 24 fileiras\n";
   char *j = cleanrelato_corpo("error", "v", "p", NULL, log);
   assert(strstr(j, "[desc] arab cinemeta") && strstr(j, "[home] 24 fileiras"));
-  assert(!strstr(j, "[quadro]") && !strstr(j, "[swap]") && !strstr(j, "FPS=") && !strstr(j, "[tex-trace]") && !strstr(j, "[t] 12"));
+  // the rest of the measurements stay out; the slow frame and the start-up step go to their own
+  // section at the top (quadros_lentos), once each
+  assert(!strstr(j, "[swap]") && !strstr(j, "FPS=") && !strstr(j, "[tex-trace]"));
+  { const char *q = strstr(j, "[quadro] pior=48.0ms"); assert(q && !strstr(q + 1, "[quadro] pior=48.0ms")); }
+  { const char *q = strstr(j, "[t] 12 ms"); assert(q && !strstr(q + 1, "[t] 12 ms")); }
   assert(strstr(j, "(7 measurement lines left out)") == NULL);   // counted below
   assert(strstr(j, "(6 measurement lines left out)"));
   free(j);
@@ -110,12 +114,29 @@ static void linhas_nuvio_clean(void) {
   free(c); free(t);
 }
 
+// The worst slow frames and the start-up steps stay in the sent log (measurement lines are left out)
+static void quadros_lentos(void) {
+  size_t cap = 300000; char *t = malloc(cap); size_t k = 0;
+  k += (size_t)snprintf(t + k, cap - k, "[t] 120 home pronta\n");
+  for (int i = 0; i < 100; i++) {
+    k += (size_t)snprintf(t + k, cap - k, "[quadro] pior=%d.0ms | ev=1 tela=home\n", 34 + i);
+    k += (size_t)snprintf(t + k, cap - k, "[quadro-des] rects=%d tela=home\n", i);
+    k += (size_t)snprintf(t + k, cap - k, "[home] something between frames %d\n", i);
+  }
+  char *c = cleanrelato_corpo("error", "3.0.63", "android", NULL, t);
+  assert(c && strstr(c, "Slow frames (worst 16, in order)"));
+  assert(strstr(c, "pior=133.0ms") && strstr(c, "rects=99 tela=home") && !strstr(c, "pior=34.0ms"));
+  assert(strstr(c, "pior=118.0ms") && !strstr(c, "pior=117.0ms"));
+  assert(strstr(c, "[t] 120 home pronta"));
+  free(c); free(t);
+}
+
 int main(void) {
   anotacoes();
   linhas_chave();
   sem_medicoes();
   cabeca();
-  url(); corpo(); so_o_fim(); utf8(); linhas_nuvio_clean();
-  printf("ok: cleanrelato (9 tests)\n");
+  url(); corpo(); so_o_fim(); utf8(); linhas_nuvio_clean(); quadros_lentos();
+  printf("ok: cleanrelato (10 tests)\n");
   return 0;
 }

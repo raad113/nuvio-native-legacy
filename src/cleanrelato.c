@@ -94,10 +94,52 @@ static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch, cha
   return o;
 }
 
+// Os quadros lentos e os passos do arranque (o dono, 19/12/2026: "pesado nos primeiros 10-20 s" e
+// "mudar de fileira tem lag"). As linhas [quadro]/[t] sao medicoes e ficam fora do texto; aqui vao
+// os LENTO_N piores quadros (com a linha [quadro-des]/[quadro-clr] de cada um), na ordem em que
+// aconteceram, e os primeiros passos [t] da sessao.
+#define CLEANRELATO_LENTO 5200
+#define LENTO_N 16
+static void lentos(const char *t, char *dst, size_t cap) {
+  struct { double pior; const char *ini; size_t k; } top[LENTO_N]; int nt = 0;
+  size_t k = 0, kt = 0; char passos[1600]; int np = 0;
+  passos[0] = 0; dst[0] = 0;
+  for (const char *l = t; *l; ) {
+    const char *f = strchr(l, '\n'); size_t n = f ? (size_t)(f - l + 1) : strlen(l);
+    if (!strncmp(l, "[quadro] pior=", 14)) {
+      double v = atof(l + 14);
+      // a linha e as que a explicam logo depois
+      size_t tot = n; const char *q = l + n;
+      while (*q && (!strncmp(q, "[quadro-des]", 12) || !strncmp(q, "[quadro-clr]", 12))) {
+        const char *g = strchr(q, '\n'); size_t m = g ? (size_t)(g - q + 1) : strlen(q); tot += m; q += m;
+      }
+      int pos = -1;
+      if (nt < LENTO_N) pos = nt++;
+      else { int mi = 0; for (int i = 1; i < nt; i++) if (top[i].pior < top[mi].pior) mi = i; if (top[mi].pior < v) pos = mi; }
+      if (pos >= 0) { top[pos].pior = v; top[pos].ini = l; top[pos].k = tot; }
+    } else if (!strncmp(l, "[t] ", 4) && np < 40 && kt + n < sizeof passos - 1) {
+      memcpy(passos + kt, l, n); kt += n; passos[kt] = 0; np++;
+    }
+    l += n;
+  }
+  // na ordem em que aconteceram
+  for (int i = 1; i < nt; i++) for (int j = i; j > 0 && top[j].ini < top[j - 1].ini; j--) { __typeof__(top[0]) x = top[j]; top[j] = top[j - 1]; top[j - 1] = x; }
+  if (nt) k += (size_t)snprintf(dst + k, cap - k, "Slow frames (worst %d, in order):\n", nt);
+  for (int i = 0; i < nt && k + 2 < cap; i++) {
+    size_t m = top[i].k; if (m > 600) m = 600;
+    if (k + m + 2 >= cap) break;
+    memcpy(dst + k, top[i].ini, m); k += m;
+    if (dst[k - 1] != '\n') dst[k++] = '\n';
+    dst[k] = 0;
+  }
+  if (np && k + kt + 40 < cap) k += (size_t)snprintf(dst + k, cap - k, "Start-up steps:\n%s", passos);
+  if (k) snprintf(dst + k, cap - k, "---\n");
+}
+
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto) {
   const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync")) ? kind : "error";
-  char cab[4300 + CLEANRELATO_CHAVE + CLEANRELATO_NC + 128], nota[96] = "";
+  char cab[4300 + CLEANRELATO_CHAVE + CLEANRELATO_NC + CLEANRELATO_LENTO + 128], nota[96] = "";
   char *chaves = malloc(CLEANRELATO_CHAVE);
   char nc[CLEANRELATO_NC];
   if (!chaves) return NULL;
@@ -106,9 +148,14 @@ char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataf
     snprintf(cab + kc, sizeof cab - (size_t)kc, "%.4000s%s---\n", cabeca, cabeca[strlen(cabeca) - 1] == '\n' ? "" : "\n");
   if (!texto) texto = "";
   int fora = 0;
+  const char *original = texto;   // com as medicoes: os quadros lentos saem dele
   char *limpo = semMedicoes(texto, &fora, chaves, CLEANRELATO_CHAVE, nc, sizeof nc);
   if (limpo) texto = limpo;
   if (fora && kc > 0) { size_t u = strlen(cab); snprintf(cab + u, sizeof cab - u, "(%d measurement lines left out)\n", fora); }
+  { char *lt = malloc(CLEANRELATO_LENTO);
+    if (lt) { lentos(original, lt, CLEANRELATO_LENTO); }
+    if (lt && lt[0]) { size_t u = strlen(cab); snprintf(cab + u, sizeof cab - u, "%s", lt); }
+    free(lt); }
   if (chaves[0] && strlen(texto) > CLEANRELATO_MAX_TEXTO - strlen(cab) - 64) {
     size_t u = strlen(cab);
     snprintf(cab + u, sizeof cab - u, "Key lines (add-ons, rows, collections):\n%s---\n", chaves);
