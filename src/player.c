@@ -240,6 +240,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
        PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
        PLR_MUDO,   // Nuvio Clean Legacy: palavroes silenciados (sim/nao) neste filme, perfis adultos
+       PLR_BLUR,   // Nuvio Clean Legacy: cenas da IA desfocadas (sim/nao) neste filme, perfis adultos
        PLR_NBTNS };
 static int cleanBotaoMudo(void);     // a secao NUVIO CLEAN diz se o botao aparece
 static int cleanMudoFilme = -1;      // o botao neste titulo: -1 segue o ajuste, 0 desligado, 1 ligado
@@ -249,6 +250,14 @@ static int cleanMudoEfetivo(void) {
   return cleanMudoFilme >= 0 ? cleanMudoFilme : ajustes_legenda_mudo();
 }
 #define cleanMudoDesligado (!cleanMudoEfetivo())
+// O botao de desfoque (o dono, 19/12/2026, como o de mudo): cobrir as cenas da IA neste filme.
+// -1 segue o ajuste (Ligado cobre; Modo editor nao cobre), 0 nao cobre, 1 cobre. Infantil cobre sempre.
+static int cleanBotaoBlur(void);
+static int cleanCobreFilme = -1;
+static int cleanCobreLigado(void) {
+  if (perfil_infantil_ativo()) return 1;
+  return cleanCobreFilme >= 0 ? cleanCobreFilme : !ajustes_ia_editor();
+}
 
 // Avanco em curso: enquanto vale, posSeg e do DONO e nao do pipeline.
 static int    scrubbing, scrubPassos, scrubTocava, scrubDir, scrubToque;
@@ -3393,6 +3402,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_ASPECTO, 1};
   a[n++] = (PlrAcao){PLR_FONTES, 1};
   if (cleanBotaoMudo()) a[n++] = (PlrAcao){PLR_MUDO, 1};
+  if (cleanBotaoBlur()) a[n++] = (PlrAcao){PLR_BLUR, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
   if (serie) a[n++] = (PlrAcao){PLR_NESTE, 1};
   return n;
@@ -4263,6 +4273,11 @@ static int ativarBotao(int i, int repetiu) {
       cleanMudoFilme = !cleanMudoEfetivo();
       player_toast(i18n(cleanMudoDesligado ? "Silenciar palavrões desligado neste filme" : "Silenciar palavrões ligado neste filme"), 2500u);
       printf("[nuvioclean] muting switched %s with the mute button\n", cleanMudoDesligado ? "off" : "on"); fflush(stdout);
+      break;
+    case PLR_BLUR:
+      cleanCobreFilme = !cleanCobreLigado();
+      player_toast(i18n(cleanCobreFilme ? "Desfoque das cenas ligado neste filme" : "Desfoque das cenas desligado neste filme"), 2500u);
+      printf("[nuvioclean] blur switched %s with the blur button\n", cleanCobreFilme ? "on" : "off"); fflush(stdout);
       break;
     case PLR_EPISODIOS:
       if (ehCanal()) pedGuia = 1;
@@ -5390,6 +5405,7 @@ static const char *iconeBotao(int i) {
     case PLR_REINICIAR: return "pl_rotate-ccw";
     case PLR_NESTE:     return "pl_users";
     case PLR_MUDO:      return cleanMudoDesligado ? "pl_volume-x" : "pl_volume-2";
+    case PLR_BLUR:      return cleanCobreLigado() ? "pl_eye-off" : "pl_eye";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
   }
 }
@@ -5404,6 +5420,7 @@ static const char *rotuloBotao(int i) {
     case PLR_REINICIAR: return "Assistir do começo";
     case PLR_NESTE:     return "Neste episódio";
     case PLR_MUDO:      return cleanMudoDesligado ? "Palavrões liberados" : "Silenciar palavrões";
+    case PLR_BLUR:      return cleanCobreLigado() ? "Desfocar cenas" : "Cenas sem desfoque";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
   }
 }
@@ -6040,7 +6057,7 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   iaParar(); iaChave[0] = 0;   // antes do titulo novo: as dicas vao para o titulo certo
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
-  cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1;
+  cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1; cleanCobreFilme = -1;
   snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb ? imdb : ""); cleanT = t; cleanE = e;
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
@@ -6478,6 +6495,14 @@ static void cleanMarcaQuadro(void) {
   }
 }
 
+// O botao de desfoque: perfis adultos, com a IA desta TV ligada (ou modo editor) ou cenas da IA
+// de outras TVs neste titulo
+static int cleanBotaoBlur(void) {
+  if (!cleanChave[0] || !cleanstream_ligado() || perfil_infantil_ativo() || ehCanal()) return 0;
+  if (ajustes_ia_tv()) return 1;
+  for (int i = 0; i < cleanN; i++) if (cleanItens[i].ia) return 1;
+  return 0;
+}
 static int cleanBotaoMudo(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal();
 }
@@ -6605,12 +6630,14 @@ static void cleanCobertura(long pos, int infantil) {
     int k = clean_coberta(iaItens, iaN, pos, infantil, foraIa, &fim);
     if (k >= 0) alvo = &iaItens[k];
   }
-  // Modo editor: nada coberto; o cartao do editor no lugar
-  if (cleanEditor(infantil)) {
+  // Desfoque desligado (modo editor, ou o botao de desfoque): nada coberto; no modo editor o
+  // cartao do editor no lugar. Modo editor com o botao ligado cobre como "Ligado".
+  if (!infantil && !cleanCobreLigado()) {
     cleanIaLog[0] = 0; cleanCobre = -1; cleanCobreCartao = 0; cleanAbaixar(0);
-    edQuadro(alvo, pos);
+    if (cleanEditor(infantil)) edQuadro(alvo, pos); else if (edCartao) edFechar();
     return;
   }
+  if (edCartao) edFechar();
   if (alvo) {
     cleanCobreItem = *alvo;
     cleanCobreFim = fim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "%s", alvo->categoria);
@@ -8189,7 +8216,7 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       { float tamanho = toque ? 64.0f / gfx_escala_ui() : 30.0f;
         float ix = transporteCurto ? r.x + (diametro - tamanho) * 0.5f :
           x + (PLR_BTN_D - 30.0f) * 0.5f + (22.0f - (PLR_BTN_D - 30.0f) * 0.5f) * f;
-        if (i == PLR_MUDO && cleanMudoDesligado)   // desligado: ambar, como no Nuvio Clean
+        if ((i == PLR_MUDO && cleanMudoDesligado) || (i == PLR_BLUR && !cleanCobreLigado()))   // desligado: ambar, como no Nuvio Clean
           gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, 0.96f, 0.69f, 0.25f, alpha * 0.96f);
         else
         gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
