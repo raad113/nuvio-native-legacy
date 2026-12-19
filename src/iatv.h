@@ -36,6 +36,10 @@ const char *iatv_linha_fmt(const IaTvEstado *e, int *num);
 // quando elas mudam).
 int  iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca);
 
+// O cache em disco do player para este video: com a IA ligada, pelo menos 512 MB (a leitura a frente
+// le dele); canal ao vivo nunca. O ajuste do espectador nao muda.
+int  iatv_cache_mb(int ajuste_mb, int ia_ligada, int canal);
+
 // Plataforma (Android: NvPlayer por JNI; o resto: nada).
 void iatv_ligar(int ligar, const char *chave);
 int  iatv_estado_cru(char *dst, size_t n);   // bytes do JSON, 0 quando nao ha

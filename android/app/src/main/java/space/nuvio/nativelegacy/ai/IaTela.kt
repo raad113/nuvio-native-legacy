@@ -69,6 +69,8 @@ object IaTela {
     @Volatile private var tocando = false
     @Volatile private var perdidos = 0L
     @Volatile private var tiqueEm = 0L
+    /** Ate onde o player ja baixou (a leitura a frente nunca passa daqui menos 5 s). */
+    @Volatile private var bufMs = 0L
     @Volatile private var sv: WeakReference<SurfaceView>? = null
 
     @Volatile private var estado = E_DESLIGADA
@@ -92,8 +94,8 @@ object IaTela {
     @Volatile private var relato = ""
 
     /** Do tique do NvPlayer (fio principal). */
-    @JvmStatic fun tique(pos: Long, tocandoAgora: Boolean, quadrosPerdidos: Long, superficie: SurfaceView?) {
-        posMs = pos; tocando = tocandoAgora; perdidos = quadrosPerdidos; tiqueEm = SystemClock.elapsedRealtime()
+    @JvmStatic fun tique(pos: Long, tocandoAgora: Boolean, quadrosPerdidos: Long, superficie: SurfaceView?, buffer: Long) {
+        posMs = pos; tocando = tocandoAgora; perdidos = quadrosPerdidos; tiqueEm = SystemClock.elapsedRealtime(); bufMs = buffer
         if (superficie != null && sv?.get() !== superficie) sv = WeakReference(superficie)
     }
 

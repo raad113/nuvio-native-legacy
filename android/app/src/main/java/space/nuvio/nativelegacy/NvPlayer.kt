@@ -135,6 +135,14 @@ object NvPlayer {
     // NUVIO CLEAN LEGACY: a IA na TV (ai/IaTela.kt). O C liga a cada filme com a chave da copia
     // (titulo + arquivo + tamanho; nunca o link), le o estado uma vez por segundo e manda os
     // "Nao e cena" do cartao.
+    // NUVIO CLEAN LEGACY: de onde a IA le o filme a frente da tela (o cache em disco desta sessao,
+    // so leitura), ou por que nao ha. Escritos no fio principal ao abrir/soltar; lidos pelo fio da IA.
+    data class FonteIa(val fabrica: androidx.media3.datasource.DataSource.Factory, val url: String)
+    @Volatile var fonteIa: FonteIa? = null
+        private set
+    @Volatile var porqueSemFonteIa: String = "no film yet"
+        private set
+
     @JvmStatic fun iaLigar(ligar: Int, chave: String) {
         val c = activity?.applicationContext ?: return
         space.nuvio.nativelegacy.ai.IaTela.ligar(c, ligar != 0, chave)
@@ -1492,6 +1500,15 @@ object NvPlayer {
             r.tap.ligado = tap.ligado
             tap = r.tap
             cacheMidia = r.cache; cacheEstado = r.cacheEstado
+            run {
+                val baixa = url.lowercase()
+                val c = r.cache
+                when {
+                    baixa.contains(".m3u8") || baixa.contains(".mpd") -> { fonteIa = null; porqueSemFonteIa = "HLS/DASH (pieces, no single file)" }
+                    c == null -> { fonteIa = null; porqueSemFonteIa = if (r.cacheEstado == CacheSessao.POUCO_ESPACO) "not enough free space for the disk cache" else "the disk cache is off for this video" }
+                    else -> { fonteIa = FonteIa(c.fabricaSoLeitura(), url); porqueSemFonteIa = "" }
+                }
+            }
             if (preparada == null && r.cache != null) { tituloAberto = titulo; chaveAberta = url.substringBefore('#') }
             bufferAlvoMs = r.alvoMs; bufferMinMs = r.carga.minMs; bufferBytes = r.carga.bytes
             if (preparada != null) {
@@ -1608,6 +1625,7 @@ object NvPlayer {
         // WARM RESUME: a healthy cache of a known title is kept for the next open.
         cacheMidia?.let { if (mornoLigado && tituloAberto.isNotEmpty()) CacheMidia.guardar(it, tituloAberto, chaveAberta) else it.liberar() }
         cacheMidia = null
+        fonteIa = null; porqueSemFonteIa = "no film"
         tituloAberto = ""
         cacheEstado = CacheSessao.DESLIGADO
         cacheTiques = 0
@@ -1692,7 +1710,7 @@ object NvPlayer {
                 recursosAtuais?.carga?.allocator?.totalBytesAllocated ?: -1, geracaoNative)
             } catch (e: UnsatisfiedLinkError) { }
             // NUVIO CLEAN LEGACY: a IA na TV le a posicao e a superficie daqui (sem tocar no player)
-            space.nuvio.nativelegacy.ai.IaTela.tique(p.currentPosition, p.isPlaying, quadrosPerdidos, superficie)
+            space.nuvio.nativelegacy.ai.IaTela.tique(p.currentPosition, p.isPlaying, quadrosPerdidos, superficie, p.bufferedPosition)
             if (++statsTiques >= 4) { statsTiques = 0; relatarStats(p) }
             if (cacheMidia != null && cacheEstado == CacheSessao.ATIVO && ++cacheTiques >= CACHE_RELATO_TIQUES) {
                 cacheTiques = 0

@@ -53,8 +53,16 @@ static void dicas_mudaram(void) {
   iatv_dicas(&e, d, 8, &h2); assert(h1 != h2);
 }
 
+// With the AI on, the player's disk cache is on for films (at least 512 MB); never for live channels
+static void cache_com_ia(void) {
+  assert(iatv_cache_mb(0, 1, 0) == 512);
+  assert(iatv_cache_mb(1024, 1, 0) == 1024);
+  assert(iatv_cache_mb(256, 0, 0) == 256);
+  assert(iatv_cache_mb(512, 1, 1) == 0);
+}
+
 int main(void) {
-  le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram();
-  printf("ok: iatv (4 tests)\n");
+  le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram(); cache_com_ia();
+  printf("ok: iatv (5 tests)\n");
   return 0;
 }

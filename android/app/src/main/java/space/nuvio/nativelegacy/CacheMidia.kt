@@ -148,6 +148,16 @@ class CacheMidia private constructor(
             // failing playback.
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
 
+    // NUVIO CLEAN LEGACY: o cache SO PARA LER, para a IA que le o filme a frente da tela
+    // (ai/LeitorCache.kt): sem upstream e sem gravacao, entao nunca vai a rede nem muda o cache;
+    // a mesma chave (sessao|link) acha o que o player baixou.
+    fun fabricaSoLeitura(): DataSource.Factory =
+        CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(null)
+            .setCacheWriteDataSinkFactory(null)
+            .setCacheKeyFactory(CacheKeyFactory { spec -> CacheSessao.chave(sessao, spec.key ?: spec.uri.toString()) })
+
     fun usadoMb(): Int = try { (cache.cacheSpace shr 20).toInt() } catch (e: Exception) { 0 }
 
     // Player closed / source changed: release and delete the folder, later and

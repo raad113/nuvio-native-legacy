@@ -83,6 +83,12 @@ int iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca) 
   return n;
 }
 
+int iatv_cache_mb(int ajuste_mb, int ia_ligada, int canal) {
+  if (canal) return 0;
+  if (ia_ligada && ajuste_mb < 512) return 512;
+  return ajuste_mb;
+}
+
 #ifndef NV_ANDROID
 void iatv_ligar(int ligar, const char *chave) { (void)ligar; (void)chave; }
 int  iatv_estado_cru(char *dst, size_t n) { if (dst && n) dst[0] = 0; return 0; }
