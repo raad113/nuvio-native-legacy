@@ -7739,6 +7739,15 @@ static void desenhaPessoa(float a) {
       txt_desenhar_alpha(la, ANC(NV_DETP_X), y, a * 0.9f);
       y += la.h + 18.0f;
     }
+    // NUVIO CLEAN LEGACY: os totais de premios do Wikidata, acima da biografia
+    { int pv = 0, pi = 0;
+      if (pessoa_premios_total(&pv, &pi)) {
+        char t[96];
+        snprintf(t, sizeof t, i18n("Prêmios: %d vencidos · %d indicações"), pv, pi);
+        TxtLinha lp = txt_linha_corta(TXT_DET_META2, t, 236, 196, 92, 255, PES_FOTO_W);
+        txt_desenhar_alpha(lp, ANC(NV_DETP_X), y, a);
+        y += lp.h + 14.0f;
+      } }
     if (pessoa_bio()[0])
       txt_bloco(TXT_DET_META2, pessoa_bio(), 190, 195, 205, ANC(NV_DETP_X), y,
                 PES_FOTO_W, 32.0f, a * 0.9f, 6);
@@ -7817,12 +7826,21 @@ static void desenhaPessoa(float a) {
           snprintf(sub, sizeof sub, "%s%s%s%s%s", ano,
                    (ano[0] && nt[0]) ? "  \xc2\xb7  " : "", nt,
                    ((ano[0] || nt[0]) && pap[0]) ? "  \xc2\xb7  " : "", pap);
+          float hs = 0.0f;
           if (sub[0]) {
             TxtLinha ls = txt_linha_corta(TXT_MINI, sub, 140, 144, 153, 255,
                                           PES_CARD_W);
+            hs = ls.h + 4.0f;
             txt_desenhar_alpha(ls, x, y + PES_CARD_H + 12.0f + lc.h + 6.0f,
                                a * 0.9f);
-          } } }
+          }
+          // NUVIO CLEAN LEGACY: premios e indicacoes deste trabalho (Wikidata), em dourado
+          { char pr[160];
+            if (pessoa_premios_linha(i, pr, sizeof pr, i18n("Venceu"), i18n("Indicado"))) {
+              TxtLinha lr = txt_linha_corta(TXT_MINI, pr, 236, 196, 92, 255, PES_CARD_W);
+              float yr = y + PES_CARD_H + 12.0f + lc.h + 6.0f + hs;
+              txt_desenhar_alpha(lr, x, yr, a);
+            } } } }
     }
 #ifdef NV_TOUCH_UI
     if (telefoneui_ativo()) gfx_sem_recorte();

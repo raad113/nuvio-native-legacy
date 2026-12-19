@@ -40,5 +40,10 @@ long pessoa_credito_tmdb(int i);
 const char *pessoa_credito_tipo(int i);
 // Nota do TMDB x10 (74 = 7,4); 0 quando ha menos de 20 votos.
 int pessoa_credito_nota(int i);
+// Premios do Wikidata (premios.h): a linha do credito i ("Won: Oscar · Nominated: BAFTA"), 1 quando ha;
+// e os totais da pessoa (1 quando ja chegaram e ha algum).
+#include <stddef.h>
+int pessoa_premios_linha(int i, char *dst, size_t tam, const char *venceu, const char *indicado);
+int pessoa_premios_total(int *venceu, int *indicado);
 
 #endif

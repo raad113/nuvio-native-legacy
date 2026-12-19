@@ -4,6 +4,7 @@
 #include "idbase.h"
 #include "rede.h"
 #include "js.h"
+#include "premios.h"
 #include <pthread.h>
 #include <string.h>
 #include <stdio.h>
@@ -26,6 +27,10 @@ typedef struct {
   int nota;              // nota do TMDB x10 (74 = 7,4); 0 = poucos votos ou nenhuma
 } Credito;
 static Credito cred[PES_MAX];
+// Premios da pessoa (Wikidata), da mesma geracao que os creditos
+#define PES_PREMIOS 160
+static Premio premios[PES_PREMIOS];
+static int nPremios, premiosProntos;
 static int nCred;
 
 static char nome[80], foto[200], bio[1400], area[24];
@@ -93,6 +98,27 @@ static int mesmoNome(const char *a, const char *b) {
   return na[0] && !strcmp(na, nb);
 }
 
+
+// NUVIO CLEAN LEGACY: premios e indicacoes do Wikidata (premios.h), depois de a pagina aparecer.
+static void buscarPremios(unsigned g, long id) {
+  char url[2400];
+  if (premios_url(url, sizeof url, id) <= 0) return;
+  // O Wikidata pede um User-Agent que diga quem chama (sem dados de ninguem)
+  const char *cab[] = { "User-Agent: NuvioCleanLegacy/3 (Android TV app)", "Accept: application/sparql-results+json", NULL };
+  char *corpo = rede_baixar_com(url, 20, cab);
+  Premio *v = corpo ? calloc(PES_PREMIOS, sizeof *v) : NULL;
+  int n = v ? premios_ler(corpo, v, PES_PREMIOS) : -1;
+  free(corpo);
+  pthread_mutex_lock(&trava);
+  if (g == geracao) {
+    nPremios = n > 0 ? n : 0;
+    if (n > 0) memcpy(premios, v, sizeof *v * (size_t)n);
+    premiosProntos = n >= 0;
+  }
+  pthread_mutex_unlock(&trava);
+  free(v);
+  printf("[pessoa] awards from Wikidata: %d\n", n); fflush(stdout);
+}
 
 // NUVIO CLEAN LEGACY: O SELO "VISTO" NA FILMOGRAFIA. O historico (Trakt e local) e indexado
 // pelo IMDb, e o combined_credits so traz o id do TMDB: sem traduzir, nenhum cartao achava o
@@ -308,6 +334,7 @@ static void buscarPedido(const Pedido *pedido) {
     free(ach);
   }
   free(corpo);
+  buscarPremios(pedido->geracao, id);
   resolverImdbs(pedido->geracao);
 }
 
@@ -338,6 +365,7 @@ void pessoa_pedir(long tmdbId, const char *nomeConhecido, const char *fotoConhec
   geracao++;
   idPedido = tmdbId;
   nCred = 0; pronta = 0; falhou = 0; bio[0] = 0; area[0] = 0;
+  nPremios = 0; premiosProntos = 0;
   // O nome e a foto que o elenco ja tinha entram na hora, para a tela abrir
   // com conteudo em vez de vazia enquanto a rede responde.
   snprintf(nomeSemente, sizeof nomeSemente, "%s", nomeConhecido ? nomeConhecido : "");
@@ -391,4 +419,20 @@ const char *pessoa_credito_tipo(int i) {
 }
 int pessoa_credito_nota(int i) {
   return (i >= 0 && i < nCred) ? cred[i].nota : 0;
+}
+int pessoa_premios_linha(int i, char *dst, size_t tam, const char *venceu, const char *indicado) {
+  if (!dst || !tam) return 0;
+  dst[0] = 0;
+  pthread_mutex_lock(&trava);
+  int r = i >= 0 && i < nCred && nPremios > 0 &&
+          premios_linha(premios, nPremios, cred[i].tmdb, cred[i].tipo, cred[i].im, dst, tam, venceu, indicado);
+  pthread_mutex_unlock(&trava);
+  return r;
+}
+int pessoa_premios_total(int *venceu, int *indicado) {
+  pthread_mutex_lock(&trava);
+  int r = premiosProntos && nPremios > 0;
+  premios_contar(premios, nPremios, venceu, indicado);
+  pthread_mutex_unlock(&trava);
+  return r;
 }
