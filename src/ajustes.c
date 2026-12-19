@@ -2388,7 +2388,7 @@ static int valor[] = {
 static const int valorPadrao[] = {
 #include "ajustes_ux_padrao.inc"
 };
-static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao, visualLeveVersao;
+static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao, visualLeveVersao, bibHomeVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
   AJ_ANIM, AJ_VIDRO, AJ_VIDRO_FOSCO, AJ_VIDRO_QUALIDADE
@@ -2415,6 +2415,13 @@ static void performanceAutoMigrar(void) {
   // Nuvio Clean Legacy (dono, 18/12/2026: "Legacy as vezes trava ao passar entre as fileiras"; a
   // home media ~39 fps com vidro e cor viva no Google TV Streamer): painel SOLIDO e destaque FIXO
   // (Jade) de fabrica; uma vez para quem ja tinha. Quem trocar depois, fica.
+  // Nuvio Clean Legacy (dono, 19/12/2026): a fileira da Biblioteca ligada de fabrica, como no Nuvio
+  // Clean; uma vez para quem ja tinha. Quem desligar depois, fica.
+  if (bibHomeVersao < 1) {
+    valor[AJ_BIB_HOME] = 0;
+    bibHomeVersao = 1;
+    gravar();
+  }
   if (visualLeveVersao < 1) {
     valor[AJ_VIDRO] = 1;
     if (valor[AJ_TEMA] >= AJ_N_TEMAS && valor[AJ_TEMA] < AJ_N_TEMAS_OPC && ajustes_cor_viva() != CORVIVA_DESLIGADA) valor[AJ_TEMA] = 8;
@@ -4821,7 +4828,7 @@ void ajustes_dir(const char *dir) {
   char caminho[600], linha[96];
   int viuLingua[3] = { 0, 0, 0 };
   int escalaVersao = 0;
-  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = mudoPadraoVersao = visualLeveVersao = 0;
+  performanceAutoVersao = vidroOpacVersao = logoNcVersao = syncAudioVersao = mudoPadraoVersao = visualLeveVersao = bibHomeVersao = 0;
   for (unsigned i = 0; i < sizeof performanceAuto / sizeof *performanceAuto; i++)
     valor[performanceAuto[i]] = valorPadrao[performanceAuto[i]];
   /* viuLingua: [AJ_LEG_LINGUA, AJ_LEG_LINGUA2, AJ_AUD_LINGUA] vistos no
@@ -4928,6 +4935,7 @@ void ajustes_dir(const char *dir) {
     if (!strcmp(chave, "syncAudioVersaoLocal")) { syncAudioVersao = v; continue; }
     if (!strcmp(chave, "mudoPadraoVersaoLocal")) { mudoPadraoVersao = v; continue; }
     if (!strcmp(chave, "visualLeveVersaoLocal")) { visualLeveVersao = v; continue; }
+    if (!strcmp(chave, "bibHomeVersaoLocal")) { bibHomeVersao = v; continue; }
     if (!strcmp(chave, "performanceAutoVersaoLocal")) { performanceAutoVersao = v; continue; }
     // "resolucao_ui" (ate a 2.0.1) virou "resolucaoUi" com Automatica na
     // frente: ver res_migrar. A chave nova, quando existe, vence.
@@ -5290,6 +5298,7 @@ static int gravar(void) {
   fprintf(f, "syncAudioVersaoLocal %d\n", syncAudioVersao);
   fprintf(f, "mudoPadraoVersaoLocal %d\n", mudoPadraoVersao);
   fprintf(f, "visualLeveVersaoLocal %d\n", visualLeveVersao);
+  fprintf(f, "bibHomeVersaoLocal %d\n", bibHomeVersao);
   fprintf(f, "performanceAutoVersaoLocal %d\n", performanceAutoVersao);
   if (memoriaEscolhida) fprintf(f, "texturasEscolhaLocal 1\n");
   if (bibliotecaFonteEscolhida) fprintf(f, "bibliotecaFonteEscolhidaLocal 1\n");
@@ -7929,7 +7938,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_HERO_CATALOGOS: return "De onde vêm os títulos do destaque: os primeiros do catálogo, um sorteio, ou uma fileira da Home. OK troca.";
     case AJ_PS_FUNDO: return "Fundo da tela de escolha de perfil. Filmes: os cartazes do que cada perfil assistiu, numa parede inclinada. Luz: preto com uma luz na cor do perfil. Projetor: sala de cinema antes da sessão. Arte do perfil: o fundo escolhido ao editar o perfil no app Nuvio; sem ele, o avatar desfocado. Ou as listras do login.";
     case AJ_DESCOBRIR: return "Onde fica a tela Descobrir: junto da Busca, como item próprio na barra lateral, ou em lugar nenhum.";
-    case AJ_BIB_HOME: return "Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo.";
+    case AJ_BIB_HOME: return "Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.";
     case AJ_SELO_VISTO: return "Marca no pôster dos títulos que você já assistiu: um ícone de check ou a palavra Assistido.";
     case AJ_OCULTAR_FILMES_VISTOS: return "Oculta filmes já assistidos nas fileiras de descoberta. Busca e Biblioteca continuam mostrando todos. Vale para este perfil neste aparelho.";
     case AJ_ROTULOS: return "Escreve o nome do título abaixo do cartaz. A maior parte da arte já traz o nome impresso.";

@@ -335,7 +335,7 @@
   0, 0, 0, 0, /* account actions, confirmation, Save and Cancel */
   0, 0, /* guide category/account order and account reorder action */
   0, 0, /* EPG memory policy and hidden-category editor */
-  1, /* #507: Library row on Home: Off */
+  0, /* #507: Library row on Home: On (Nuvio Clean Legacy, owner 19/12/2026, as in Nuvio Clean) */
   0, /* upscaling algorithm: Automatic (default) */
   2, /* upscaling RCAS sharpness, 0..4 */
   0, /* experimental HDR menus: Off */

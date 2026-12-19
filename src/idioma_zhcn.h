@@ -3050,6 +3050,7 @@
   T("Mostra a nota do IMDb no canto dos cartazes da Home.", "在主页海报的角落显示 IMDb 评分。"),
   T("Mostra esta nota na linha do título, com a marca e a escala do próprio site. Se a linha não couber, saem primeiro as menos importantes. A aba de notas continua mostrando todas.", "在标题行显示此评分，并使用该网站自己的标志和评分标准。如果一行放不下，会先隐藏不太重要的评分。评分标签页仍会显示全部评分。"),
   T("Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo.", "在主屏幕的“继续观看”正下方显示一行，列出保存在媒体库中的影片。"),
+  T("Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.", ""),
   T("Mostra nas buscas um microfone ao lado de Digitar pelo celular: ele abre o teclado da Samsung para você falar pelo microfone do controle. Automático esconde o botão se a TV disser que não tem microfone; Ligado mostra sempre; Desligado esconde.", "在搜索中于“用手机输入”旁显示麦克风：它会打开三星键盘，让你用遥控器的麦克风说话。“自动”会在电视表示没有麦克风时隐藏按钮；“已开启”始终显示；“关闭”则隐藏。"),
   T("Mostra no seu perfil do Discord o que você está assistindo, com o cartaz e o tempo. Só sai alguma coisa enquanto um vídeo toca neste perfil.", "Shows what you are watching on your Discord profile, with artwork and playback time. Presence is shared only while a video plays in this profile."),
   T("Mostra o <b>Continuar assistindo</b> de quem está em foco. Perfil com PIN não mostra.", "显示当前焦点所在资料的<b>继续观看</b>。带 PIN 的资料不显示。"),

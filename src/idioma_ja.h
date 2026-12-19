@@ -3050,6 +3050,7 @@
   T("Mostra a nota do IMDb no canto dos cartazes da Home.", "ホームのポスターの隅に IMDb の評価を表示します。"),
   T("Mostra esta nota na linha do título, com a marca e a escala do próprio site. Se a linha não couber, saem primeiro as menos importantes. A aba de notas continua mostrando todas.", "この評価をタイトル行に、サイト独自のロゴと評価基準で表示します。行に収まらないときは、重要度の低いものから外れます。評価タブにはすべて表示されます。"),
   T("Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo.", "ホーム画面の「続きを見る」のすぐ下に、ライブラリに保存したタイトルの行を表示します。"),
+  T("Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.", ""),
   T("Mostra nas buscas um microfone ao lado de Digitar pelo celular: ele abre o teclado da Samsung para você falar pelo microfone do controle. Automático esconde o botão se a TV disser que não tem microfone; Ligado mostra sempre; Desligado esconde.", "検索で「スマートフォンで入力」の横にマイクを表示します。Samsungのキーボードが開き、リモコンのマイクで話せます。「自動」はテレビがマイクなしと答えた場合にボタンを隠し、「オン」は常に表示、「オフ」は隠します。"),
   T("Mostra no seu perfil do Discord o que você está assistindo, com o cartaz e o tempo. Só sai alguma coisa enquanto um vídeo toca neste perfil.", "Shows what you are watching on your Discord profile, with artwork and playback time. Presence is shared only while a video plays in this profile."),
   T("Mostra o <b>Continuar assistindo</b> de quem está em foco. Perfil com PIN não mostra.", "フォーカス中のプロフィールの<b>続きを見る</b>を表示します。PIN付きのプロフィールでは表示されません。"),

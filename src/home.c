@@ -59,6 +59,7 @@ static void heroTempoInicio(int indice) {
 #include "colecoes.h"
 #include "colfileiras.h"
 #include "colfixas.h"
+#include "salvos.h"
 #include "addons.h"   /* addons_nome_por_id: o addon de um grupo de colecoes */
 #include "gif.h"
 #include "gifcolecao.h"
@@ -223,6 +224,20 @@ static void montarBiblioteca(Fileira *f) {
   }
   f->usaItens = 1;
   f->tipo = FILEIRA_NORMAL;
+  // Nuvio Clean Legacy (dono, 19/12/2026: "liguei a fileira da Biblioteca e ela nao aparece"): uma
+  // linha quando a contagem muda, no topo do relato enviado — fonte, titulos na lista do catalogo
+  // (qualquer fonte), os desta fonte, e os salvos so nesta TV (fora do catalogo, a fileira nao os ve).
+  { static int ultN = -1, ultFonte = -1, ultSalvos = -1;
+    int naLista = 0, salvosFora = 0;
+    for (int i = 0; i < cat_n(); i++) { const CatItem *it = cat_item(i); if (it && it->naLista) naLista++; }
+    for (int k = 0; k < salvos_n(); k++) { const SalvoItem *sv = salvos_item(k); if (sv && sv->id[0] && cat_indice_por_imdb(sv->id) < 0) salvosFora++; }
+    if (f->n != ultN || fonte != ultFonte || salvosFora != ultSalvos) {
+      char ln[200];
+      snprintf(ln, sizeof ln, "[biblioteca] fileira da Home: %d titulo(s); fonte %d; %d na lista do catalogo (qualquer fonte); %d salvo(s) fora do catalogo",
+               f->n, fonte, naLista, salvosFora);
+      printf("%s\n", ln); cleanrelato_anotar(ln);
+      ultN = f->n; ultFonte = fonte; ultSalvos = salvosFora;
+    } }
   // "Ver tudo" no fim (#672): itens alem do teto da fileira nao apareceriam.
   // O card nao chama vertudo_abrir (que pede um catalogo de addon); abre a
   // Biblioteca inteira — veja o ramo noVerTudo no KEYUP.
