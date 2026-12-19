@@ -10,6 +10,7 @@
 #include <stdlib.h>
 
 #define TMDB "https://api.themoviedb.org/3"
+#define PES_LER 160   // creditos lidos antes de escolher os PES_MAX
 
 // Nomeada porque a ordenacao por popularidade precisa de uma variavel
 // temporaria do mesmo tipo, e struct anonima nao permite declarar outra.
@@ -213,8 +214,11 @@ static void buscarPedido(const Pedido *pedido) {
 
   {
     char n[80] = "", f[160] = "", b[1400] = "", a[24] = "";
-    Credito ach[PES_MAX];
+    // NUVIO CLEAN LEGACY: le ate PES_LER creditos (antes parava nos primeiros 24 da ordem do TMDB,
+    // e trabalhos conhecidos ficavam de fora), escolhe os PES_MAX mais populares e os poe por ano.
+    Credito *ach = calloc(PES_LER, sizeof *ach);
     int k = 0;
+    if (!ach) { free(corpo); return; }
 
     js_texto(corpo, NULL, "name", n, sizeof n);
     js_texto(corpo, NULL, "biography", b, sizeof b);
@@ -228,7 +232,7 @@ static void buscarPedido(const Pedido *pedido) {
     // primeiro "cast" do documento. O objeto raiz nao tem outro "cast", entao
     // e este.
     { const char *p = js_array(corpo, NULL, "cast");
-      while (p && k < PES_MAX) {
+      while (p && k < PES_LER) {
         const char *fim = js_fim(p);
         char data[16] = "", caminho[128] = "";
         ach[k].t[0] = ach[k].p[0] = ach[k].y[0] = ach[k].po[0] = ach[k].im[0] = 0;
@@ -248,7 +252,10 @@ static void buscarPedido(const Pedido *pedido) {
         ach[k].tipo[0] = 0;
         js_texto(p, fim, "media_type", ach[k].tipo, sizeof ach[k].tipo);
         ach[k].pop = js_num(p, fim, "popularity", 0.0);
-        if (ach[k].t[0]) k++;
+        // O mesmo titulo duas vezes (dois papeis, varias temporadas): fica o primeiro
+        { int rep = 0;
+          for (int q = 0; q < k && !rep; q++) rep = ach[q].tmdb && ach[q].tmdb == ach[k].tmdb && !strcmp(ach[q].tipo, ach[k].tipo);
+          if (ach[k].t[0] && !rep) k++; }
         p = js_prox(fim);
       } }
 
@@ -259,6 +266,16 @@ static void buscarPedido(const Pedido *pedido) {
       for (i = 1; i < k; i++) {
         Credito tmp = ach[i];
         for (j = i; j > 0 && ach[j-1].pop < tmp.pop; j--) ach[j] = ach[j-1];
+        ach[j] = tmp;
+      } }
+    // POR ANO, o mais novo primeiro (dono, 19/12/2026: "the filmography is not ordered by year"),
+    // entre os PES_MAX mais conhecidos; sem ano (anunciado, sem data) vai para o fim.
+    if (k > PES_MAX) k = PES_MAX;
+    { int i, j;
+      for (i = 1; i < k; i++) {
+        Credito tmp = ach[i];
+        int at = tmp.y[0] ? atoi(tmp.y) : -1;
+        for (j = i; j > 0 && (ach[j-1].y[0] ? atoi(ach[j-1].y) : -1) < at; j--) ach[j] = ach[j-1];
         ach[j] = tmp;
       } }
 
@@ -284,6 +301,7 @@ static void buscarPedido(const Pedido *pedido) {
     }
     pthread_mutex_unlock(&trava);
     printf("[pessoa] %ld %s -> %d creditos\n", id, n, k); fflush(stdout);
+    free(ach);
   }
   free(corpo);
   resolverImdbs(pedido->geracao);
