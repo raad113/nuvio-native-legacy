@@ -96,12 +96,26 @@ static void anotacoes(void) {
   assert(!strncmp(b, "[colcapa] linha", 15));   // starts at a whole line
 }
 
+// The owner's log (19/12/2026): the cast page's and the AI's lines were pushed out by the start of
+// the session and by later catalog/Trakt lines. They keep a part of their own.
+static void linhas_nuvio_clean(void) {
+  size_t cap = 400000; char *t = malloc(cap); size_t k = 0;
+  for (int i = 0; i < 300; i++) k += (size_t)snprintf(t + k, cap - k, "[desc] fileira %d: something long enough to fill the key lines %d\n", i, i);
+  k += (size_t)snprintf(t + k, cap - k, "[pessoa] awards from Wikidata: 36, on 5 title(s) of this page\n");
+  k += (size_t)snprintf(t + k, cap - k, "[ia] 2 scene(s): kissing 12:01-12:09 (0.81, 3)\n");
+  for (int i = 0; i < 600; i++) k += (size_t)snprintf(t + k, cap - k, "[trakt] sync line %d with a lot of text after it to fill the tail\n", i);
+  for (int i = 0; i < 300; i++) k += (size_t)snprintf(t + k, cap - k, "[home] row %d rebuilt with more text to push key lines out\n", i);
+  char *c = cleanrelato_corpo("error", "3.0.55", "android", NULL, t);
+  assert(c && strstr(c, "awards from Wikidata: 36") && strstr(c, "kissing 12:01-12:09"));
+  free(c); free(t);
+}
+
 int main(void) {
   anotacoes();
   linhas_chave();
   sem_medicoes();
   cabeca();
-  url(); corpo(); so_o_fim(); utf8();
-  printf("ok: cleanrelato (8 tests)\n");
+  url(); corpo(); so_o_fim(); utf8(); linhas_nuvio_clean();
+  printf("ok: cleanrelato (9 tests)\n");
   return 0;
 }

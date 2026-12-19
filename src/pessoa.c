@@ -312,6 +312,12 @@ static void buscarPedido(const Pedido *pedido) {
         // Fora: programa de entrevistas, jornal e reality (generos 10767, 10763, 10764) e os papeis
         // "Himself"/"Herself"/"Self" (dono, 19/12/2026: as aparicoes em talk shows tomavam o lugar dos filmes)
         if (creditoProprio(p, fim, ach[k].p)) { p = js_prox(fim); continue; }
+        // A pessoa pelo proprio nome no papel ("Sylvester Stallone - Guest"): aparicao, nao papel
+        if (n[0] && ach[k].p[0] && strstr(ach[k].p, n)) { p = js_prox(fim); continue; }
+        // Serie: so papel fixo (5 episodios ou mais). O TMDB da a uma participacao de um episodio a
+        // popularidade da serie inteira, e Las Vegas, Kojak e o Muppet Show passavam na frente de Creed
+        // (foto do dono, 19/12/2026)
+        if (!strcmp(ach[k].tipo, "tv") && js_num(p, fim, "episode_count", 0.0) < 5) { p = js_prox(fim); continue; }
         // A nota so com votos bastantes: um 10,0 de dois votos nao diz nada
         ach[k].nota = js_num(p, fim, "vote_count", 0.0) >= 20 ? (int)(js_num(p, fim, "vote_average", 0.0) * 10.0 + 0.5) : 0;
         // O mesmo titulo duas vezes (dois papeis, varias temporadas): fica o primeiro
