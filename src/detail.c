@@ -294,6 +294,9 @@ static int  ratSinc;
 #define PES_CARD_H   (318.0f * gfx_poster_k())
 #define PES_CARD_GAP  32.0f
 #define PES_POR_LINHA  6
+// Espaco do texto abaixo de cada cartaz: titulo, ano e nota, papel, premios (Nuvio Clean Legacy,
+// dono 19/12/2026: com 92 a linha dos premios ficava embaixo dos cartazes da fileira seguinte)
+#define PES_TEXTO_H  128.0f
 static int pessoaColunas(void) {
   if (!detalheRetrato()) return PES_POR_LINHA;
   int n = (int)((NV_TELA_W - ANC(NV_DETP_X) - PES_COL_X + PES_CARD_GAP) / (PES_CARD_W + PES_CARD_GAP));
@@ -7730,10 +7733,9 @@ static void desenhaPessoa(float a) {
     } }
 
   { float y = 96.0f + PES_FOTO_H + 32.0f;
-    TxtLinha ln = txt_linha_corta(TXT_TITULO3, pessoa_nome(), 245, 248, 255, 255,
-                                  PES_FOTO_W);
-    txt_desenhar_alpha(ln, ANC(NV_DETP_X), y, a);
-    y += ln.h + 10.0f;
+    // O nome inteiro, em ate duas linhas (cortado numa so, "Sylvester Stallone" virava "Sylvester...")
+    y += txt_bloco_corta(TXT_TITULO3, pessoa_nome(), 245, 248, 255, ANC(NV_DETP_X), y,
+                         PES_FOTO_W, 44.0f, a, 2) + 10.0f;
     if (pessoa_area()[0]) {
       TxtLinha la = txt_linha(TXT_DET_META2, pessoa_area(), 150, 154, 163, 255);
       txt_desenhar_alpha(la, ANC(NV_DETP_X), y, a * 0.9f);
@@ -7760,9 +7762,9 @@ static void desenhaPessoa(float a) {
 #ifdef NV_TOUCH_UI
     float topo = 96.0f + lt.h + 28.0f, area = NV_TELA_H - 24.0f - topo;
     if (telefoneui_ativo()) {
-      if (!toquerol_livre(&toquePessoa)) toquePessoaOffset = pessoaLinha * (PES_CARD_H + 92.0f);
+      if (!toquerol_livre(&toquePessoa)) toquePessoaOffset = pessoaLinha * (PES_CARD_H + PES_TEXTO_H);
       toquerol_vincular(&toquePessoa, (GfxRect){x0, topo, NV_TELA_W - x0, area}, gfx_escala(),
-                       0, ((n + pessoaColunas() - 1) / pessoaColunas()) * (PES_CARD_H + 92.0f) - area, 1, &toquePessoaOffset);
+                       0, ((n + pessoaColunas() - 1) / pessoaColunas()) * (PES_CARD_H + PES_TEXTO_H) - area, 1, &toquePessoaOffset);
       ponteiro_rolagem(toquePessoaRolar);
       gfx_recorte(x0, topo, NV_TELA_W - x0, area);
     }
@@ -7770,11 +7772,11 @@ static void desenhaPessoa(float a) {
     for (i = 0; i < n; i++) {
       int col = i % pessoaColunas(), lin = i / pessoaColunas();
       float x = x0 + col * (PES_CARD_W + PES_CARD_GAP);
-      float y = 96.0f + lt.h + 28.0f + (lin - pessoaLinha) * (PES_CARD_H + 92.0f);
+      float y = 96.0f + lt.h + 28.0f + (lin - pessoaLinha) * (PES_CARD_H + PES_TEXTO_H);
 #ifdef NV_TOUCH_UI
       if (telefoneui_ativo()) {
-        y = topo + lin * (PES_CARD_H + 92.0f) - toquePessoaOffset;
-        if (y + PES_CARD_H + 92.0f < topo || y > topo + area) continue;
+        y = topo + lin * (PES_CARD_H + PES_TEXTO_H) - toquePessoaOffset;
+        if (y + PES_CARD_H + PES_TEXTO_H < topo || y > topo + area) continue;
       } else
 #endif
       if (lin < pessoaLinha) continue;
@@ -7784,12 +7786,12 @@ static void desenhaPessoa(float a) {
       GLuint t = po[0] ? tex_obter_larg(po, PES_CARD_W) : 0;
 #ifdef NV_TOUCH_UI
       if (telefoneui_ativo())
-        ponteiro_alvo_faixa(r.x, r.y, r.w, PES_CARD_H + 92.0f, topo, topo + area, toquePessoaFocar, NULL, i, 0);
+        ponteiro_alvo_faixa(r.x, r.y, r.w, PES_CARD_H + PES_TEXTO_H, topo, topo + area, toquePessoaFocar, NULL, i, 0);
       else {
 #endif
         if (y + PES_CARD_H > NV_TELA_H - 24.0f) break;
 #ifdef NV_TOUCH_UI
-        ponteiro_alvo(r.x, r.y, r.w, PES_CARD_H + 92.0f, toquePessoaFocar, NULL, i, 0);
+        ponteiro_alvo(r.x, r.y, r.w, PES_CARD_H + PES_TEXTO_H, toquePessoaFocar, NULL, i, 0);
       }
 #endif
       if (i == pessoaFoco) { pesFocoRect = r; snprintf(pesFocoArte, sizeof pesFocoArte, "%s", po); }
@@ -7819,27 +7821,26 @@ static void desenhaPessoa(float a) {
         txt_desenhar_alpha(lc, x, y + PES_CARD_H + 12.0f, a);
         { const char *ano = pessoa_credito_ano(i);
           const char *pap = pessoa_credito_papel(i);
-          char sub[112], nt[16] = "";
-          // NUVIO CLEAN LEGACY: a nota do TMDB em cada filme (dono, 19/12/2026)
+          // Linha 2: ano e nota do TMDB; linha 3: o papel; linha 4: premios (Wikidata), em dourado
+          char sub[64], nt[16] = "";
           int nota = pessoa_credito_nota(i);
           if (nota > 0) snprintf(nt, sizeof nt, "\xe2\x98\x85 %d.%d", nota / 10, nota % 10);
-          snprintf(sub, sizeof sub, "%s%s%s%s%s", ano,
-                   (ano[0] && nt[0]) ? "  \xc2\xb7  " : "", nt,
-                   ((ano[0] || nt[0]) && pap[0]) ? "  \xc2\xb7  " : "", pap);
-          float hs = 0.0f;
+          snprintf(sub, sizeof sub, "%s%s%s", ano, (ano[0] && nt[0]) ? "  \xc2\xb7  " : "", nt);
+          float yl = y + PES_CARD_H + 12.0f + lc.h + 6.0f;
           if (sub[0]) {
-            TxtLinha ls = txt_linha_corta(TXT_MINI, sub, 140, 144, 153, 255,
-                                          PES_CARD_W);
-            hs = ls.h + 4.0f;
-            txt_desenhar_alpha(ls, x, y + PES_CARD_H + 12.0f + lc.h + 6.0f,
-                               a * 0.9f);
+            TxtLinha ls = txt_linha_corta(TXT_MINI, sub, 140, 144, 153, 255, PES_CARD_W);
+            txt_desenhar_alpha(ls, x, yl, a * 0.9f);
+            yl += ls.h + 4.0f;
           }
-          // NUVIO CLEAN LEGACY: premios e indicacoes deste trabalho (Wikidata), em dourado
+          if (pap[0]) {
+            TxtLinha lp = txt_linha_corta(TXT_MINI, pap, 190, 196, 208, 255, PES_CARD_W);
+            txt_desenhar_alpha(lp, x, yl, a * 0.95f);
+            yl += lp.h + 4.0f;
+          }
           { char pr[160];
             if (pessoa_premios_linha(i, pr, sizeof pr, i18n("Venceu"), i18n("Indicado"))) {
               TxtLinha lr = txt_linha_corta(TXT_MINI, pr, 236, 196, 92, 255, PES_CARD_W);
-              float yr = y + PES_CARD_H + 12.0f + lc.h + 6.0f + hs;
-              txt_desenhar_alpha(lr, x, yr, a);
+              txt_desenhar_alpha(lr, x, yl, a);
             } } } }
     }
 #ifdef NV_TOUCH_UI
