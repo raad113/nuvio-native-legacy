@@ -5952,6 +5952,19 @@ static void iaQuadro(void) {
   static char cru[16384];
   if (iatv_estado_cru(cru, sizeof cru) <= 0 || iatv_ler(cru, &iaTv) < 0) return;
   iaN = iatv_itens(&iaTv, iaItens, IATV_COBRIR_MAX);
+  // Cada vez que as cenas mudam: todas no registro (tipo, inicio-fim, nota, imagens), para afinar a IA
+  { static int nsVisto = -1;
+    if (iaTv.ns != nsVisto) {
+      nsVisto = iaTv.ns;
+      char l[1600]; size_t k = (size_t)snprintf(l, sizeof l, "[ia] %d scene(s):", iaTv.ns);
+      for (int i = 0; i < iaTv.ns && k + 48 < sizeof l; i++) {
+        const IaTvCena *c = &iaTv.cenas[i];
+        k += (size_t)snprintf(l + k, sizeof l - k, " %s %ld:%02ld-%ld:%02ld (%.2f, %d)", c->tipo,
+                              c->ini_ms / 60000, (c->ini_ms / 1000) % 60, c->fim_ms / 60000, (c->fim_ms / 1000) % 60,
+                              (double)c->pico, c->fotos);
+      }
+      printf("%s\n", l); fflush(stdout);
+    } }
   if (iaTv.estado != iaEstadoVisto || strcmp(iaTv.relato, iaRelatoVisto)) {
     iaEstadoVisto = iaTv.estado; snprintf(iaRelatoVisto, sizeof iaRelatoVisto, "%s", iaTv.relato);
     printf("[ia] state %d, %d scene(s)%s%s\n", iaTv.estado, iaTv.ns, iaTv.relato[0] ? ": " : "", iaTv.relato); fflush(stdout);
@@ -5967,7 +5980,8 @@ static void iaDesenharLinha(void) {
   if (!fmt) return;
   char linha[160]; snprintf(linha, sizeof linha, i18n(fmt), num);
   TxtLinha t = txt_linha(TXT_MINI, linha, 235, 238, 245, 255);
-  GfxRect r = { PLR_MARGEM, 40.0f, (float)t.w + 36.0f, (float)t.h + 16.0f };
+  // Abaixo da linha de formato do topo (4K · HDR · audio), que fica em y = 40 (foto do dono, 19/12/2026)
+  GfxRect r = { PLR_MARGEM, 108.0f, (float)t.w + 36.0f, (float)t.h + 16.0f };
   plrui_disco_osd(r, entrada * anim);
   txt_desenhar_alpha(t, r.x + 18.0f, r.y + 8.0f, entrada * anim);
 }
