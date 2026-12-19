@@ -86,6 +86,14 @@ void cleanstream_marcar(long ini_ms, long fim_ms, const char *categoria, const c
 // Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou (rede),
 // -2 o servidor recusou (4xx: longa demais, marcas demais).
 int  cleanstream_marca_resultado(void);
+// --- As cenas da IA desta TV, partilhadas como dicas (POST /api/hints/<id>, source "ai") ---
+typedef struct { long ini, fim; char tipo[12]; float pico; int fotos; } CleanIaDica;
+// O corpo do POST: so as cenas vistas em 2 imagens ou mais (as de uma imagem ficam nesta TV), com
+// a impressao digital desta copia (50 falas ou mais). Bytes; 0 = nada a mandar; -1 = nao cabe.
+int  clean_ia_dicas_json(char *dst, size_t n, const CleanIaDica *v, int nv, const CleanFala *falas, int nfalas,
+                         const char *fonte, long dur_ms);
+// Manda as dicas do titulo atual num fio (com as falas desta copia guardadas por cleanstream_local).
+void cleanstream_ia_dicas(const CleanIaDica *v, int n);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 

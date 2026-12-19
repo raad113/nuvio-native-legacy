@@ -88,7 +88,8 @@ static int iaPula(const CleanItem *c) { return !strcmp(c->categoria, "kissing") 
 static int conta(const CleanItem *c, int infantil) {
   if (c->audio) return 0;
   // IA de outras TVs: so o perfil infantil pula, e so beijo e sexo (a nudez e coberta)
-  if (c->ia) return infantil && iaPula(c);
+  // ia 2 = a IA desta TV pela tela: nada e pulado (so coberto), nem no perfil infantil
+  if (c->ia) return c->ia == 1 && infantil && iaPula(c);
   return infantil ? (c->confirmada || c->criancas) : !c->disputada;
 }
 
@@ -145,7 +146,7 @@ int clean_coberta(const CleanItem *v, int n, long pos_ms, int infantil, const un
   if (clean_cena_ativa(v, n, pos_ms, 1.0, infantil, 0, &d) >= 0) return -1;   // o pulo/cartao ganha
   for (int i = 0; i < n; i++) {
     if (!v[i].ia || (dispensada && dispensada[i])) continue;
-    if (infantil && strcmp(v[i].categoria, "nudity")) continue;
+    if (infantil && v[i].ia == 1 && strcmp(v[i].categoria, "nudity")) continue;   // beijo/sexo de outras TVs: pulados
     long a = v[i].ini_ms - CLEAN_MARGEM_MS, b = v[i].fim_ms + CLEAN_MARGEM_MS - CLEAN_MARGEM_FIM_MS;
     if (pos_ms >= a && pos_ms < b) { if (fim_ms) *fim_ms = b; return i; }
   }

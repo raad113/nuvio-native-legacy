@@ -358,3 +358,4 @@
   0, /* Nuvio Clean Legacy: opening sound: Shimmer */
   1, /* Nuvio Clean Legacy: folder names on collection cards: Off (V_LIGA 1) */
   1, /* Nuvio Clean Legacy: mute swear words on adults' profiles: Off (V_LIGA 1); children always mute */
+  1, /* Nuvio Clean Legacy: AI on this TV (Android only): Off (V_LIGA 1) */

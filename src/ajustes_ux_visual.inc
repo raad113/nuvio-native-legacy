@@ -189,6 +189,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_ESTAT_LADO: return "aj_gauge";
     case AJ_NUVIO_CLEAN: return "aj_shield-check";
     case AJ_LEGENDA_MUDO: return "aj_audio-lines";
+    case AJ_IA_TV: return "aj_eye";
     case AJ_REACAO_CREDITOS: return "aj_circle-play";
     case AJ_CW_CONCLUIDO: return "aj_circle-play";
     case AJ_CW_MINIMO: return "aj_circle-play";

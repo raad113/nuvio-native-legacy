@@ -1,0 +1,43 @@
+// NUVIO CLEAN LEGACY: A IA NA TV, LADO C (o dono, 18/12/2026; plano docs/superpowers/plans/2026-12-18-ai-on-the-tv.md).
+//
+// A IA roda no Kotlin (android/.../ai/IaTela.kt): copia a imagem do filme uma vez por segundo,
+// avalia beijo/nudez/sexo e da o que cobrir. O C le o estado uma vez por segundo (um JSON),
+// cobre com a cobertura C (CleanItem ia = 2: coberto em todo perfil, nunca pulado), escreve a
+// linha de estado no player e partilha as cenas como dicas. Nenhuma imagem sai da TV.
+// Fora do Android as funcoes de plataforma nao fazem nada. Testes: tests/iatv.sh.
+#ifndef NV_IATV_H
+#define NV_IATV_H
+#include <stddef.h>
+#include "cleanregras.h"
+#include "cleanstream.h"
+
+enum { IATV_DESLIGADA, IATV_BAIXANDO, IATV_COMECANDO, IATV_VENDO, IATV_TROPECOU,
+       IATV_SEM_IMAGEM, IATV_FECHOU, IATV_BAIXA_FALHOU, IATV_NAO_RODA };
+
+#define IATV_COBRIR_MAX 16
+#define IATV_CENAS_MAX 64
+
+typedef struct { long ini_ms, fim_ms; char tipo[12]; float pico; int fotos; } IaTvCena;
+typedef struct {
+  int estado, progresso;
+  int nc, ns;
+  IaTvCena cobrir[IATV_COBRIR_MAX];
+  IaTvCena cenas[IATV_CENAS_MAX];
+  char relato[320];
+} IaTvEstado;
+
+// Le o JSON do Kotlin ({"e","p","c":[{"a","b","k"}],"s":[{"a","b","k","m","f"}],"r"}). 0, ou -1 (estado zerado).
+int  iatv_ler(const char *json, IaTvEstado *e);
+// O que cobrir como itens da cobertura C (ia = 2). Quantos.
+int  iatv_itens(const IaTvEstado *e, CleanItem *out, int max);
+// O texto (portugues, para i18n) da linha do player e o numero dele; NULL com a IA desligada.
+const char *iatv_linha_fmt(const IaTvEstado *e, int *num);
+// As cenas para partilhar (so as vistas em 2 imagens ou mais) e um resumo delas (*marca muda
+// quando elas mudam).
+int  iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca);
+
+// Plataforma (Android: NvPlayer por JNI; o resto: nada).
+void iatv_ligar(int ligar, const char *chave);
+int  iatv_estado_cru(char *dst, size_t n);   // bytes do JSON, 0 quando nao ha
+void iatv_nao_cena(long ini_ms);
+#endif

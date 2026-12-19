@@ -44,6 +44,7 @@
 #include "tex_cache.h"
 #include "velocidade.h"
 #include "redefit.h"
+#include "iatv.h"
 #include <SDL2/SDL.h>
 #include <jni.h>
 #include <stdio.h>
@@ -75,6 +76,7 @@ static jmethodID mTitulo, mDescartar, mMorno, mQuadro;
 // #202 (opcional, como os de cima): velocidade(centesimos). Casca sem ele =
 // sem a linha da velocidade.
 static jmethodID mVelocidade;
+static jmethodID mIaLigar, mIaEstado, mIaNaoCena;   // Nuvio Clean Legacy: a IA na TV (ai/IaTela.kt)
 
 static int resolverMetodos(JNIEnv *env) {
   mAbrir    = (*env)->GetStaticMethodID(env, gCls, "abrir", "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -114,6 +116,12 @@ static int resolverMetodos(JNIEnv *env) {
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mGanho = NULL; }
   mVelocidade = (*env)->GetStaticMethodID(env, gCls, "velocidade", "(I)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mVelocidade = NULL; }
+  mIaLigar = (*env)->GetStaticMethodID(env, gCls, "iaLigar", "(ILjava/lang/String;)V");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaLigar = NULL; }
+  mIaEstado = (*env)->GetStaticMethodID(env, gCls, "iaEstado", "()Ljava/lang/String;");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaEstado = NULL; }
+  mIaNaoCena = (*env)->GetStaticMethodID(env, gCls, "iaNaoCena", "(J)V");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaNaoCena = NULL; }
   mPreparar = (*env)->GetStaticMethodID(env, gCls, "preparar", "(Ljava/lang/String;Ljava/lang/String;IIIIILjava/lang/String;I)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mPreparar = NULL; }
   mPrepararProximo = (*env)->GetStaticMethodID(env, gCls, "prepararProximo", "(Ljava/lang/String;Ljava/lang/String;IIIIILjava/lang/String;I)V");
@@ -955,6 +963,37 @@ void cacheboost_backend_ganho(int pct) {
   ganhoEnviado = pct;
   kInt(mGanho, pct);
 }
+// --- Nuvio Clean Legacy: a IA na TV (iatv.h) ---
+void iatv_ligar(int ligar, const char *chave) {
+  JNIEnv *env = ambiente();
+  if (!env || !mIaLigar) return;
+  jstring c = paraJString(env, chave ? chave : "");
+  if (!c) { fimChamada(env); return; }
+  (*env)->CallStaticVoidMethod(env, gCls, mIaLigar, (jint)(ligar ? 1 : 0), c);
+  (*env)->DeleteLocalRef(env, c);
+  fimChamada(env);
+}
+int iatv_estado_cru(char *dst, size_t n) {
+  if (!dst || !n) return 0;
+  dst[0] = 0;
+  JNIEnv *env = ambiente();
+  if (!env || !mIaEstado) return 0;
+  jstring js = (jstring)(*env)->CallStaticObjectMethod(env, gCls, mIaEstado);
+  if ((*env)->ExceptionCheck(env) || !js) { fimChamada(env); return 0; }
+  const char *u = (*env)->GetStringUTFChars(env, js, NULL);
+  size_t k = 0;
+  if (u) { k = strlen(u); if (k >= n) k = 0; else memcpy(dst, u, k + 1); (*env)->ReleaseStringUTFChars(env, js, u); }
+  (*env)->DeleteLocalRef(env, js);
+  fimChamada(env);
+  return (int)k;
+}
+void iatv_nao_cena(long ini_ms) {
+  JNIEnv *env = ambiente();
+  if (!env || !mIaNaoCena) return;
+  (*env)->CallStaticVoidMethod(env, gCls, mIaNaoCena, (jlong)ini_ms);
+  fimChamada(env);
+}
+
 int video_tocar(const char *u) { return video_tocar_posicao(u, 0.0); }
 
 void video_definir_reconexao(int sim) { reconProxima = sim ? 1 : 0; }

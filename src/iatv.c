@@ -1,0 +1,90 @@
+// NUVIO CLEAN LEGACY: a IA na TV, lado C (ver iatv.h).
+#include "iatv.h"
+#include "js.h"
+#include <stdio.h>
+#include <string.h>
+#include <ctype.h>
+
+static int tipoValido(const char *k) { return !strcmp(k, "kissing") || !strcmp(k, "nudity") || !strcmp(k, "sex"); }
+
+static int lerLista(const char *json, const char *chave, IaTvCena *v, int max, int completa) {
+  int n = 0;
+  const char *p = js_array(json, NULL, chave);
+  while (p && n < max) {
+    const char *f = js_fim(p);
+    if (!f) break;
+    IaTvCena c; memset(&c, 0, sizeof c);
+    c.ini_ms = (long)js_num(p, f, "a", -1); c.fim_ms = (long)js_num(p, f, "b", -1);
+    js_texto(p, f, "k", c.tipo, sizeof c.tipo);
+    if (completa) { c.pico = (float)js_num(p, f, "m", 0); c.fotos = (int)js_num(p, f, "f", 0); }
+    if (c.ini_ms >= 0 && c.fim_ms > c.ini_ms && tipoValido(c.tipo)) v[n++] = c;
+    p = js_prox(f);
+  }
+  return n;
+}
+
+int iatv_ler(const char *json, IaTvEstado *e) {
+  if (!e) return -1;
+  memset(e, 0, sizeof *e);
+  e->progresso = -1;
+  const char *s = json;
+  while (s && *s && isspace((unsigned char)*s)) s++;
+  if (!s || *s != '{') return -1;
+  e->estado = (int)js_num(json, NULL, "e", 0);
+  e->progresso = (int)js_num(json, NULL, "p", -1);
+  e->nc = lerLista(json, "c", e->cobrir, IATV_COBRIR_MAX, 0);
+  e->ns = lerLista(json, "s", e->cenas, IATV_CENAS_MAX, 1);
+  js_texto(json, NULL, "r", e->relato, sizeof e->relato);
+  return 0;
+}
+
+int iatv_itens(const IaTvEstado *e, CleanItem *out, int max) {
+  int n = 0;
+  for (int i = 0; e && i < e->nc && n < max; i++) {
+    CleanItem c; memset(&c, 0, sizeof c);
+    c.ini_ms = c.srv_ini = e->cobrir[i].ini_ms; c.fim_ms = c.srv_fim = e->cobrir[i].fim_ms;
+    c.ia = 2; c.criancas = 1;
+    snprintf(c.categoria, sizeof c.categoria, "%s", e->cobrir[i].tipo);
+    out[n++] = c;
+  }
+  return n;
+}
+
+const char *iatv_linha_fmt(const IaTvEstado *e, int *num) {
+  if (num) *num = 0;
+  if (!e) return NULL;
+  switch (e->estado) {
+    case IATV_VENDO: if (num) *num = e->ns; return "IA: vendo · %d cenas achadas";
+    case IATV_BAIXANDO: if (num) *num = e->progresso < 0 ? 0 : e->progresso; return "IA: baixando %d %%";
+    case IATV_COMECANDO: return "IA: começando";
+    case IATV_TROPECOU: return "IA: pausada neste filme (ele estava travando)";
+    case IATV_SEM_IMAGEM: return "IA: indisponível nesta cópia (a imagem não pode ser lida)";
+    case IATV_FECHOU: return "IA: desligada neste filme";
+    case IATV_BAIXA_FALHOU: return "IA: a baixa falhou, nova tentativa no próximo filme";
+    case IATV_NAO_RODA: return "IA: não roda nesta TV";
+    default: return NULL;
+  }
+}
+
+int iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca) {
+  unsigned h = 2166136261u; int n = 0;
+  for (int i = 0; e && i < e->ns && n < max; i++) {
+    const IaTvCena *c = &e->cenas[i];
+    if (c->fotos < 2) continue;   // vista numa imagem so: fica nesta TV
+    CleanIaDica d; memset(&d, 0, sizeof d);
+    d.ini = c->ini_ms; d.fim = c->fim_ms; d.pico = c->pico; d.fotos = c->fotos;
+    snprintf(d.tipo, sizeof d.tipo, "%s", c->tipo);
+    out[n++] = d;
+    long vals[3] = { c->ini_ms, c->fim_ms, c->fotos };
+    for (int k = 0; k < 3; k++) { h ^= (unsigned)vals[k]; h *= 16777619u; }
+    for (const char *t = c->tipo; *t; t++) { h ^= (unsigned char)*t; h *= 16777619u; }
+  }
+  if (marca) *marca = h;
+  return n;
+}
+
+#ifndef NV_ANDROID
+void iatv_ligar(int ligar, const char *chave) { (void)ligar; (void)chave; }
+int  iatv_estado_cru(char *dst, size_t n) { if (dst && n) dst[0] = 0; return 0; }
+void iatv_nao_cena(long ini_ms) { (void)ini_ms; }
+#endif

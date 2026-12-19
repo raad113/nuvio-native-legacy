@@ -815,6 +815,72 @@ int cleanstream_marca_resultado(void) {
   return r;
 }
 
+// --- As cenas da IA desta TV como dicas para os editores (source "ai") ---
+int clean_ia_dicas_json(char *d, size_t n, const CleanIaDica *v, int nv, const CleanFala *f, int nf,
+                        const char *fonte, long dur) {
+  size_t k = 0; int postas = 0;
+  if (!d || n < 16) return -1;
+  d[0] = 0;
+  if (!f || nf < CLEAN_REF_MIN_FALAS) return 0;
+  for (int i = 0; i < nv; i++) postas += v[i].fotos >= 2;
+  if (!postas) return 0;
+  k += (size_t)snprintf(d, n, "{\"hints\":[");
+  postas = 0;
+  for (int i = 0; i < nv; i++) {
+    if (v[i].fotos < 2) continue;
+    if (!pos_(d, n, &k, postas ? ",{\"startMs\":%ld,\"endMs\":%ld,\"kind\":" : "{\"startMs\":%ld,\"endMs\":%ld,\"kind\":", v[i].ini, v[i].fim)) return -1;
+    if (!txt_(d, n, &k, v[i].tipo) || k + 80 >= n) return -1;
+    k += (size_t)snprintf(d + k, n - k, ",\"notes\":[\"AI scene filter, score %.2f, %d pictures\"]}", (double)v[i].pico, v[i].fotos);
+    if (k >= n) return -1;
+    postas++;
+  }
+  if (k + 24 >= n) return -1;
+  k += (size_t)snprintf(d + k, n - k, "],\"source\":\"ai\"");
+  if (nf > CLEAN_REF_MAX_FALAS) nf = CLEAN_REF_MAX_FALAS;
+  const char *kind = fonte && !strcmp(fonte, "embedded") ? "embedded" : "subtitle";
+  int w = dur > 0 ? snprintf(d + k, n - k, ",\"ref\":{\"kind\":\"%s\",\"durationMs\":%ld,\"cues\":[", kind, dur)
+                  : snprintf(d + k, n - k, ",\"ref\":{\"kind\":\"%s\",\"cues\":[", kind);
+  if (w < 0 || (size_t)w >= n - k) return -1;
+  k += (size_t)w;
+  for (int i = 0; i < nf; i++) if (!pos_(d, n, &k, i ? ",[%ld,%ld]" : "[%ld,%ld]", f[i].ini, f[i].fim)) return -1;
+  if (k + 4 >= n) return -1;
+  d[k++] = ']'; d[k++] = '}'; d[k++] = '}'; d[k] = 0;
+  return (int)k;
+}
+typedef struct { char url[700]; char *corpo; } PedidoDicas;
+static void *dicasFio(void *arg) {
+  PedidoDicas *p = arg;
+  char *resp = NULL;
+  int st = enviar ? enviar(p->url, p->corpo, &resp) : 0;
+  free(resp);
+  printf("[nuvioclean] AI scenes shared as hints: HTTP %d\n", st); fflush(stdout);
+  free(p->corpo); free(p);
+  return NULL;
+}
+void cleanstream_ia_dicas(const CleanIaDica *v, int nv) {
+  PedidoDicas *p = calloc(1, sizeof *p);
+  if (!p) return;
+  CleanFala *f = NULL; int nf = 0; char fonte[16] = ""; long dur = 0;
+  pthread_mutex_lock(&trava);
+  int ok = base[0] && tituloAtual[0];
+  if (ok) {
+    char idc[128]; codificar(idc, sizeof idc, tituloAtual);
+    size_t lb = strlen(base);
+    snprintf(p->url, sizeof p->url, "%.*s/api/hints/%s", (int)(lb && base[lb - 1] == '/' ? lb - 1 : lb), base, idc);
+    if (nLocal > 0 && (f = malloc(sizeof *f * (size_t)nLocal))) { memcpy(f, localFalas, sizeof *f * (size_t)nLocal); nf = nLocal; }
+    snprintf(fonte, sizeof fonte, "%s", localFonte); dur = durLocal;
+  }
+  pthread_mutex_unlock(&trava);
+  size_t cap = (size_t)nf * 26 + (size_t)nv * 160 + 1024;
+  if (ok) p->corpo = malloc(cap);
+  if (!ok || !p->corpo || clean_ia_dicas_json(p->corpo, cap, v, nv, f, nf, fonte, dur) <= 0) {
+    free(f); free(p->corpo); free(p); return;
+  }
+  free(f);
+  pthread_t fio;
+  if (pthread_create(&fio, NULL, dicasFio, p) == 0) pthread_detach(fio); else { free(p->corpo); free(p); }
+}
+
 void cleanstream_pedir(const char *imdb, int t, int e) {
   Pedido *p = calloc(1, sizeof *p);
   if (!p) return;

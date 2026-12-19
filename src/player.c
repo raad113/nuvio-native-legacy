@@ -178,6 +178,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 #include "seekgesto.h"    // .tpk: seek gesture (owner-tuned values, SEEKG_PADRAO)
 #include "video_seekretry.h"
 #include "cleanstream.h"   // Nuvio Clean Legacy: scene skipping and muting (stage 1)
+#include "iatv.h"          // Nuvio Clean Legacy: the AI on this TV (Android)
 #include "perfilinfantil.h"
 // Sem tecla por este tempo, o avanco termina: manda a posicao ao pipeline e
 // retoma. 420 ms e maior que o intervalo de repeticao do controle (que na C9
@@ -5877,6 +5878,10 @@ static int cleanCobre = -1, cleanCobreCartao = 0, cleanCobreFoco = 0;
 static long cleanCobreFim; static char cleanCobreTipo[16];
 static struct { char ref[17]; long a; } cleanIaFora[32]; static int cleanNIaFora;   // "Nao e cena" nesta reproducao
 static struct { char ref[17]; long a; } cleanIaSemCartao; static char cleanIaLog[40];
+static CleanItem cleanCobreItem;   // o item coberto agora (da lista ou da IA desta TV)
+// A IA desta TV pela tela (iatv.h): ligada a cada copia com o ajuste, lida uma vez por segundo
+static IaTvEstado iaTv; static CleanItem iaItens[IATV_COBRIR_MAX]; static int iaN, iaLigada, iaEstadoVisto = -1;
+static Uint32 iaLidoEm, iaDicasEm; static unsigned iaDicasMarca; static char iaRelatoVisto[320], iaChave[160];
 static int cleanBaixoVol = -1;   // o volume baixo aplicado (-1 = nenhum)
 static CleanMudo *cleanMudosEmb, *cleanMudosTela; static int cleanNEmb, cleanNTela;
 static CleanMudo cleanMudosIng[CLEAN_MUDOS_MAX]; static int cleanNIng; static Uint32 cleanMudosIngEm;
@@ -5913,6 +5918,59 @@ static void cleanAbaixar(int baixo) {
   }
 }
 static void cleanSemCobertura(void) { cleanCobre = -1; cleanAbaixar(0); }
+
+// --- A IA desta TV (iatv.h) ---
+// As cenas de 2+ imagens vao como dicas para os editores quando mudam (a cada minuto e ao parar)
+static void iaDicasMandar(void) {
+  static CleanIaDica d[IATV_CENAS_MAX]; unsigned m = 0;
+  int n = iatv_dicas(&iaTv, d, IATV_CENAS_MAX, &m);
+  if (n > 0 && m != iaDicasMarca) { iaDicasMarca = m; cleanstream_ia_dicas(d, n); }
+}
+static void iaZerarEstado(void) {
+  memset(&iaTv, 0, sizeof iaTv); iaN = 0; iaDicasMarca = 0; iaEstadoVisto = -1; iaRelatoVisto[0] = 0;
+  iaLidoEm = iaDicasEm = SDL_GetTicks();
+}
+static void iaComecar(const char *chave) {
+  if (iaLigada) iaDicasMandar();
+  snprintf(iaChave, sizeof iaChave, "%s", chave);
+  iaZerarEstado();
+  iatv_ligar(1, iaChave); iaLigada = 1;
+  printf("[ia] on for this copy\n"); fflush(stdout);
+}
+static void iaParar(void) {
+  if (iaLigada) { iaDicasMandar(); iatv_ligar(0, ""); printf("[ia] off\n"); fflush(stdout); }
+  iaLigada = 0; iaZerarEstado();
+}
+// Uma vez por segundo: o estado da IA, o que cobrir, o registro e as dicas
+static void iaQuadro(void) {
+#ifdef NV_ANDROID
+  if (!iaLigada && ajustes_ia_tv() && iaChave[0]) iaComecar(iaChave);   // ligada no meio do filme
+#endif
+  if (iaLigada && !ajustes_ia_tv()) { iaParar(); return; }   // desligada no meio: a cobertura sai ja
+  if (!iaLigada || SDL_GetTicks() - iaLidoEm < 1000u) return;
+  iaLidoEm = SDL_GetTicks();
+  static char cru[16384];
+  if (iatv_estado_cru(cru, sizeof cru) <= 0 || iatv_ler(cru, &iaTv) < 0) return;
+  iaN = iatv_itens(&iaTv, iaItens, IATV_COBRIR_MAX);
+  if (iaTv.estado != iaEstadoVisto || strcmp(iaTv.relato, iaRelatoVisto)) {
+    iaEstadoVisto = iaTv.estado; snprintf(iaRelatoVisto, sizeof iaRelatoVisto, "%s", iaTv.relato);
+    printf("[ia] state %d, %d scene(s)%s%s\n", iaTv.estado, iaTv.ns, iaTv.relato[0] ? ": " : "", iaTv.relato); fflush(stdout);
+    // O app fechou durante a IA da ultima vez: o ajuste desliga (a bandeira de seguranca)
+    if (iaTv.estado == IATV_FECHOU) ajustes_ia_tv_desligar();
+  }
+  if (SDL_GetTicks() - iaDicasEm > 60000u) { iaDicasEm = SDL_GetTicks(); iaDicasMandar(); }
+}
+// A linha de estado da IA com os controles na tela (o dono, 18/12/2026)
+static void iaDesenharLinha(void) {
+  if (!iaLigada || !visivel) return;
+  int num = 0; const char *fmt = iatv_linha_fmt(&iaTv, &num);
+  if (!fmt) return;
+  char linha[160]; snprintf(linha, sizeof linha, i18n(fmt), num);
+  TxtLinha t = txt_linha(TXT_MINI, linha, 235, 238, 245, 255);
+  GfxRect r = { PLR_MARGEM, 40.0f, (float)t.w + 36.0f, (float)t.h + 16.0f };
+  plrui_disco_osd(r, entrada * anim);
+  txt_desenhar_alpha(t, r.x + 18.0f, r.y + 8.0f, entrada * anim);
+}
 
 // --- Marcar uma cena que faltou (como o Nuvio Clean): segurar OK comeca, OK termina, escolher ---
 #define CLEAN_SEGURAR_MS 700u
@@ -5964,6 +6022,7 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   char chave[96];
   snprintf(chave, sizeof chave, "%s:%d:%d", imdb ? imdb : "", t, e);
   if (!strcmp(chave, cleanChave)) return;
+  iaParar(); iaChave[0] = 0;   // antes do titulo novo: as dicas vao para o titulo certo
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
   cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1;
@@ -5978,6 +6037,7 @@ static void cleanIniciar(const char *imdb, int t, int e) {
 static void cleanParar(void) {
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 3;
+  iaParar(); iaChave[0] = 0;
   cleanstream_desligar(); cleanZerar(); cleanMudosLimpar(); cleanChave[0] = 0;
 }
 
@@ -6110,6 +6170,9 @@ static void cleanLeituraPasso(double folga, int sensivel) {
       if (h != cleanUrlVista) {
         cleanUrlVista = h;
         char copia[24]; cleanChaveCopia(copia, sizeof copia, cleanChave, u);
+        // A IA desta TV, por copia (as dicas da copia anterior saem antes, com as falas dela)
+        { char k[160]; snprintf(k, sizeof k, "%s|%s", cleanChave, copia);
+          if (ajustes_ia_tv()) iaComecar(k); else { iaParar(); snprintf(iaChave, sizeof iaChave, "%s", k); } }
         cleanstream_nova_copia(copia);
         if (cleanLeitor) legref_cancelar(cleanLeitor);
         cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
@@ -6252,13 +6315,14 @@ static void cleanDesenharCartaoIa(void) {
 }
 static int cleanTeclaIa(SDL_Keycode k) {
   if (cleanCobre < 0 || !cleanCobreCartao || cleanCartao >= 0 || visivel || pausao_visivel()) return 0;
-  const CleanItem *it = &cleanItens[cleanCobre];
+  const CleanItem *it = &cleanCobreItem;
   if (k == SDLK_LEFT) { cleanCobreFoco = 0; return 1; }
   if (k == SDLK_RIGHT) { cleanCobreFoco = 1; return 1; }
   int ok = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
   if (ok && cleanCobreFoco == 0) {
     if (cleanNIaFora < 32) { snprintf(cleanIaFora[cleanNIaFora].ref, 17, "%s", it->ref_id); cleanIaFora[cleanNIaFora].a = it->srv_ini; cleanNIaFora++; }
-    cleanstream_ia_errada(it);
+    if (it->ia == 2) iatv_nao_cena(it->srv_ini);   // a IA desta TV: nao cobre mais esta cena neste filme
+    else cleanstream_ia_errada(it);
     player_toast(i18n("Obrigado"), 2000u);
     cleanCobreCartao = 0; cleanSemCobertura();
     return 1;
@@ -6392,12 +6456,52 @@ static int cleanBotaoMudo(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal();
 }
 
+// Cobertura C: as cenas da IA de outras TVs (lista) e as da IA desta TV pela tela (ia = 2).
+// O pulo/cartao de uma cena da lista ganha; uma cena de outra TV ganha da desta.
+static void cleanCobertura(long pos, int infantil) {
+  unsigned char fora[CLEAN_ITENS_MAX], foraIa[IATV_COBRIR_MAX];
+  for (int i = 0; i < cleanN; i++) {
+    fora[i] = 0;
+    for (int k = 0; k < cleanNIaFora && cleanItens[i].ia; k++)
+      if (!strcmp(cleanIaFora[k].ref, cleanItens[i].ref_id) && cleanIaFora[k].a == cleanItens[i].srv_ini) fora[i] = 1;
+  }
+  long fim = 0, d = 0;
+  const CleanItem *alvo = NULL;
+  int cb = cleanN > 0 ? clean_coberta(cleanItens, cleanN, pos, infantil, fora, &fim) : -1;
+  if (cb >= 0) alvo = &cleanItens[cb];
+  else if (iaN > 0 && (cleanN <= 0 || clean_cena_ativa(cleanItens, cleanN, pos, 1.0, infantil, 0, &d) < 0)) {
+    for (int i = 0; i < iaN; i++) {
+      foraIa[i] = 0;
+      for (int k = 0; k < cleanNIaFora; k++)
+        if (!cleanIaFora[k].ref[0] && cleanIaFora[k].a == iaItens[i].srv_ini) foraIa[i] = 1;
+    }
+    int k = clean_coberta(iaItens, iaN, pos, infantil, foraIa, &fim);
+    if (k >= 0) alvo = &iaItens[k];
+  }
+  if (alvo) {
+    cleanCobreItem = *alvo;
+    cleanCobreFim = fim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "%s", alvo->categoria);
+    char lg[40]; snprintf(lg, sizeof lg, "%d%s%ld", alvo->ia, alvo->ref_id, alvo->srv_ini);
+    if (strcmp(lg, cleanIaLog)) {
+      snprintf(cleanIaLog, sizeof cleanIaLog, "%s", lg);
+      printf("[nuvioclean] cover %s %ld-%ld s (%s)\n", cleanCobreTipo, alvo->ini_ms / 1000, alvo->fim_ms / 1000,
+             alvo->ia == 2 ? "AI on this TV" : "shared AI"); fflush(stdout);
+      cleanCobreCartao = !infantil && !(cleanIaSemCartao.a == alvo->srv_ini && !strcmp(cleanIaSemCartao.ref, alvo->ref_id) &&
+                                        (cleanIaSemCartao.ref[0] || alvo->ia == 2));
+      cleanCobreFoco = 0;
+    }
+  } else cleanIaLog[0] = 0;
+  cleanCobre = alvo ? 0 : -1;
+  cleanAbaixar(alvo && strcmp(cleanCobreTipo, "kissing"));
+  if (alvo && cleanCobreCartao) cleanDesenharCartaoIa();
+}
 static void cleanQuadro(void) {
   if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; cleanMarcaZerar(); return; }
   cleanMarcaQuadro();
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
   int infantil = perfil_infantil_ativo();
   if (!skipDisponivel()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; return; }
+  iaQuadro(); iaDesenharLinha();
   // Avisos, uma vez por titulo
   if (!cleanAvisado && cleanEstado == CLEAN_SALVO) {
     cleanAvisado = 1; player_toast(i18n("Offline · usando os pulos salvos nesta TV"), 4000u);
@@ -6426,7 +6530,8 @@ static void cleanQuadro(void) {
   if (cleanN <= 0) {
     if (mudoLeg != cleanMudo) cleanSom(mudoLeg);
     else if (mudoLeg && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
-    cleanSemCobertura(); cleanCartao = -1; return;
+    cleanCobertura(pos, infantil);   // a IA desta TV vale mesmo sem lista
+    cleanCartao = -1; return;
   }
   long durMarcada = 0;
   for (int i = 0; i < cleanN && !durMarcada; i++) durMarcada = cleanItens[i].dur_ms;
@@ -6442,29 +6547,7 @@ static void cleanQuadro(void) {
   int mudo = (!cleanMudoDesligado && clean_mudo_ativo(cleanItens, cleanN, pos, esc)) || mudoLeg;
   if (mudo != cleanMudo) cleanSom(mudo);
   else if (mudo && (cacheboost_volume() != cleanVolMudo || SDL_GetTicks() - cleanMudoEm > 1000u)) cleanSom(1);
-  // Cobertura C das cenas da IA de outras TVs
-  { unsigned char fora[CLEAN_ITENS_MAX];
-    for (int i = 0; i < cleanN; i++) {
-      fora[i] = 0;
-      for (int k = 0; k < cleanNIaFora && cleanItens[i].ia; k++)
-        if (!strcmp(cleanIaFora[k].ref, cleanItens[i].ref_id) && cleanIaFora[k].a == cleanItens[i].srv_ini) fora[i] = 1;
-    }
-    long fim = 0;
-    int cb = clean_coberta(cleanItens, cleanN, pos, infantil, fora, &fim);
-    if (cb >= 0) {
-      cleanCobreFim = fim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "%s", cleanItens[cb].categoria);
-      char lg[40]; snprintf(lg, sizeof lg, "%s%ld", cleanItens[cb].ref_id, cleanItens[cb].srv_ini);
-      if (strcmp(lg, cleanIaLog)) {
-        snprintf(cleanIaLog, sizeof cleanIaLog, "%s", lg);
-        printf("[nuvioclean] cover %s %ld-%ld s (shared AI)\n", cleanCobreTipo, cleanItens[cb].ini_ms / 1000, cleanItens[cb].fim_ms / 1000); fflush(stdout);
-        cleanCobreCartao = !infantil && !(cleanIaSemCartao.ref[0] && !strcmp(cleanIaSemCartao.ref, cleanItens[cb].ref_id) && cleanIaSemCartao.a == cleanItens[cb].srv_ini);
-        cleanCobreFoco = 0;
-      }
-    } else cleanIaLog[0] = 0;
-    cleanCobre = cb;
-    cleanAbaixar(cb >= 0 && strcmp(cleanCobreTipo, "kissing"));
-    if (cb >= 0 && cleanCobreCartao) cleanDesenharCartaoIa();
-  }
+  cleanCobertura(pos, infantil);
   // Cenas
   int c = clean_cena_ativa(cleanItens, cleanN, pos, esc, infantil, dur, &destino);
   if (c < 0) { cleanCartao = -1; return; }

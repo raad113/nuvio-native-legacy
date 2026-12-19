@@ -731,6 +731,7 @@ typedef enum {
   AJ_SOM_ABERTURA, // Nuvio Clean Legacy: its sound, 0 Shimmer, 1 Chime, 2 Off. Device-local, append-only.
   AJ_PASTA_NOME,   // Nuvio Clean Legacy: folder name written on collection cards. Device-local, append-only; off.
   AJ_LEGENDA_MUDO, // Nuvio Clean Legacy (stage 2b): mute swear words found in subtitles. Device-local, append-only; on.
+  AJ_IA_TV,        // Nuvio Clean Legacy: find kissing/nudity/sex on screen with AI on this TV (Android only). Device-local, append-only; off.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1876,6 +1877,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Som da abertura", V_SOM_ABERTURA, 3),         // local: somAberturaLocal
   ESC("Nome nas pastas", V_LIGA, 2),                 // local: pastaNomeLocal
   ESC("Silenciar palavrões", V_LIGA, 2),             // local: legendaMudoLocal (perfis adultos)
+  ESC("Achar cenas com IA nesta TV", V_LIGA, 2),     // local: iaTvLocal (so Android)
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2214,6 +2216,7 @@ static const char *CHAVE[] = {
   "somAberturaLocal",
   "pastaNomeLocal",
   "legendaMudoLocal",
+  "iaTvLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3654,6 +3657,8 @@ int ajustes_nuvio_clean(void) { return lig(AJ_NUVIO_CLEAN); }
 int ajustes_abertura_nc(void) { return lig(AJ_ABERTURA_NC); }
 int ajustes_pasta_nome(void) { return lig(AJ_PASTA_NOME); }
 int ajustes_legenda_mudo(void) { return lig(AJ_LEGENDA_MUDO); }
+int ajustes_ia_tv(void) { return lig(AJ_IA_TV); }
+void ajustes_ia_tv_desligar(void) { if (lig(AJ_IA_TV)) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
@@ -6091,6 +6096,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_HERO_PASTA_DETALHES:
     case AJ_NUVIO_CLEAN:    /* Nuvio Clean Legacy: local desta TV */
     case AJ_LEGENDA_MUDO:
+    case AJ_IA_TV:
     case AJ_HERO_ARTE_DIF:
     case AJ_HERO_GENERO:
     case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO: /* o web nao tem */
@@ -7801,6 +7807,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ABERTURA_NC: return "A abertura do Nuvio Clean cada vez que o app aparece na tela: o logo se desenha em luz, o nome sobe e tudo se aproxima. Qualquer botão pula. Vale só nesta TV.";
     case AJ_SOM_ABERTURA: return "O som que toca com a abertura do Nuvio Clean. Só no Android por enquanto.";
     case AJ_LEGENDA_MUDO: return "Perfis adultos: silencia os palavrões marcados e os das legendas (inglês e árabe). Desligado de fábrica; o botão do player liga só para um filme. Perfis infantis silenciam sempre.";
+    case AJ_IA_TV: return "A IA olha a imagem do filme nesta TV e cobre beijo, nudez e sexo que ninguém marcou ainda. Ligada pela primeira vez, baixa a IA (52 MB). Nenhuma imagem sai da TV. Desligada de fábrica.";
     case AJ_NUVIO_CLEAN: return cleanstream_tem_servidor() ? "Pula cenas marcadas e silencia palavrões, com os dados do servidor do Nuvio Clean." : "Indisponível nesta versão";
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
     case AJ_PULAR_RESUMO: return "Pula o resumo do episódio anterior sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado.";
@@ -10838,6 +10845,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_SELOS_PACOTE:
     case AJ_REACAO_CREDITOS: case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: case AJ_PROXIMO_AUTO: case AJ_PULAR_CREDITOS: case AJ_PROXIMO_CONTAGEM:
     case AJ_LEGENDA_MUDO:
+    case AJ_IA_TV:
     case AJ_NUVIO_CLEAN:
     case AJ_FONTE_PRAZO: case AJ_TAM_MAX: case AJ_TAM_MIN: case AJ_PROPORCAO_PADRAO: case AJ_DTS_AC3:
     case AJ_FONTE_ESCOPO: case AJ_FONTE_ADDONS_PERM: case AJ_FONTE_PLUGINS_PERM: case AJ_FONTE_OUTROS:

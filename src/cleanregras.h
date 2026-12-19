@@ -17,7 +17,7 @@ typedef struct {
   char categoria[16], severidade[8];
   long dur_ms;      // duracao da copia marcada (0 = desconhecida)
   char ref_id[17];  // impressao digital da copia marcada (16 hex; vazio = nenhuma)
-  int ia;           // cena da IA de outras TVs (aiScenes): categoria = kissing/nudity/sex
+  int ia;           // 1 = cena da IA de outras TVs (aiScenes), 2 = da IA desta TV pela tela; categoria = kissing/nudity/sex
   long srv_ini, srv_fim;   // os tempos do servidor (ficam depois do posicionamento)
 } CleanItem;
 

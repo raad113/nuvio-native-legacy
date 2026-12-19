@@ -566,7 +566,7 @@ static void ia_dicas_json(void) {
   assert(k > 0 && !strncmp(b, "{\"hints\":[", 10) && strstr(b, "\"source\":\"ai\""));
   assert(strstr(b, "{\"startMs\":100000,\"endMs\":110000,\"kind\":\"nudity\",\"notes\":[\"AI scene filter, score 0.91, 3 pictures\"]}"));
   assert(strstr(b, "\"kind\":\"kissing\""));
-  assert(!strstr(b, "200000"));                       // seen on one picture: stays on this TV
+  assert(!strstr(b, "\"startMs\":200000,"));           // seen on one picture: stays on this TV
   assert(strstr(b, "\"ref\":{\"kind\":\"embedded\",\"durationMs\":7200000,\"cues\":[[1000,3000],"));
   assert(clean_ia_dicas_json(b, sizeof b, DICAS, 3, f, 10, "embedded", 0) == 0);   // no fingerprint: nothing to send
   assert(clean_ia_dicas_json(b, sizeof b, DICAS + 1, 1, f, 60, "embedded", 0) == 0); // nothing with 2+ pictures
