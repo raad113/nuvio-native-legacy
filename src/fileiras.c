@@ -2342,3 +2342,26 @@ int fil_migrar_197(const char *const *contaLigadas, int n) {
   pthread_mutex_unlock(&trava);
   return feito;
 }
+
+// NUVIO CLEAN LEGACY: a ordem das fileiras desta TV, para o dono tornar a dele o padrao do app. A chave
+// de um catalogo pode trazer o endereco do addon (com configuracao e chaves dentro): essas ficam ocultas.
+int fil_relato_ordem(char *dst, size_t n) {
+  size_t k = 0;
+  if (!dst || n < 2) return 0;
+  dst[0] = 0;
+  pthread_mutex_lock(&trava);
+  garantir();
+  int w = snprintf(dst, n, "[fileiras] order on this TV (own order %d, limit %d, %d rows):\n", ordemLocal, limite, nLinhas);
+  if (w > 0 && (size_t)w < n) k = (size_t)w;
+  for (int i = 0; i < nLinhas && k + 4 < n; i++) {
+    const char *c = linhas[i].chave;
+    int oculta = strstr(c, "://") || strchr(c, '/') || strchr(c, '?') || strchr(c, '=');
+    w = snprintf(dst + k, n - k, "[fileiras] %d. %s | %s | %s\n", i + 1, linhas[i].titulo[0] ? linhas[i].titulo : "-",
+                 oculta ? "(add-on address hidden)" : c,
+                 linhas[i].oculta || linhas[i].ocultaConta ? "off" : linhas[i].naHome ? "on Home" : "on");
+    if (w < 0 || (size_t)w >= n - k) break;
+    k += (size_t)w;
+  }
+  pthread_mutex_unlock(&trava);
+  return (int)k;
+}

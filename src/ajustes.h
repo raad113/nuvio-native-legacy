@@ -158,6 +158,8 @@ int ajustes_pular_abertura(void);
 int ajustes_nuvio_clean(void);
 int ajustes_abertura_nc(void);
 int ajustes_pasta_nome(void);    // Nuvio Clean Legacy: folder names on collection cards (off by default)   // Nuvio Clean Legacy: Nuvio Clean opening on
+// Os ajustes diferentes do padrao, uma linha cada ("[ajustes] chave = valor (rotulo)"); sem chaves nem enderecos.
+int ajustes_relato_diferentes(char *dst, size_t n);
 int ajustes_ia_tv(void);          // Nuvio Clean Legacy: AI on this TV (Android only; off by default)
 void ajustes_ia_tv_desligar(void); // after the AI closed the app (safety flag)
 int ajustes_legenda_mudo(void);  // Nuvio Clean Legacy: mute swear words on adults' profiles (off by default)

@@ -2391,6 +2391,7 @@ static int valor[] = {
 static const int valorPadrao[] = {
 #include "ajustes_ux_padrao.inc"
 };
+_Static_assert(sizeof valorPadrao / sizeof valorPadrao[0] >= AJ_N, "valorPadrao covers every option");
 static int performanceAutoVersao, vidroOpacVersao, logoNcVersao, syncAudioVersao, mudoPadraoVersao, visualLeveVersao, bibHomeVersao;
 static const int performanceAuto[] = {
   AJ_AMPLIACAO_ALGO, AJ_AMPLIAR_UI, AJ_RESOLUCAO, AJ_GPU_EFEITOS,
@@ -11458,4 +11459,20 @@ int ajustes_rapido_cor_definir(int i) {
   r = definirValorDireto(AJ_TEMA, corTema(i));
   ajOrigemDireto = AJLOG_AJUSTES;
   return r;
+}
+
+// NUVIO CLEAN LEGACY: os ajustes desta TV diferentes do padrao, para o dono tornar os dele o padrao do
+// app (19/12/2026). So as escolhas numeradas (valor[]); chaves de API, tokens, senhas e enderecos ficam
+// em outros campos e nunca entram aqui. Uma linha por ajuste: "[ajustes] chave = valor (rotulo)".
+int ajustes_relato_diferentes(char *dst, size_t n) {
+  size_t k = 0;
+  if (!dst || n < 2) return 0;
+  dst[0] = 0;
+  for (int i = 0; i < AJ_N && k + 4 < n; i++) {
+    if (valor[i] == valorPadrao[i]) continue;
+    int w = snprintf(dst + k, n - k, "[ajustes] %s = %d (%s)\n", CHAVE[i], valor[i], OPCOES[i].rotulo ? OPCOES[i].rotulo : "");
+    if (w < 0 || (size_t)w >= n - k) break;
+    k += (size_t)w;
+  }
+  return (int)k;
 }

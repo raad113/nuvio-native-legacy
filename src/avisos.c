@@ -17,6 +17,7 @@
 #include "segurar.h"
 #include "idioma.h"
 #include "ajustes.h"
+#include "fileiras.h"
 #include "recomenda.h"
 #include "atualizacao.h"
 #include "salvosintro.h"
@@ -603,6 +604,25 @@ static void *enviarRegistro(void *u) {
     } }
   free(corpo);
   free(resp);
+  // NUVIO CLEAN LEGACY: depois do registro manual, um segundo relato curto com os ajustes diferentes
+  // do padrao e a ordem das fileiras (o dono quer os dele como padrao do app; sem chaves nem enderecos)
+  if (!automatico && status >= 200 && status < 300) {
+    size_t cap = 18000; char *aj = malloc(cap);
+    if (aj) {
+      int k = snprintf(aj, cap, "SETTINGS AND ROWS of this TV (for the app's defaults)\n");
+      if (k > 0 && (size_t)k < cap) k += ajustes_relato_diferentes(aj + k, cap - (size_t)k - 9000);
+      if (k > 0 && (size_t)k < cap) k += fil_relato_ordem(aj + k, cap - (size_t)k);
+      char *c2 = cleanrelato_corpo("error", NV_VERSAO, "settings", NULL, aj);
+      if (c2) {
+        char url[300]; int st2 = 0;
+        cleanrelato_url(url, sizeof url, RELATO_BASE);
+        char *r2 = rede_postar_repetindo(url, 30, cab, c2, &st2, 2);
+        printf("[avisos] settings and rows sent: HTTP %d\n", st2); fflush(stdout);
+        free(r2); free(c2);
+      }
+      free(aj);
+    }
+  }
   envioEstado = automatico ? 0 : (status >= 200 && status < 300) ? 2 : 3;
   printf("[avisos] registro enviado%s: HTTP %d\n", automatico ? " (sozinho)" : "", status);
   fflush(stdout);

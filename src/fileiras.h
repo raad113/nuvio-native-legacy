@@ -21,6 +21,7 @@
 // por uma perda de dados silenciosa nos outros aparelhos.
 #ifndef NV_FILEIRAS_H
 #define NV_FILEIRAS_H
+#include <stddef.h>
 
 // 64 como o PREF_MAX de descoberta.c e o CATORD_MAX de catordem.c. O Xperience
 // sozinho declara 605 catalogos: a tela de Ajustes lista os 64 PRIMEIROS na
@@ -370,6 +371,8 @@ int fil_escolhida(const char *chave);
 void fil_gravar_registro(void);
 
 int         fil_n(void);
+// A ordem das fileiras para o registro (titulo | chave | estado); chaves com endereco de addon ocultas.
+int fil_relato_ordem(char *dst, size_t n);
 const char *fil_chave(int i);
 const char *fil_titulo(int i);
 int         fil_linha_oculta(int i);
