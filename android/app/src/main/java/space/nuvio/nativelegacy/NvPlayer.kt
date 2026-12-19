@@ -131,6 +131,16 @@ object NvPlayer {
     @Volatile private var limitedNext = false
     private var limitedSession = false
     @JvmStatic fun limitedConnections(on: Int) { limitedNext = on != 0 }
+
+    // NUVIO CLEAN LEGACY: a IA na TV (ai/IaTela.kt). O C liga a cada filme com a chave da copia
+    // (titulo + arquivo + tamanho; nunca o link), le o estado uma vez por segundo e manda os
+    // "Nao e cena" do cartao.
+    @JvmStatic fun iaLigar(ligar: Int, chave: String) {
+        val c = activity?.applicationContext ?: return
+        space.nuvio.nativelegacy.ai.IaTela.ligar(c, ligar != 0, chave)
+    }
+    @JvmStatic fun iaEstado(): String = space.nuvio.nativelegacy.ai.IaTela.estadoJson()
+    @JvmStatic fun iaNaoCena(iniMs: Long) { space.nuvio.nativelegacy.ai.IaTela.naoCena(iniMs) }
     private var urlAtual = ""
     private var cabAtual = ""
     private var abriuEm = 0L
@@ -1670,6 +1680,8 @@ object NvPlayer {
             try { nativePos(p.currentPosition, p.bufferedPosition, p.isCurrentMediaItemLive,
                 recursosAtuais?.carga?.allocator?.totalBytesAllocated ?: -1, geracaoNative)
             } catch (e: UnsatisfiedLinkError) { }
+            // NUVIO CLEAN LEGACY: a IA na TV le a posicao e a superficie daqui (sem tocar no player)
+            space.nuvio.nativelegacy.ai.IaTela.tique(p.currentPosition, p.isPlaying, quadrosPerdidos, superficie)
             if (++statsTiques >= 4) { statsTiques = 0; relatarStats(p) }
             if (cacheMidia != null && cacheEstado == CacheSessao.ATIVO && ++cacheTiques >= CACHE_RELATO_TIQUES) {
                 cacheTiques = 0
