@@ -26,6 +26,8 @@ const char *pessoa_bio(void);
 const char *pessoa_area(void);
 
 // Filmografia, ja ordenada por popularidade (a mesma ordem do web).
+// O id do TMDB da pessoa aberta (0 = nenhuma ou ainda resolvendo pelo nome).
+long pessoa_id(void);
 int  pessoa_n_creditos(void);
 const char *pessoa_credito_titulo(int i);
 const char *pessoa_credito_papel(int i);

@@ -269,7 +269,11 @@ static int  pedAbrir = -1;
 // filmografia, colecao). Sem isto o Voltar fechava a pagina e caia na Home em
 // vez de voltar ao titulo anterior (dono, 05/10/2026). Zerada quando a pagina
 // nasce de fora; app.c avisa cada troca por detail_volta_notar.
-static int  voltaPilha[8], nVolta, voltando;
+// Cada volta guarda tambem a filmografia que estava aberta (Nuvio Clean Legacy, dono 19/12/2026:
+// abrir um filme da filmografia e voltar caia na pagina do titulo, nao na filmografia do ator).
+typedef struct { int idx; long pes; int pesFoco, pesLinha; char pesNome[80], pesFoto[200]; } Volta;
+static Volta voltaPilha[8], voltaPessoa;
+static int  nVolta, voltando;
 // Foco DENTRO da aba "Mais como este", que e uma lista vertical propria e nao
 // uma das fileiras horizontais do focus.c.
 static int  relFoco;
@@ -1578,6 +1582,13 @@ static void abrirInterno(const HomeItem *it) {
   detmais_zerar();
   heroReiniciar();
   t = 0.0f; pg = 0.0f; scrollY = 0.0f; velY = 0.0f; abaInfo = 0; pessoaAberta = 0;
+  // Voltando de um filme aberto pela filmografia: a filmografia reabre como estava (a pessoa ja
+  // carregada volta na hora: pessoa_pedir reaproveita o mesmo id)
+  if (voltaPessoa.pes > 0) {   // so e posto pela volta (Voltar), e esta abertura e a dela
+    pessoa_pedir(voltaPessoa.pes, voltaPessoa.pesNome, voltaPessoa.pesFoto);
+    pessoaAberta = 1; pessoaFoco = voltaPessoa.pesFoco; pessoaLinha = voltaPessoa.pesLinha;
+  }
+  voltaPessoa.pes = 0;
 #ifdef NV_TOUCH_UI
   memset(&toqueDetalhe, 0, sizeof toqueDetalhe);
   memset(toqueSec, 0, sizeof toqueSec);
@@ -3310,7 +3321,7 @@ static void detail_evento_(const SDL_Event *e) {
     else if (acoesAgrupadas() && maisAcoes && nivel == 0) { maisAcoes = 0; botao = temInicio() ? 1 : 0; }
     else if (nivel > 0) nivel = 0;
     else if (carro && carCheia) carCheia = 0;   // tela cheia no topo -> cartao
-    else if (nVolta > 0) { pedAbrir = voltaPilha[--nVolta]; voltando = 1; }   // volta ao titulo de onde veio
+    else if (nVolta > 0) { voltaPessoa = voltaPilha[--nVolta]; pedAbrir = voltaPessoa.idx; voltando = 1; }   // volta ao titulo de onde veio (e a filmografia, se estava aberta)
     else { saindo = 1; pediuMenu = 0; }   // Voltar nao abre um menu pedido antes
     return;
   }
@@ -8244,7 +8255,14 @@ void detail_volta_notar(int novo) {
     memmove(voltaPilha, voltaPilha + 1, sizeof voltaPilha - sizeof *voltaPilha);
     nVolta--;
   }
-  voltaPilha[nVolta++] = idx;
+  Volta v; memset(&v, 0, sizeof v);
+  v.idx = idx;
+  if (pessoaAberta && pessoa_id() > 0) {
+    v.pes = pessoa_id(); v.pesFoco = pessoaFoco; v.pesLinha = pessoaLinha;
+    snprintf(v.pesNome, sizeof v.pesNome, "%s", pessoa_nome());
+    snprintf(v.pesFoto, sizeof v.pesFoto, "%s", pessoa_foto());
+  }
+  voltaPilha[nVolta++] = v;
 }
 // Consume only on the same title that received the request: a stale
 // action would mark the newly opened detail as watched on Trakt.

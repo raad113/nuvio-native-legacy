@@ -414,6 +414,7 @@ const char *pessoa_foto(void){ return foto; }
 const char *pessoa_bio(void) { return bio; }
 const char *pessoa_area(void){ return area; }
 
+long pessoa_id(void) { pthread_mutex_lock(&trava); long v = idPedido; pthread_mutex_unlock(&trava); return v; }
 int pessoa_n_creditos(void)  { return nCred; }
 const char *pessoa_credito_titulo(int i) {
   return (i >= 0 && i < nCred) ? cred[i].t : "";
