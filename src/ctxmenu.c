@@ -1,4 +1,5 @@
 #include "ctxmenu.h"
+#include "colfixas.h"
 #include "perfisessao.h"
 #include "catalogo.h"
 #include "logotitulo.h"
@@ -303,6 +304,13 @@ static float estAnim[FIL_TIPO_N];
 // sai. `ordemLinha` so acende para chave de colecao — a fileira de catalogo e
 // a ordem do addon, e prometer outra seria botao que nao faz nada.
 static int   ordemLinha, ordemSel;
+// Nuvio Clean Legacy: "Mostrar como fileira na Home" para a pasta em foco (colfixas.h). A home diz
+// qual pasta (ctx_pasta) logo antes de ctx_abrir_fileira; a linha fica depois da da ordem.
+static char  pastaPedida[96], pastaAtual[96];
+static int   pastaLinha;
+static float pastaAnim;
+static int nLinhasEst(void) { return nEstilos + (ordemLinha ? 1 : 0) + (pastaLinha ? 1 : 0); }
+static int pastaIdx(void) { return pastaLinha ? nEstilos + (ordemLinha ? 1 : 0) : -1; }
 static float ordemAnim;
 // O MENU NAO TEM PREVIA PROPRIA (dono, 14/10): a fileira na Home e a previa.
 // Cada passo grava a forma na hora (estAoVivo) e a Home remonta por baixo; o
@@ -655,7 +663,40 @@ void ctx_fileira(const char *chave, const char *titulo) {
   snprintf(filTitulo, sizeof filTitulo, "%s", titulo ? titulo : "");
 }
 
+// Liga/desliga as listas da pasta como fileiras: grava (colfixas), poe ou tira as chaves no editor
+// de fileiras e pede uma volta da Home. Fecha o menu (a forma ja escolhida fica).
+static void aplicarEstilo(void);
+static void pastaAlternar(void) {
+  const ColFolder *f = NULL;
+  for (int k = 0; k < col_n() && !f; k++) { const ColFolder *x = col_folder(k); if (x && !strcmp(x->id, pastaAtual)) f = x; }
+  int r = colfixa_alternar(f);
+  if (r < 0) return;
+  int nf = colfixa_n();
+  if (r == 1) {
+    for (int q = 0; q < nf; q++) {
+      ColFixa fx; char ch[192];
+      if (!colfixa_item(q, &fx) || strcmp(fx.pasta, pastaAtual)) continue;
+      colfixa_chave(&fx, ch, sizeof ch);
+      fil_registrar(ch, fx.titulo, "Coleções", !strcmp(fx.tipo, "series") ? "Séries" : "Filmes", -1);
+      for (int k = 0; k < fil_n(); k++) if (!strcmp(fil_chave(k), ch)) { int e = 0; fil_adicionar(k, &e); break; }
+    }
+  } else {
+    char pre[160]; snprintf(pre, sizeof pre, "nvcolfix_");
+    for (int k = fil_n() - 1; k >= 0; k--) {
+      const char *ch = fil_chave(k), *t = ch ? strrchr(ch, '~') : NULL;
+      if (!ch || strncmp(ch, pre, strlen(pre)) || !t) continue;
+      const char *ini = strchr(ch + strlen(pre), '_');
+      if (ini && (size_t)(t - ini - 1) == strlen(pastaAtual) && !strncmp(ini + 1, pastaAtual, strlen(pastaAtual))) fil_remover(k);
+    }
+  }
+  fil_gravar_registro();
+  ilha_acao("aj_check", i18n(r == 1 ? "Fileiras postas na Home" : "Fileiras tiradas da Home"), 0, NULL, NULL, NULL);
+  desc_repetir_silencioso();
+  aplicarEstilo();
+}
+void ctx_pasta(const char *id) { snprintf(pastaPedida, sizeof pastaPedida, "%s", id ? id : ""); }
 void ctx_abrir_fileira(const char *chave, const char *titulo) {
+  snprintf(pastaAtual, sizeof pastaAtual, "%s", pastaPedida); pastaPedida[0] = 0;
   if (holdCancelado) {
     holdCancelado = 0;
     holdPronto = 0;
@@ -685,6 +726,7 @@ static void abrirComum(int indice) {
   estPag = 0.0f; estSaindo = 0;
   estFoco = -1;               // montar() poe o foco na forma atual
   ordemLinha = fil_origem_de(filChave) == FIL_ORIGEM_COLECAO;
+  pastaLinha = soFileira && ordemLinha && pastaAtual[0];
   ordemSel = fil_ordem(filChave);
   memset(estAnim, 0, sizeof estAnim);
   temAncora = 0; estVivo = 0;
@@ -1157,7 +1199,8 @@ void ctx_evento(const SDL_Event *e) {
   // ordem dos itens. Cada passo ja vale na fileira; OK fica, Voltar desfaz.
   if (pagina == 1) {
     if (k == SDLK_UP)   { if (estFoco > 0) estFoco--; if (estFoco < nEstilos) estSel = estFoco; estAoVivo(); return; }
-    if (k == SDLK_DOWN) { if (estFoco + 1 < nEstilos + (ordemLinha ? 1 : 0)) estFoco++; if (estFoco < nEstilos) estSel = estFoco; estAoVivo(); return; }
+    if (k == SDLK_DOWN) { if (estFoco + 1 < nLinhasEst()) estFoco++; if (estFoco < nEstilos) estSel = estFoco; estAoVivo(); return; }
+    if (pastaLinha && estFoco == pastaIdx() && teclaOk(k)) { pastaAlternar(); return; }
     if (ordemLinha && estFoco == nEstilos) {
       if (k == SDLK_LEFT)  { if (ordemSel > 0) ordemSel--; estAoVivo(); return; }
       if (k == SDLK_RIGHT) { if (ordemSel + 1 < FIL_ORD_N) ordemSel++; estAoVivo(); return; }
@@ -1234,6 +1277,9 @@ void ctx_atualizar(float dt, Uint32 agora) {
       ? (ordemLinha && estFoco == nEstilos ? 1.0f : 0.0f)
       : anim_mola(ordemAnim, ordemLinha && estFoco == nEstilos ? 1.0f : 0.0f,
                   dt, NV_MOLA_FOCO);
+    pastaAnim = ajustes_animacoes_reduzidas()
+      ? (pastaLinha && estFoco == pastaIdx() ? 1.0f : 0.0f)
+      : anim_mola(pastaAnim, pastaLinha && estFoco == pastaIdx() ? 1.0f : 0.0f, dt, NV_MOLA_FOCO);
   } else if (estVivo) estRestaurar();
 
   atual = indiceAtual();
@@ -1294,7 +1340,7 @@ static void ponteiroConfOk(int i, int b) {
 static void ponteiroCtxFora(int a, int b) { (void)a; (void)b; aberto = 0; }
 // `b` > 0 e o segmento de tamanho b-1 da linha (o alvo menor, por cima dela).
 static void ponteiroEstFoco(int i, int b) {
-  if (i < 0 || i >= nEstilos + (ordemLinha ? 1 : 0)) return;
+  if (i < 0 || i >= nLinhasEst()) return;
   estFoco = i;
   if (i < nEstilos) estSel = i;
   if (i < nEstilos && b > 0 && b - 1 < estLin[i].n) estTam[i] = b - 1;
@@ -1302,8 +1348,9 @@ static void ponteiroEstFoco(int i, int b) {
 }
 static void ponteiroEstFora(int a, int b) { (void)a; (void)b; estRestaurar(); aberto = 0; }
 static void ponteiroEstOk(int i, int b) {
-  if (i < 0 || i >= nEstilos + (ordemLinha ? 1 : 0)) return;
+  if (i < 0 || i >= nLinhasEst()) return;
   ponteiroEstFoco(i, b);
+  if (pastaLinha && i == pastaIdx()) { pastaAlternar(); return; }
   aplicarEstilo();
 }
 // A linha da ordem nao tem clique de "aplicar": cada toque/ciclo anda UMA
@@ -1561,7 +1608,7 @@ int ctx_estilo_rect(GfxRect *out) {
 
 static void desenhaEstilos(float a) {
   a *= estPag;
-  int i, n = nEstilos + (ordemLinha ? 1 : 0);
+  int i, n = nLinhasEst();
   float disp = NV_TELA_H - 2.0f * CTX_BORDA - 2.0f * EST_PAD;
   float lin = EST_LINHA;
   GfxRect m;
@@ -1588,6 +1635,11 @@ static void desenhaEstilos(float a) {
         ponteiro_alvo(r.x, r.y, r.w, r.h, ponteiroEstFoco, ponteiroEstOk, i, 0);
       linhaEstilo(r, estLin[i].rotulo, estTipo(i), estAnim[i], a);
       if (estLin[i].n > 1 && estAnim[i] > 0.5f) desenhaTamanhos(r, i, a);
+    } else if (pastaLinha && i == pastaIdx()) {
+      const char *rot = colfixa_tem(pastaAtual) ? "Tirar as fileiras desta pasta da Home" : "Mostrar como fileira na Home";
+      if (aberto && pagina == 1 && a > 0.5f)
+        ponteiro_alvo(r.x, r.y, r.w, r.h, ponteiroEstFoco, ponteiroEstOk, i, 0);
+      linhaEstilo(r, rot, -1, pastaAnim, a);
     } else {
       // A ORDEM dos itens da colecao: o valor que esquerda/direita escolhem; o
       // clique cicla (mouse e Magic Remote nao tem esquerda/direita).

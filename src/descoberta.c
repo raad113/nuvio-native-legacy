@@ -1,5 +1,6 @@
 #include "arteurl.h"
 #include "descoberta.h"
+#include "colfixas.h"
 #include "dados.h"
 #include "idioma.h"
 #include "ajustes.h"
@@ -1496,6 +1497,7 @@ static int deMeta(const char *ini, const char *fim, const char *tipo, CatItem *d
 // resposta e "o catalogo esta VAZIO hoje", 0 sem resposta e "o addon nao
 // respondeu em 8 s". Do lado de fora os dois viravam a mesma fileira ausente, e
 // era exatamente por isso que nao dava para dizer o que falhou num arranque.
+static int lerColfixa(const char *id, CatItem *saida, int max, int *respondeu);
 static int lerCatalogo(const char *base, const char *tipo, const char *id,
                        CatItem *saida, int max, int quantos, int *respondeu) {
   char url[NV_ADDON_PEDIDO_MAX];
@@ -1503,6 +1505,7 @@ static int lerCatalogo(const char *base, const char *tipo, const char *id,
   const char *p;
   int n = 0;
   if (respondeu) *respondeu = 0;
+  if (base && !strncmp(base, COLFIXA_BASE, strlen(COLFIXA_BASE))) return lerColfixa(id, saida, max, respondeu);
   if (addons_base_desligada(base)) return 0;   // desligado na conta: nenhuma rede
   if (!descPedidoCoube(base, catalogoUrl(url, sizeof url, base, tipo, id, ""),
                        sizeof url)) return 0;
@@ -1543,7 +1546,8 @@ static int lerCatalogoHomeParcial(const char *base, const char *tipo, const char
                            int (*primeira)(const CatItem *, int, void *), void *usuario) {
   int n = 0, visiveis = 0, skip = 0;
   char orig[96];
-  if (!ajustes_ocultar_filmes_vistos() || strcmp(tipo, "movie"))
+  if (!ajustes_ocultar_filmes_vistos() || strcmp(tipo, "movie") ||
+      (base && !strncmp(base, COLFIXA_BASE, strlen(COLFIXA_BASE))))
     return lerCatalogo(base, tipo, id, saida, max, quantos, respondeu);
   if (max > HOME_VISTOS_MAX) max = HOME_VISTOS_MAX;
   if (respondeu) *respondeu = 0;
@@ -4845,6 +4849,22 @@ static void *montar(void *u) {
         printf("[desc] %d catalogo(s) so respondem com busca e nao viram fileira\n", cortados);
       nDecl = w2; }
     printf("[desc] %d catalogos declarados pelos addons\n", nDecl);
+    // Nuvio Clean Legacy: as listas de pasta que a pessoa pos como fileira (colfixas.h), como
+    // catalogos de base COLFIXA_BASE (lerCatalogo os responde com a fonte da pasta)
+    { int nf = colfixa_n(), postas = 0;
+      for (int q = 0; q < nf && nDecl < DECL_MAX; q++) {
+        ColFixa fx; if (!colfixa_item(q, &fx)) continue;
+        Decl *dd = &decls[nDecl]; memset(dd, 0, sizeof *dd);
+        colfixa_chave(&fx, dd->chave, sizeof dd->chave);
+        snprintf(dd->desativar, sizeof dd->desativar, "%s", dd->chave);
+        snprintf(dd->titulo, sizeof dd->titulo, "%s", fx.titulo);
+        snprintf(dd->tipo, sizeof dd->tipo, "%s", fx.tipo);
+        colfixa_id(&fx, dd->id, sizeof dd->id);
+        snprintf(dd->base, sizeof dd->base, "%s", COLFIXA_BASE);
+        snprintf(dd->nomeAddon, sizeof dd->nomeAddon, "%s", "Coleções");
+        nDecl++; postas++;
+      }
+      if (postas) printf("[desc] %d lista(s) de pasta como fileira\n", postas); }
     // FANTASMAS. Addon removido da conta deixava os catalogos dele na lista de
     // fileiras — e na home — ate o proximo login (@rawldon). Aqui TODOS os
     // manifestos desta volta ja foram lidos, entao a lista de addons vivos e
@@ -9410,6 +9430,24 @@ int desc_colecao_inicial(const ColSource *fonte, const char *base,
   *resultado = r;
   nv_perfil_sessao_destravar();
   return 1;
+}
+
+// Nuvio Clean Legacy: uma lista de pasta como fileira (colfixas.h). A copia da fonte vem do fio
+// principal (colfixa_sincronizar); a primeira carga e a mesma da Vitrine (desc_colecao_inicial).
+static int lerColfixa(const char *id, CatItem *saida, int max, int *respondeu) {
+  ColSource src; DescColecaoResultado r;
+  int limite = max < 20 ? max : 20, n = 0;
+  if (respondeu) *respondeu = 0;
+  if (limite < 1 || !colfixa_fonte(id, &src)) return 0;
+  CatItem *tmp = calloc((size_t)limite * 2, sizeof *tmp);
+  if (!tmp) return 0;
+  if (desc_colecao_inicial(&src, NULL, descSessao(), tmp, limite, &r) && !r.erro) {
+    n = r.n < limite ? r.n : limite;
+    memcpy(saida, tmp, sizeof *tmp * (size_t)n);
+    if (respondeu) *respondeu = 1;
+  }
+  free(tmp);
+  return n;
 }
 
 static void *fioVerTudo(void *u) {

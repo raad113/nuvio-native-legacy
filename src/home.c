@@ -58,6 +58,7 @@ static void heroTempoInicio(int indice) {
 #include "logotitulo.h"
 #include "colecoes.h"
 #include "colfileiras.h"
+#include "colfixas.h"
 #include "addons.h"   /* addons_nome_por_id: o addon de um grupo de colecoes */
 #include "gif.h"
 #include "gifcolecao.h"
@@ -1483,7 +1484,12 @@ static void abrirMenuCartaz(void) {
     return;
   }
   s = &fileiras[foco.fileira];
-  if (s->tipo == FILEIRA_CATALOGOS) { ctx_abrir_fileira(s->chave, s->titulo); return; }
+  if (s->tipo == FILEIRA_CATALOGOS) {
+    // Nuvio Clean Legacy: o menu oferece "Mostrar como fileira na Home" para esta pasta
+    const ColFolder *pf = foco.coluna >= 0 && foco.coluna < s->n ? col_folder(s->folders[foco.coluna]) : NULL;
+    ctx_pasta(pf ? pf->id : NULL);
+    ctx_abrir_fileira(s->chave, s->titulo); return;
+  }
   // A PILHA FECHADA nao e um titulo (sao ate seis num card so): como a pasta
   // de colecao, abre direto no estilo da fileira.
   if (s->tipo == FILEIRA_TOP10 && s->stackN) { ctx_abrir_fileira(s->chave, s->titulo); return; }
@@ -2648,7 +2654,13 @@ static void home_evento_(const SDL_Event *e) {
       } else if (noVerTudo) {
         if (!strcmp(fileiras[foco.fileira].chave, "library"))
           pedidoBiblioteca = 1;   // a Biblioteca e tela propria, nao catalogo
-        else
+        else if (!strncmp(fileiras[foco.fileira].base, COLFIXA_BASE, strlen(COLFIXA_BASE))) {
+          // Nuvio Clean Legacy: a lista de pasta posta como fileira abre a propria pasta
+          char pasta[96]; int fonte = 0; const ColFolder *pf = NULL;
+          if (colfixa_id_ler(fileiras[foco.fileira].catId, pasta, sizeof pasta, &fonte))
+            for (int k = 0; k < col_n() && !pf; k++) { const ColFolder *f = col_folder(k); if (f && !strcmp(f->id, pasta)) pf = f; }
+          if (pf) vertudo_colecao(pf);
+        } else
           vertudo_abrir(fileiras[foco.fileira].base, fileiras[foco.fileira].catTipo,
                         fileiras[foco.fileira].catId, fileiras[foco.fileira].titulo);
       } else if (dur >= NV_HOLD_MS) {
@@ -2993,8 +3005,10 @@ static void sincronizarFileiras(void) {
   }
   // Local group visibility changes also change which source rows are wrapped.
   // Reconcile only after the fast guard fails, never on an unchanged frame.
-  if (filRev != ultFilRev || colRev != ultColRev || ordemRev != ultOrdemRev)
+  if (filRev != ultFilRev || colRev != ultColRev || ordemRev != ultOrdemRev) {
     colfileiras_sincronizar();
+    colfixa_sincronizar();   // Nuvio Clean Legacy: as listas fixadas como fileira
+  }
   filRev = fil_revisao(); colRev = col_revisao();
   ultCatRev = catRev; ultFilRev = filRev; ultColRev = colRev; ultFilLim = (unsigned)filLim;
   ultItensRev = itensRev;

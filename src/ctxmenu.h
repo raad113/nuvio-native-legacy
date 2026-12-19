@@ -104,6 +104,8 @@ void ctx_dispensar_retomar(int on);
 // Menu SO da fileira, para o cartao que nao e titulo (pasta de colecao, pilha
 // fechada do ranking): abre direto no menu de estilo, ao lado da fileira (a
 // propria fileira e a previa). Nao abre nada se a chave nao aceita forma.
+// Nuvio Clean Legacy: a pasta em foco, dita logo antes de ctx_abrir_fileira (colfixas.h).
+void ctx_pasta(const char *id);
 void ctx_abrir_fileira(const char *chave, const char *titulo);
 // O retangulo (tela virtual) do menu de estilo aberto; 0 com ele fechado.
 int ctx_estilo_rect(GfxRect *out);

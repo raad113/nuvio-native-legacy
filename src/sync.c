@@ -18,6 +18,7 @@ void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's to
 #include "m3u.h"
 #include "colecoes.h"
 #include "colfileiras.h"
+#include "colfixas.h"
 #include "contalib.h"
 #include "visto.h"
 #include "salvosorg.h"
@@ -1624,7 +1625,7 @@ static int aplicarEstruturaDaConta(int medir) {
   if (medir) spMarcar(SP_COLECOES);
   // Publish account additions, removals and visibility while Settings is open;
   // relying on the next Home draw left the editor on an older snapshot (#233).
-  if (atualizarColecoes) colfileiras_sincronizar();
+  if (atualizarColecoes) { colfileiras_sincronizar(); colfixa_sincronizar(); }
   if (medir) spMarcar(SP_SINCRONIZAR);
   return mudou;
 }
