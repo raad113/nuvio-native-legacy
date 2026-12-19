@@ -7796,6 +7796,15 @@ static void desenhaPessoa(float a) {
       } else {
         gfx_cor(r, raioCartaz(PES_CARD_W, PES_CARD_H), 0.13f, 0.13f, 0.13f, a);
       }
+      // NUVIO CLEAN LEGACY: o selo "visto" tambem na filmografia (o mesmo dos cartazes da Home)
+      if (ajustes_selo_visto() && pessoa_credito_imdb(i)[0]) {
+        const char *im = pessoa_credito_imdb(i);
+        const char *tp = !strcmp(pessoa_credito_tipo(i), "tv") ? "series" : "movie";
+        int idx = cat_indice_por_imdb(im), visto;
+        const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
+        visto = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
+        if (visto) badges_selo_visto(r.x, r.y, r.w, a);
+      }
       { TxtLinha lc = txt_linha_corta(TXT_DET_META2, pessoa_credito_titulo(i),
                                       230, 234, 242, 255, PES_CARD_W);
         txt_desenhar_alpha(lc, x, y + PES_CARD_H + 12.0f, a);

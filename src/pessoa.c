@@ -91,6 +91,36 @@ static int mesmoNome(const char *a, const char *b) {
   return na[0] && !strcmp(na, nb);
 }
 
+
+// NUVIO CLEAN LEGACY: O SELO "VISTO" NA FILMOGRAFIA. O historico (Trakt e local) e indexado
+// pelo IMDb, e o combined_credits so traz o id do TMDB: sem traduzir, nenhum cartao achava o
+// historico e o selo nunca aparecia (dono, 19/12/2026). Depois de a pagina aparecer, um
+// external_ids por credito (no maximo PES_MAX, um de cada vez), so enquanto a mesma pessoa
+// esta aberta.
+static void resolverImdbs(unsigned g) {
+  const char *chave = desc_chave_tmdb()[0] ? desc_chave_tmdb() : desc_chave_tmdb_reserva();
+  if (!chave || !chave[0]) return;
+  int achados = 0;
+  for (int i = 0; i < PES_MAX; i++) {
+    long tmdb = 0; char tipo[8] = "";
+    pthread_mutex_lock(&trava);
+    int vale = g == geracao && i < nCred;
+    if (vale && !cred[i].im[0]) { tmdb = cred[i].tmdb; snprintf(tipo, sizeof tipo, "%s", cred[i].tipo); }
+    pthread_mutex_unlock(&trava);
+    if (!vale) return;
+    if (tmdb <= 0) continue;
+    char url[200], im[16] = "";
+    snprintf(url, sizeof url, "%s/%s/%ld/external_ids?api_key=%s", TMDB, !strcmp(tipo, "tv") ? "tv" : "movie", tmdb, chave);
+    char *corpo = rede_baixar(url, 15);
+    if (corpo) { js_texto(corpo, NULL, "imdb_id", im, sizeof im); free(corpo); }
+    if (!idbase_e_imdb(im)) continue;
+    pthread_mutex_lock(&trava);
+    if (g == geracao && i < nCred && cred[i].tmdb == tmdb && !cred[i].im[0]) { memcpy(cred[i].im, im, sizeof im); achados++; }
+    pthread_mutex_unlock(&trava);
+  }
+  printf("[pessoa] imdb ids found for %d credits (watched marks)\n", achados); fflush(stdout);
+}
+
 static long resolverId(const char *nomeAlvo, const char *imdb, const char *tipo) {
   const char *chave = desc_chave_tmdb();
   char url[700], enc[300], *corpo = NULL;
@@ -256,6 +286,7 @@ static void buscarPedido(const Pedido *pedido) {
     printf("[pessoa] %ld %s -> %d creditos\n", id, n, k); fflush(stdout);
   }
   free(corpo);
+  resolverImdbs(pedido->geracao);
 }
 
 static void *buscar(void *arg) {
