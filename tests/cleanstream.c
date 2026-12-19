@@ -556,6 +556,40 @@ static void marca_recusada(void) {
   postStatus = 200; postResposta = "";
 }
 
+// --- this TV's own AI scenes, shared as hints (POST /api/hints, source "ai") ---
+static const CleanIaDica DICAS[3] = {
+  { 100000, 110000, "nudity", 0.91f, 3 }, { 200000, 203000, "sex", 0.7f, 1 }, { 300000, 305000, "kissing", 0.8f, 4 } };
+static void ia_dicas_json(void) {
+  static CleanFala f[60]; for (int i = 0; i < 60; i++) { f[i].ini = 1000 + i * 5000; f[i].fim = f[i].ini + 2000; }
+  char b[8192];
+  int k = clean_ia_dicas_json(b, sizeof b, DICAS, 3, f, 60, "embedded", 7200000);
+  assert(k > 0 && !strncmp(b, "{\"hints\":[", 10) && strstr(b, "\"source\":\"ai\""));
+  assert(strstr(b, "{\"startMs\":100000,\"endMs\":110000,\"kind\":\"nudity\",\"notes\":[\"AI scene filter, score 0.91, 3 pictures\"]}"));
+  assert(strstr(b, "\"kind\":\"kissing\""));
+  assert(!strstr(b, "200000"));                       // seen on one picture: stays on this TV
+  assert(strstr(b, "\"ref\":{\"kind\":\"embedded\",\"durationMs\":7200000,\"cues\":[[1000,3000],"));
+  assert(clean_ia_dicas_json(b, sizeof b, DICAS, 3, f, 10, "embedded", 0) == 0);   // no fingerprint: nothing to send
+  assert(clean_ia_dicas_json(b, sizeof b, DICAS + 1, 1, f, 60, "embedded", 0) == 0); // nothing with 2+ pictures
+  assert(clean_ia_dicas_json(b, 64, DICAS, 3, f, 60, "embedded", 0) == -1);
+}
+static void ia_dicas_envia(void) {
+  CleanItem v[8]; int e;
+  corpoResposta = "{\"skips\":[],\"pending\":[]}"; resposta = 200;
+  cleanstream_pedir("tt0332452", 0, 0); esperar(v, 8, &e);
+  enviarLocal(0);
+  nPosts = 0; postStatus = 201;
+  cleanstream_ia_dicas(DICAS, 3);
+  for (int i = 0; i < 200 && !nPosts; i++) usleep(10000);
+  assert(nPosts == 1);
+  { const char *x = "/api/hints/tt0332452"; size_t lu = strlen(postUrl), lx = strlen(x); assert(lu > lx && !strcmp(postUrl + lu - lx, x)); }
+  assert(!strncmp(postCorpo, "{\"hints\":[", 10));
+  // A non-IMDb title: nothing goes to the previous film
+  cleanstream_pedir("tmdb:12345", 0, 0);
+  nPosts = 0; cleanstream_ia_dicas(DICAS, 3); usleep(200000);
+  assert(nPosts == 0);
+  postStatus = 200;
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -569,6 +603,7 @@ int main(void) {
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
   ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
   marca_json(); marca_envia(); marca_titulo_novo(); marca_sem_titulo_valido(); marca_recusada();
-  printf("ok: cleanstream (27 tests)\n");
+  ia_dicas_json(); ia_dicas_envia();
+  printf("ok: cleanstream (29 tests)\n");
   return 0;
 }

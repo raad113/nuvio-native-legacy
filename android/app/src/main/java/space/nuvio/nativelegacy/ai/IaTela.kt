@@ -130,8 +130,8 @@ object IaTela {
     }
 
     /**
-     * Para o C, uma vez por segundo: {"e":estado,"p":progresso,"c":[[ini,fim,"tipo"]...],
-     * "s":[[ini,fim,"tipo",pico,fotos]...],"r":"linha de registro"}.
+     * Para o C, uma vez por segundo: {"e":estado,"p":progresso,"c":[{"a":ini,"b":fim,"k":tipo}...],
+     * "s":[{"a","b","k","m":pico,"f":fotos}...],"r":"linha de registro"} ("r" por ultimo).
      */
     @JvmStatic fun estadoJson(): String {
         val o = JSONObject()
@@ -139,10 +139,10 @@ object IaTela {
         o.put("p", ModelosIa.progresso)
         synchronized(trava) {
             val c = JSONArray()
-            if (estado != E_DESLIGADA) for (t in RegrasCena.cobertura(frames, cenas, fora)) c.put(JSONArray().put(t.ini).put(t.fim).put(t.kind.id))
+            if (estado != E_DESLIGADA) for (t in RegrasCena.cobertura(frames, cenas, fora)) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id))
             o.put("c", c)
             val s = JSONArray()
-            for (x in cenas) s.put(JSONArray().put(x.startMs).put(x.endMs).put(x.kind.id).put(x.peak.toDouble()).put(x.pictures))
+            for (x in cenas) s.put(JSONObject().put("a", x.startMs).put("b", x.endMs).put("k", x.kind.id).put("m", x.peak.toDouble()).put("f", x.pictures))
             o.put("s", s)
         }
         o.put("r", relato)

@@ -132,11 +132,20 @@ static void ia_dispensada(void) {
   assert(clean_coberta(v, 1, 110000, 0, d, &fim) == -1);
 }
 
+// --- this TV's own AI scenes (from the screen, ia = 2): covered on every profile, never skipped ---
+static void ia_desta_tv(void) {
+  CleanItem v[2] = { ia(100000, 110000, "kissing"), ia(200000, 210000, "sex") }; long fim = 0, d = 0;
+  v[0].ia = 2; v[1].ia = 2;
+  assert(clean_cena_ativa(v, 2, 100000, 1.0, 1, 0, &d) == -1);   // children: nothing is skipped from the screen
+  assert(clean_coberta(v, 2, 100000, 1, NULL, &fim) == 0);       // ...it is covered instead, kissing too
+  assert(clean_coberta(v, 2, 205000, 0, NULL, &fim) == 1);       // adults: covered
+}
+
 int main(void) {
   impressao_digital();
-  ia_ler(); ia_adulto_cobre(); ia_crianca(); ia_sob_cena(); ia_meio(); ia_dispensada();
+  ia_ler(); ia_adulto_cobre(); ia_crianca(); ia_sob_cena(); ia_meio(); ia_dispensada(); ia_desta_tv();
   extrai_skips_e_pending(); json_ruim(); margem(); encadeia(); fim_do_filme();
   infantil_e_adulto(); mudo(); escala_quadros();
-  printf("ok: cleanregras (15 tests)\n");
+  printf("ok: cleanregras (16 tests)\n");
   return 0;
 }
