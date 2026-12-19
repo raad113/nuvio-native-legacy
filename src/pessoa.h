@@ -7,7 +7,7 @@
 #ifndef NV_PESSOA_H
 #define NV_PESSOA_H
 
-#define PES_MAX 24
+#define PES_MAX 48   // titulos na filmografia (eram 24: os classicos mais populares tiravam os recentes)
 
 // Pede a ficha de `tmdbId`. Nao bloqueia. Reuses a completed matching id.
 // Com `tmdbId` 0, chame pessoa_contexto_titulo antes: resolve pelo TMDB

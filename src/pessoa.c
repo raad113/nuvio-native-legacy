@@ -1,4 +1,5 @@
 #include "pessoa.h"
+#include "idioma.h"
 #include <SDL2/SDL.h>
 #include "descoberta.h"
 #include "ajustes.h"
@@ -324,6 +325,48 @@ static void buscarPedido(const Pedido *pedido) {
         { int rep = 0;
           for (int q = 0; q < k && !rep; q++) rep = ach[q].tmdb && ach[q].tmdb == ach[k].tmdb && !strcmp(ach[q].tipo, ach[k].tipo);
           if (ach[k].t[0] && !rep) k++; }
+        p = js_prox(fim);
+      } }
+
+    // NUVIO CLEAN LEGACY: direcao e roteiro tambem (dono, 19/12/2026: a filmografia de Francis Ford
+    // Coppola mostrava so as pontas como ator). Do "crew": job Director -> "Diretor"; Screenplay, Writer,
+    // Story -> "Roteirista". Um titulo que ja esta (atuou e dirigiu) ganha o trabalho no papel.
+    { const char *p = js_array(corpo, NULL, "crew");
+      while (p && k < PES_LER) {
+        const char *fim = js_fim(p);
+        char job[32] = "", tipo[8] = "";
+        js_texto(p, fim, "job", job, sizeof job);
+        const char *papel = !strcmp(job, "Director") ? i18n("Diretor")
+                          : (!strcmp(job, "Screenplay") || !strcmp(job, "Writer") || !strcmp(job, "Story")) ? i18n("Roteirista") : NULL;
+        if (!papel) { p = js_prox(fim); continue; }
+        long tmdb = (long)js_num(p, fim, "id", 0.0);
+        js_texto(p, fim, "media_type", tipo, sizeof tipo);
+        int ja = -1;
+        for (int q = 0; q < k && ja < 0; q++) if (ach[q].tmdb == tmdb && !strcmp(ach[q].tipo, tipo)) ja = q;
+        if (ja >= 0) {
+          // Ja na lista: o trabalho vai na frente do papel ("Diretor · Michael"), uma vez so
+          if (!strstr(ach[ja].p, papel)) {
+            char junto[80];
+            snprintf(junto, sizeof junto, "%s%s%s", papel, ach[ja].p[0] ? " \xc2\xb7 " : "", ach[ja].p);
+            snprintf(ach[ja].p, sizeof ach[ja].p, "%s", junto);
+          }
+          p = js_prox(fim); continue;
+        }
+        if (!strcmp(tipo, "tv") && strcmp(job, "Director")) { p = js_prox(fim); continue; }   // roteiro de episodio solto
+        Credito *c = &ach[k];
+        memset(c, 0, sizeof *c);
+        char data[16] = "", caminho[128] = "";
+        if (!js_texto(p, fim, "title", c->t, sizeof c->t)) js_texto(p, fim, "name", c->t, sizeof c->t);
+        if (!js_texto(p, fim, "release_date", data, sizeof data)) js_texto(p, fim, "first_air_date", data, sizeof data);
+        if (strlen(data) >= 4) { memcpy(c->y, data, 4); c->y[4] = 0; }
+        if (js_texto(p, fim, "poster_path", caminho, sizeof caminho) && caminho[0] == '/')
+          snprintf(c->po, sizeof c->po, "https://image.tmdb.org/t/p/w342%s", caminho);
+        snprintf(c->p, sizeof c->p, "%s", papel);
+        c->tmdb = tmdb;
+        snprintf(c->tipo, sizeof c->tipo, "%s", tipo);
+        c->pop = js_num(p, fim, "popularity", 0.0);
+        c->nota = js_num(p, fim, "vote_count", 0.0) >= 20 ? (int)(js_num(p, fim, "vote_average", 0.0) * 10.0 + 0.5) : 0;
+        if (c->t[0]) k++;
         p = js_prox(fim);
       } }
 
