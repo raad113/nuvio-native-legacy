@@ -1,4 +1,6 @@
 #include "pessoa.h"
+#include <time.h>
+#include "dados.h"
 #include "idioma.h"
 #include <SDL2/SDL.h>
 #include "descoberta.h"
@@ -121,13 +123,33 @@ static int creditoProprio(const char *p, const char *fim, const char *papel) {
 static void buscarPremios(unsigned g, long id) {
   char url[2400];
   if (premios_url(url, sizeof url, id) <= 0) return;
-  // O Wikidata pede um User-Agent que diga quem chama (sem dados de ninguem)
-  const char *cab[] = { "User-Agent: NuvioCleanLegacy/3 (Android TV app)", "Accept: application/sparql-results+json", NULL };
-  int st = 0;
-  char *corpo = rede_baixar_st(url, 25, cab, &st);
-  // Uma tentativa a mais quando nao veio nada (rede lenta, o Wikidata ocupado)
-  if (!corpo || st < 200 || st > 299) { free(corpo); corpo = NULL; SDL_Delay(1500); st = 0; corpo = rede_baixar_st(url, 25, cab, &st); }
-  if (corpo && (st < 200 || st > 299)) { printf("[pessoa] awards from Wikidata: HTTP %d: %.120s\n", st, corpo); free(corpo); corpo = NULL; }
+  // GUARDADO NA TV por 30 dias (premios mudam pouco): a pagina abre com os premios na hora e o Wikidata
+  // nao e perguntado de novo. "premios-<id>.json": "<epoca>\n<resposta>".
+  char arq[48]; snprintf(arq, sizeof arq, "premios-%ld.json", id);
+  char *corpo = NULL; int st = 0;
+  { char *g = dados_ler(arq);
+    long quando = g ? atol(g) : 0;
+    const char *nl = g ? strchr(g, '\n') : NULL;
+    if (nl && quando > 0 && time(NULL) - quando < 30L * 24 * 3600) { corpo = strdup(nl + 1); st = 200; }
+    free(g); }
+  // Depois de um "muitos pedidos" (HTTP 429, log do dono 19/12/2026), 10 min sem perguntar
+  static time_t esperarAte;
+  if (!corpo && time(NULL) < esperarAte) { printf("[pessoa] awards from Wikidata: waiting after HTTP 429\n"); fflush(stdout); return; }
+  if (!corpo) {
+    // O Wikidata pede um User-Agent que diga quem chama e como achar o projeto (a pagina publica do
+    // app; nada de quem usa). Sem isso ele respondia 429 para a TV.
+    const char *cab[] = { "User-Agent: NuvioCleanLegacy/3.0 (https://github.com/raad113/nuvio-native-legacy; TV app)",
+                          "Accept: application/sparql-results+json", NULL };
+    corpo = rede_baixar_st(url, 25, cab, &st);
+    if (st == 429) esperarAte = time(NULL) + 600;
+    // Uma tentativa a mais quando nao veio nada (rede lenta), nunca depois de um 429
+    else if (!corpo || st < 200 || st > 299) { free(corpo); corpo = NULL; SDL_Delay(1500); st = 0; corpo = rede_baixar_st(url, 25, cab, &st); }
+    if (corpo && (st < 200 || st > 299)) { printf("[pessoa] awards from Wikidata: HTTP %d: %.120s\n", st, corpo); free(corpo); corpo = NULL; }
+    if (corpo) {
+      size_t n = strlen(corpo) + 32; char *g = malloc(n);
+      if (g) { snprintf(g, n, "%ld\n%s", (long)time(NULL), corpo); dados_gravar(arq, g); free(g); }
+    }
+  }
   Premio *v = corpo ? calloc(PES_PREMIOS, sizeof *v) : NULL;
   int n = v ? premios_ler(corpo, v, PES_PREMIOS) : -1;
   if (!corpo) printf("[pessoa] awards from Wikidata: no answer (HTTP %d)\n", st);
