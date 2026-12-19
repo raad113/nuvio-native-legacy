@@ -358,4 +358,21 @@ object RegrasCena {
     /** As cenas que vao como dicas: sem as que o espectador disse que nao eram cena ([fora]). */
     fun partilhaveis(scenes: List<AiScene>, fora: List<Pair<Long, Long>>): List<AiScene> =
         scenes.filterNot { s -> fora.any { (a, b) -> s.startMs <= b && a < s.endMs } }
+
+    /**
+     * O que cobrir com imagens lidas a frente (cache do player): como [cobertura], mas partes a ate
+     * 15 s uma da outra viram uma so e a mais nova fica ate as imagens passarem 15 s dela (regra do
+     * Nuvio Clean para o cache: closes de rosto limpos no meio de uma cena nao tiram a cobertura).
+     */
+    fun coberturaAdiante(frames: List<AiSceneFrame>, scenes: List<AiScene>, fora: List<Pair<Long, Long>>): List<Trecho> {
+        val ok = partilhaveis(scenes, fora)
+        val out = mutableListOf<Trecho>()
+        for (kind in AiSceneKind.entries) {
+            val doTipo = ok.filter { it.kind == kind }
+            if (doTipo.isEmpty()) continue
+            blurSpans(frames, doTipo, setOf(kind), openEnded = true, tailMs = SCREEN_TAIL_MS, joinMs = JOIN_AHEAD_MS)
+                .forEach { (a, b) -> out += Trecho(a, b, kind) }
+        }
+        return out.sortedBy { it.ini }
+    }
 }
