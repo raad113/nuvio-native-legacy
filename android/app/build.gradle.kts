@@ -146,6 +146,8 @@ dependencies {
         implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.8.0+1")
     }
     implementation("androidx.core:core-ktx:1.13.1")
+    // NUVIO CLEAN LEGACY: a IA na TV (TinyCLIP + NudeNet), a mesma versao do Nuvio Clean.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     testImplementation("junit:junit:4.13.2")
 }
 
