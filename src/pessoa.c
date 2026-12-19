@@ -7,11 +7,12 @@
 #include "premios.h"
 #include <pthread.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #define TMDB "https://api.themoviedb.org/3"
-#define PES_LER 160   // creditos lidos antes de escolher os PES_MAX
+#define PES_LER 800   // todos os creditos (o TMDB os da na ordem em que entraram: os novos no fim)
 
 // Nomeada porque a ordenacao por popularidade precisa de uma variavel
 // temporaria do mesmo tipo, e struct anonima nao permite declarar outra.
@@ -98,6 +99,21 @@ static int mesmoNome(const char *a, const char *b) {
   return na[0] && !strcmp(na, nb);
 }
 
+
+// Uma aparicao como si mesmo: genero de entrevistas/jornal/reality, ou o papel "Himself", "Herself",
+// "Self" (com ou sem complemento, ex. "Self - Guest").
+static int creditoProprio(const char *p, const char *fim, const char *papel) {
+  const char *g = NULL;
+  for (const char *q = p; q + 12 < fim && !g; q++) if (!strncmp(q, "\"genre_ids\"", 11)) g = q + 11;
+  if (g) {
+    const char *f = memchr(g, ']', (size_t)(fim - g));
+    for (const char *q = g; f && q < f; q++)
+      if (!strncmp(q, "10767", 5) || !strncmp(q, "10763", 5) || !strncmp(q, "10764", 5)) return 1;
+  }
+  if (!papel || !papel[0]) return 0;
+  if (!strncasecmp(papel, "Himself", 7) || !strncasecmp(papel, "Herself", 7) || !strncasecmp(papel, "Themselves", 10)) return 1;
+  return !strncasecmp(papel, "Self", 4) && (papel[4] == 0 || papel[4] == ' ' || papel[4] == '-' || papel[4] == ',' || papel[4] == '(');
+}
 
 // NUVIO CLEAN LEGACY: premios e indicacoes do Wikidata (premios.h), depois de a pagina aparecer.
 static void buscarPremios(unsigned g, long id) {
@@ -279,6 +295,9 @@ static void buscarPedido(const Pedido *pedido) {
         ach[k].tipo[0] = 0;
         js_texto(p, fim, "media_type", ach[k].tipo, sizeof ach[k].tipo);
         ach[k].pop = js_num(p, fim, "popularity", 0.0);
+        // Fora: programa de entrevistas, jornal e reality (generos 10767, 10763, 10764) e os papeis
+        // "Himself"/"Herself"/"Self" (dono, 19/12/2026: as aparicoes em talk shows tomavam o lugar dos filmes)
+        if (creditoProprio(p, fim, ach[k].p)) { p = js_prox(fim); continue; }
         // A nota so com votos bastantes: um 10,0 de dois votos nao diz nada
         ach[k].nota = js_num(p, fim, "vote_count", 0.0) >= 20 ? (int)(js_num(p, fim, "vote_average", 0.0) * 10.0 + 0.5) : 0;
         // O mesmo titulo duas vezes (dois papeis, varias temporadas): fica o primeiro
