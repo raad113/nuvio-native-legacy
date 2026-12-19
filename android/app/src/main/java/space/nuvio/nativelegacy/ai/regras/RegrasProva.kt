@@ -16,6 +16,13 @@ object RegrasProva {
         object Aparelho : Falha()
     }
 
+    /**
+     * O motivo de uma falha para o registro: erros de rede so pelo nome, porque a mensagem deles
+     * traz o host ou o IP do servidor ("Unable to resolve host ...", "failed to connect to /...").
+     */
+    fun motivo(e: Throwable): String =
+        if (e is java.io.IOException) e.javaClass.simpleName else "${e.javaClass.simpleName}: ${e.message?.take(100)}"
+
     fun esperarMs(f: Falha): Long = when (f) {
         Falha.Rede -> LOGO_MS
         Falha.Aparelho -> DEPOIS_MS

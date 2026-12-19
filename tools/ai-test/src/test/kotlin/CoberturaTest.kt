@@ -149,3 +149,16 @@ class CoberturaTelaTest {
         assertEquals(emptyList<Trecho>(), RegrasCena.cobertura(frames, scenes, fora = listOf(4_500L to 4_600L)))
     }
 }
+
+class PartilhaTest {
+    // Review: "Not a scene" on this TV's own AI scene must keep it out of the hints too
+    @Test
+    fun scenesTheViewerRejectedAreNotShared() {
+        val cenas = listOf(
+            AiScene(AiSceneKind.NUDITY, 4_001L, 7_000L, 0.9f, 2),
+            AiScene(AiSceneKind.KISSING, 13_001L, 17_000L, 0.8f, 3),
+        )
+        assertEquals(listOf(cenas[1]), RegrasCena.partilhaveis(cenas, listOf(4_500L to 4_500L)))
+        assertEquals(cenas, RegrasCena.partilhaveis(cenas, emptyList()))
+    }
+}

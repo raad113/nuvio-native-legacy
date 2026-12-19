@@ -6504,7 +6504,10 @@ static void cleanCobertura(long pos, int infantil) {
   if (alvo && cleanCobreCartao) cleanDesenharCartaoIa();
 }
 static void cleanQuadro(void) {
-  if (!cleanChave[0] || !cleanstream_ligado()) { cleanSom(0); cleanSemCobertura(); cleanCartao = -1; cleanMarcaZerar(); return; }
+  // Nuvio Clean desligado no meio do filme: a IA para tambem (a chave da copia fica, e iaQuadro a
+  // liga de novo quando o Nuvio Clean voltar)
+  if (!cleanChave[0] || !cleanstream_ligado()) { if (iaLigada) { char k[sizeof iaChave]; snprintf(k, sizeof k, "%s", iaChave); iaParar(); snprintf(iaChave, sizeof iaChave, "%s", k); }
+    cleanSom(0); cleanSemCobertura(); cleanCartao = -1; cleanMarcaZerar(); return; }
   cleanMarcaQuadro();
   cleanN = cleanstream_itens(cleanItens, CLEAN_ITENS_MAX, &cleanEstado);
   int infantil = perfil_infantil_ativo();

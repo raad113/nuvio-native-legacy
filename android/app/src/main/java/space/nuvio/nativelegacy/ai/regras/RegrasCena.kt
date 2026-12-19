@@ -354,4 +354,8 @@ object RegrasCena {
         }
         return out.sortedBy { it.ini }
     }
+
+    /** As cenas que vao como dicas: sem as que o espectador disse que nao eram cena ([fora]). */
+    fun partilhaveis(scenes: List<AiScene>, fora: List<Pair<Long, Long>>): List<AiScene> =
+        scenes.filterNot { s -> fora.any { (a, b) -> s.startMs <= b && a < s.endMs } }
 }

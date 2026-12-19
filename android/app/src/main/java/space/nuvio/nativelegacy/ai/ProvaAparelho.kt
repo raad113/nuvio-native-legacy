@@ -99,7 +99,7 @@ object ProvaAparelho {
                 }
             }
         } catch (e: Throwable) {
-            "${e.javaClass.simpleName}: ${e.message?.take(100)}"
+            RegrasProva.motivo(e)   // nunca o host/IP do servidor
         }
         if (falha != null) {
             Log.w(TAG, "[prova] not proven: $falha")

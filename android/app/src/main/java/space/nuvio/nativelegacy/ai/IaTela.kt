@@ -142,7 +142,7 @@ object IaTela {
             if (estado != E_DESLIGADA) for (t in RegrasCena.cobertura(frames, cenas, fora)) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id))
             o.put("c", c)
             val s = JSONArray()
-            for (x in cenas) s.put(JSONObject().put("a", x.startMs).put("b", x.endMs).put("k", x.kind.id).put("m", x.peak.toDouble()).put("f", x.pictures))
+            for (x in RegrasCena.partilhaveis(cenas, fora).take(64)) s.put(JSONObject().put("a", x.startMs).put("b", x.endMs).put("k", x.kind.id).put("m", x.peak.toDouble().takeIf { it.isFinite() } ?: 0.0).put("f", x.pictures))
             o.put("s", s)
         }
         o.put("r", relato)
@@ -163,7 +163,7 @@ object IaTela {
         }
         if (!vale()) return
         carregar(c)
-        estado = E_VENDO
+        synchronized(trava) { if (vale()) estado = E_VENDO else return }
         val tropeco = Tropeco()
         var copiaFalhas = 0
         var corFalhas = 0
@@ -181,6 +181,7 @@ object IaTela {
             if (agora - salvoEm > 60_000L) { salvoEm = agora; synchronized(trava) { salvar() } }
             if (agora - relatoEm > 60_000L) { relatoEm = agora; relato = linha() }
             if (tropeco.notar(agora, perdidos)) {
+                if (!vale()) return
                 estado = E_TROPECOU
                 relato = "stopped for this film: it was stuttering (${linha()})"
                 Log.i(TAG, "[ia] $relato")
@@ -193,6 +194,7 @@ object IaTela {
             val bmp = copiar()
             if (bmp == null) {
                 if (++copiaFalhas >= 5) {
+                    if (!vale()) return
                     estado = E_SEM_IMAGEM; relato = "the picture can't be copied on this copy"
                     Log.i(TAG, "[ia] $relato"); return
                 }
@@ -206,7 +208,7 @@ object IaTela {
                 if (alto in 0 until Ajudantes.PRETO) {
                     // Quase preta: nao e avaliada, conta como limpa
                     nPretas++
-                    adicionar(pos, AiSceneKind.entries.associateWith { 0f })
+                    adicionar(minha, pos, AiSceneKind.entries.associateWith { 0f })
                     continue
                 }
                 var r = 0L; var g = 0L; var b = 0L
@@ -214,6 +216,7 @@ object IaTela {
                 val n = px.size.coerceAtLeast(1)
                 if (Ajudantes.corEstranha((r / n).toInt(), (g / n).toInt(), (b / n).toInt())) {
                     if (++corFalhas >= 10) {
+                        if (!vale()) return
                         estado = E_SEM_IMAGEM; relato = "the copied picture comes out green or purple (Dolby Vision?)"
                         Log.i(TAG, "[ia] $relato"); return
                     }
@@ -225,10 +228,11 @@ object IaTela {
                 try {
                     val notas = avaliar(c, claro) { meio ->
                         // O quadrado do meio ja marcado: cobre agora, os lados so somam
-                        if (RegrasCena.THRESHOLDS.any { (k, t) -> (meio[k] ?: 0f) >= t }) { adicionar(pos, meio); marcadaEm = pos }
+                        if (RegrasCena.THRESHOLDS.any { (k, t) -> (meio[k] ?: 0f) >= t }) { adicionar(minha, pos, meio); marcadaEm = pos }
                     }
                     if (notas == null) {
                         if (ModeloCena.falhou || NudeNet.falhou) {
+                            if (!vale()) return
                             val fechou = (ModeloCena.erro ?: NudeNet.erro).orEmpty().contains("closed")
                             estado = if (fechou) E_FECHOU else E_NAO_RODA
                             relato = "the AI can't run here: ${ModeloCena.erro ?: NudeNet.erro}"
@@ -238,7 +242,7 @@ object IaTela {
                     }
                     ultMs = SystemClock.elapsedRealtime() - inicio
                     nFotos++; msTotal += ultMs
-                    adicionar(pos, notas)
+                    adicionar(minha, pos, notas)
                     if (RegrasCena.THRESHOLDS.any { (k, t) -> (notas[k] ?: 0f) >= t }) marcadaEm = pos
                 } finally {
                     if (claro !== bmp) claro.recycle()
@@ -264,8 +268,10 @@ object IaTela {
         return conf
     }
 
-    private fun adicionar(pos: Long, notas: Map<AiSceneKind, Float>) {
+    private fun adicionar(minha: Int, pos: Long, notas: Map<AiSceneKind, Float>) {
         synchronized(trava) {
+            // Um fio do filme anterior que terminou uma conta depois da troca nao escreve no novo
+            if (minha != geracao) return
             frames.removeAll { it.positionMs == pos }
             frames += AiSceneFrame(pos, notas)
             cenas = RegrasCena.scenes(frames)
@@ -295,7 +301,10 @@ object IaTela {
                 PixelCopy.request(s, bmp, { r -> ok = r == PixelCopy.SUCCESS; fim.countDown() }, principal)
             } catch (_: Throwable) { fim.countDown() }
         }
-        if (!fim.await(800, TimeUnit.MILLISECONDS) || !ok) { bmp.recycle(); return null }
+        // Esgotado o prazo, a copia ainda pode estar na fila (no Android 14+ ela roda depois no
+        // RenderThread e le este bitmap): nao reciclar, o coletor solta quando ninguem usar
+        if (!fim.await(800, TimeUnit.MILLISECONDS)) return null
+        if (!ok) { bmp.recycle(); return null }
         return bmp
     }
 
