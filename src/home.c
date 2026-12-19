@@ -3018,6 +3018,14 @@ static void sincronizarFileiras(void) {
     ultCurRev = curRev;
     return;
   }
+  // NUVIO CLEAN LEGACY: NO MAXIMO UMA REMONTAGEM A CADA 1,5 s com a Home ja na tela. A descoberta
+  // publica a cada catalogo que chega: com 99 fileiras foram ~30 remontagens nos primeiros 20 s
+  // (log do dono, 19/12/2026: "pesado no comeco", "mudar de fileira tem lag"), e cada uma refaz
+  // todas as fileiras no fio principal e zera a rolagem e as animacoes. Os contadores acima nao
+  // foram gravados: o proximo quadro cai aqui de novo e monta quando o prazo passar.
+  { static Uint32 ultMontada; Uint32 ag = SDL_GetTicks();
+    if (nFileiras > 0 && ultMontada && ag - ultMontada < 1500u) return;
+    ultMontada = ag ? ag : 1; }
   // Local group visibility changes also change which source rows are wrapped.
   // Reconcile only after the fast guard fails, never on an unchanged frame.
   if (filRev != ultFilRev || colRev != ultColRev || ordemRev != ultOrdemRev) {

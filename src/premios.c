@@ -7,17 +7,7 @@
 #include <strings.h>
 #include <ctype.h>
 
-int premios_url(char *dst, size_t n, long id) {
-  if (!dst || n < 64 || id <= 0) return 0;
-  char q[1400];
-  snprintf(q, sizeof q,
-    "SELECT ?awardLabel ?won ?tm ?tt ?imdb (YEAR(?d) AS ?ano) WHERE { "
-    "?p wdt:P4985 \"%ld\" . "
-    "{ ?p p:P166 ?s . ?s ps:P166 ?award . BIND(1 AS ?won) } UNION "
-    "{ ?p p:P1411 ?s . ?s ps:P1411 ?award . BIND(0 AS ?won) } "
-    "OPTIONAL { ?s pq:P1686 ?w . OPTIONAL { ?w wdt:P4947 ?tm } OPTIONAL { ?w wdt:P4983 ?tt } OPTIONAL { ?w wdt:P345 ?imdb } } "
-    "OPTIONAL { ?s pq:P585 ?d } "
-    "SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\" . } } LIMIT 400", id);
+static int codificar(char *dst, size_t n, const char *q) {
   int k = snprintf(dst, n, "https://query.wikidata.org/sparql?format=json&query=");
   if (k < 0 || (size_t)k >= n) return 0;
   static const char hex[] = "0123456789ABCDEF";
@@ -32,6 +22,37 @@ int premios_url(char *dst, size_t n, long id) {
   }
   dst[k] = 0;
   return k;
+}
+
+int premios_url_obras(char *dst, size_t n, const long *filmes, int nf, const long *series, int ns) {
+  char vf[1200] = "", vs[1200] = ""; size_t kf = 0, ks = 0;
+  for (int i = 0; filmes && i < nf; i++) if (filmes[i] > 0 && kf + 16 < sizeof vf) kf += (size_t)snprintf(vf + kf, sizeof vf - kf, "\"%ld\" ", filmes[i]);
+  for (int i = 0; series && i < ns; i++) if (series[i] > 0 && ks + 16 < sizeof vs) ks += (size_t)snprintf(vs + ks, sizeof vs - ks, "\"%ld\" ", series[i]);
+  if (!dst || n < 64 || (!kf && !ks)) return 0;
+  char q[3200], quem[2600];
+  if (kf && ks) snprintf(quem, sizeof quem, "{ VALUES ?tm { %s} ?w wdt:P4947 ?tm } UNION { VALUES ?tt { %s} ?w wdt:P4983 ?tt }", vf, vs);
+  else if (kf) snprintf(quem, sizeof quem, "VALUES ?tm { %s} ?w wdt:P4947 ?tm .", vf);
+  else snprintf(quem, sizeof quem, "VALUES ?tt { %s} ?w wdt:P4983 ?tt .", vs);
+  snprintf(q, sizeof q,
+    "SELECT ?awardLabel ?won ?tm ?tt WHERE { %s "
+    "{ ?w p:P166 ?s . ?s ps:P166 ?award . BIND(1 AS ?won) } UNION "
+    "{ ?w p:P1411 ?s . ?s ps:P1411 ?award . BIND(0 AS ?won) } "
+    "SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\" . } } LIMIT 2000", quem);
+  return codificar(dst, n, q);
+}
+
+int premios_url(char *dst, size_t n, long id) {
+  if (!dst || n < 64 || id <= 0) return 0;
+  char q[1400];
+  snprintf(q, sizeof q,
+    "SELECT ?awardLabel ?won ?tm ?tt ?imdb (YEAR(?d) AS ?ano) WHERE { "
+    "?p wdt:P4985 \"%ld\" . "
+    "{ ?p p:P166 ?s . ?s ps:P166 ?award . BIND(1 AS ?won) } UNION "
+    "{ ?p p:P1411 ?s . ?s ps:P1411 ?award . BIND(0 AS ?won) } "
+    "OPTIONAL { ?s pq:P1686 ?w . OPTIONAL { ?w wdt:P4947 ?tm } OPTIONAL { ?w wdt:P4983 ?tt } OPTIONAL { ?w wdt:P345 ?imdb } } "
+    "OPTIONAL { ?s pq:P585 ?d } "
+    "SERVICE wikibase:label { bd:serviceParam wikibase:language \"en\" . } } LIMIT 400", id);
+  return codificar(dst, n, q);
 }
 
 // O "value" do campo `chave` de uma linha de bindings ({"chave" : {"type":..,"value":".."}}).
@@ -143,7 +164,7 @@ int premios_linha(const Premio *v, int n, long tmdb, const char *tipo, const cha
 }
 
 int premios_selo(const Premio *v, int n, long tmdb, const char *tipo, const char *imdb,
-                 char *dst, size_t tam, int *venceu) {
+                 char *dst, size_t tam, int *venceu, int *outros) {
   static const char *const ORDEM[] = { "Oscar", "Golden Globe", "BAFTA", "Emmy", "Palme d'Or", "Venice",
                                        "Berlinale", "SAG Award", "Critics' Choice" };
   const int NO = (int)(sizeof ORDEM / sizeof ORDEM[0]);
@@ -157,9 +178,22 @@ int premios_selo(const Premio *v, int n, long tmdb, const char *tipo, const char
     int s = k * 2 + (v[i].venceu ? 0 : 1);   // menor = mais importante
     if (s < nota) { nota = s; melhor = i; }
   }
+  if (outros) *outros = 0;
   if (melhor < 0) return 0;
-  if (dst && tam) premios_curto(v[melhor].nome, dst, tam);
+  char top[24]; premios_curto(v[melhor].nome, top, sizeof top);
+  if (dst && tam) snprintf(dst, tam, "%s", top);
   if (venceu) *venceu = v[melhor].venceu;
+  if (outros) {   // other different award names (short form), Razzies left out
+    char vistos[24][24]; int nv = 0;
+    for (int i = 0; i < n; i++) {
+      if (!casa(&v[i], tmdb, tipo, imdb) || tem(v[i].nome, "Golden Raspberry")) continue;
+      char c[24]; premios_curto(v[i].nome, c, sizeof c);
+      int ja = !strcmp(c, top);
+      for (int k = 0; k < nv && !ja; k++) ja = !strcmp(vistos[k], c);
+      if (!ja && nv < 24) snprintf(vistos[nv++], 24, "%s", c);
+    }
+    *outros = nv;
+  }
   return 1;
 }
 

@@ -36,6 +36,13 @@ static Credito cred[PES_MAX];
 #define PES_PREMIOS 160
 static Premio premios[PES_PREMIOS];
 static int nPremios, premiosProntos;
+// The awards of the page's films and shows themselves (Best Picture belongs to the film), and the
+// list the poster tags read: the person's awards plus the works' (dono, 19/12/2026: The Godfather
+// had no tag on Coppola's page).
+#define PES_OBRAS 1200
+static Premio premiosTag[PES_PREMIOS + PES_OBRAS];
+static int nPremiosTag;
+static time_t wikidataEsperarAte;   // 10 min sem perguntar depois de um HTTP 429
 static int nCred;
 
 static char nome[80], foto[200], bio[1400], area[24];
@@ -133,15 +140,14 @@ static void buscarPremios(unsigned g, long id) {
     if (nl && quando > 0 && time(NULL) - quando < 30L * 24 * 3600) { corpo = strdup(nl + 1); st = 200; }
     free(g); }
   // Depois de um "muitos pedidos" (HTTP 429, log do dono 19/12/2026), 10 min sem perguntar
-  static time_t esperarAte;
-  if (!corpo && time(NULL) < esperarAte) { printf("[pessoa] awards from Wikidata: waiting after HTTP 429\n"); fflush(stdout); return; }
+  if (!corpo && time(NULL) < wikidataEsperarAte) { printf("[pessoa] awards from Wikidata: waiting after HTTP 429\n"); fflush(stdout); return; }
   if (!corpo) {
     // O Wikidata pede um User-Agent que diga quem chama e como achar o projeto (a pagina publica do
     // app; nada de quem usa). Sem isso ele respondia 429 para a TV.
     const char *cab[] = { "User-Agent: NuvioCleanLegacy/3.0 (https://github.com/raad113/nuvio-native-legacy; TV app)",
                           "Accept: application/sparql-results+json", NULL };
     corpo = rede_baixar_st(url, 25, cab, &st);
-    if (st == 429) esperarAte = time(NULL) + 600;
+    if (st == 429) wikidataEsperarAte = time(NULL) + 600;
     // Uma tentativa a mais quando nao veio nada (rede lenta), nunca depois de um 429
     else if (!corpo || st < 200 || st > 299) { free(corpo); corpo = NULL; SDL_Delay(1500); st = 0; corpo = rede_baixar_st(url, 25, cab, &st); }
     if (corpo && (st < 200 || st > 299)) { printf("[pessoa] awards from Wikidata: HTTP %d: %.120s\n", st, corpo); free(corpo); corpo = NULL; }
@@ -159,6 +165,8 @@ static void buscarPremios(unsigned g, long id) {
     nPremios = n > 0 ? n : 0;
     if (n > 0) memcpy(premios, v, sizeof *v * (size_t)n);
     premiosProntos = n >= 0;
+    nPremiosTag = nPremios;
+    if (nPremios) memcpy(premiosTag, premios, sizeof *premios * (size_t)nPremios);
   }
   pthread_mutex_unlock(&trava);
   free(v);
@@ -171,6 +179,55 @@ static void buscarPremios(unsigned g, long id) {
   }
   pthread_mutex_unlock(&trava);
   printf("[pessoa] awards from Wikidata: %d, on %d title(s) of this page\n", n, casam); fflush(stdout);
+}
+
+// Os premios das obras da pagina (uma pergunta so ao Wikidata, guardada 30 dias como a da pessoa)
+static void buscarPremiosObras(unsigned g, long id) {
+  long fil[PES_MAX], ser[PES_MAX]; int nf = 0, ns = 0;
+  pthread_mutex_lock(&trava);
+  for (int i = 0; g == geracao && i < nCred; i++) {
+    if (cred[i].tmdb <= 0) continue;
+    if (!strcmp(cred[i].tipo, "tv")) { if (ns < PES_MAX) ser[ns++] = cred[i].tmdb; }
+    else if (nf < PES_MAX) fil[nf++] = cred[i].tmdb;
+  }
+  pthread_mutex_unlock(&trava);
+  char url[4000];
+  if (premios_url_obras(url, sizeof url, fil, nf, ser, ns) <= 0) return;
+  char arq[56]; snprintf(arq, sizeof arq, "premios-obras-%ld.json", id);
+  char *corpo = NULL; int st = 0;
+  { char *gr = dados_ler(arq);
+    long quando = gr ? atol(gr) : 0;
+    const char *nl = gr ? strchr(gr, '\n') : NULL;
+    if (nl && quando > 0 && time(NULL) - quando < 30L * 24 * 3600) { corpo = strdup(nl + 1); st = 200; }
+    free(gr); }
+  if (!corpo && time(NULL) < wikidataEsperarAte) return;
+  if (!corpo) {
+    const char *cab[] = { "User-Agent: NuvioCleanLegacy/3.0 (https://github.com/raad113/nuvio-native-legacy; TV app)",
+                          "Accept: application/sparql-results+json", NULL };
+    corpo = rede_baixar_st(url, 30, cab, &st);
+    if (st == 429) wikidataEsperarAte = time(NULL) + 600;
+    if (corpo && (st < 200 || st > 299)) { printf("[pessoa] film awards from Wikidata: HTTP %d\n", st); free(corpo); corpo = NULL; }
+    if (corpo) {
+      size_t n = strlen(corpo) + 32; char *gr = malloc(n);
+      if (gr) { snprintf(gr, n, "%ld\n%s", (long)time(NULL), corpo); dados_gravar(arq, gr); free(gr); }
+    }
+  }
+  if (!corpo) { printf("[pessoa] film awards from Wikidata: no answer (HTTP %d)\n", st); fflush(stdout); return; }
+  Premio *v = calloc(PES_OBRAS, sizeof *v);
+  int n = v ? premios_ler(corpo, v, PES_OBRAS) : -1;
+  free(corpo);
+  int casam = 0;
+  pthread_mutex_lock(&trava);
+  if (g == geracao && n > 0) {
+    nPremiosTag = nPremios;
+    memcpy(premiosTag, premios, sizeof *premios * (size_t)nPremios);
+    memcpy(premiosTag + nPremiosTag, v, sizeof *v * (size_t)n);
+    nPremiosTag += n;
+    for (int i = 0; i < nCred; i++) { char t[32]; if (premios_selo(premiosTag, nPremiosTag, cred[i].tmdb, cred[i].tipo, cred[i].im, t, sizeof t, NULL, NULL)) casam++; }
+  }
+  pthread_mutex_unlock(&trava);
+  free(v);
+  printf("[pessoa] film awards from Wikidata: %d, %d title(s) of this page with a tag\n", n, casam); fflush(stdout);
 }
 
 // NUVIO CLEAN LEGACY: O SELO "VISTO" NA FILMOGRAFIA. O historico (Trakt e local) e indexado
@@ -439,6 +496,7 @@ static void buscarPedido(const Pedido *pedido) {
   }
   free(corpo);
   buscarPremios(pedido->geracao, id);
+  buscarPremiosObras(pedido->geracao, id);
   resolverImdbs(pedido->geracao);
 }
 
@@ -469,7 +527,7 @@ void pessoa_pedir(long tmdbId, const char *nomeConhecido, const char *fotoConhec
   geracao++;
   idPedido = tmdbId;
   nCred = 0; pronta = 0; falhou = 0; bio[0] = 0; area[0] = 0;
-  nPremios = 0; premiosProntos = 0;
+  nPremios = 0; premiosProntos = 0; nPremiosTag = 0;
   // O nome e a foto que o elenco ja tinha entram na hora, para a tela abrir
   // com conteudo em vez de vazia enquanto a rede responde.
   snprintf(nomeSemente, sizeof nomeSemente, "%s", nomeConhecido ? nomeConhecido : "");
@@ -534,12 +592,12 @@ int pessoa_premios_linha(int i, char *dst, size_t tam, const char *venceu, const
   pthread_mutex_unlock(&trava);
   return r;
 }
-int pessoa_premios_selo(int i, char *dst, size_t tam, int *venceu) {
+int pessoa_premios_selo(int i, char *dst, size_t tam, int *venceu, int *outros) {
   if (!dst || !tam) return 0;
   dst[0] = 0;
   pthread_mutex_lock(&trava);
-  int r = i >= 0 && i < nCred && nPremios > 0 &&
-          premios_selo(premios, nPremios, cred[i].tmdb, cred[i].tipo, cred[i].im, dst, tam, venceu);
+  int r = i >= 0 && i < nCred && nPremiosTag > 0 &&
+          premios_selo(premiosTag, nPremiosTag, cred[i].tmdb, cred[i].tipo, cred[i].im, dst, tam, venceu, outros);
   pthread_mutex_unlock(&trava);
   return r;
 }

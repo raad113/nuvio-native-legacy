@@ -46,8 +46,9 @@ int pessoa_credito_nota(int i);
 // e os totais da pessoa (1 quando ja chegaram e ha algum).
 #include <stddef.h>
 int pessoa_premios_linha(int i, char *dst, size_t tam, const char *venceu, const char *indicado);
-// The tag on a credit's poster: the biggest award ("Oscar") and whether it was won (premios_selo).
-int pessoa_premios_selo(int i, char *dst, size_t tam, int *venceu);
+// The tag on a credit's poster: the biggest award ("Oscar") of the person or of the work itself, and
+// whether it was won (premios_selo).
+int pessoa_premios_selo(int i, char *dst, size_t tam, int *venceu, int *outros);   // outros: other awards (+N)
 int pessoa_premios_total(int *venceu, int *indicado);
 
 #endif

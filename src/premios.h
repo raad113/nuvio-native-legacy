@@ -20,6 +20,9 @@ typedef struct {
 
 // O endereco da consulta para a pessoa `tmdbPessoa` (0 = nenhum). Devolve o tamanho, 0 se nao cabe.
 int  premios_url(char *dst, size_t n, long tmdbPessoa);
+// The awards of the WORKS themselves (Best Picture is the film's, not the director's): the films
+// and shows of a page by their TMDB ids, same answer shape as premios_url. 0 if nothing fits.
+int  premios_url_obras(char *dst, size_t n, const long *filmes, int nf, const long *series, int ns);
 // Le a resposta SPARQL JSON; linhas repetidas ficam uma vez. Quantos, ou -1 se nao e JSON.
 int  premios_ler(const char *json, Premio *out, int max);
 // O nome curto para a linha do cartaz: "Oscar", "Golden Globe", "BAFTA", "Emmy", "Razzie"...
@@ -31,8 +34,9 @@ int  premios_linha(const Premio *v, int n, long tmdb, const char *tipo, const ch
 // The tag on a credit's poster ("Oscar" + won/nominated): the most important award of that title,
 // in the order Oscar, Golden Globe, BAFTA, Emmy, Palme d'Or, Venice, Berlinale, SAG, Critics'
 // Choice, then any other; a win beats a nomination of the same award. Razzies never. 1 when found.
+// *outros (may be NULL): how many other different awards the title has besides the one shown.
 int  premios_selo(const Premio *v, int n, long tmdb, const char *tipo, const char *imdb,
-                  char *dst, size_t tam, int *venceu);
+                  char *dst, size_t tam, int *venceu, int *outros);
 // Totais para a ficha: recebidos e indicacoes (o Razzie, "pior do ano", nao conta).
 void premios_contar(const Premio *v, int n, int *venceu, int *indicado);
 #endif
