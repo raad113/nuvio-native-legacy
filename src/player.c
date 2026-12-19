@@ -6001,12 +6001,13 @@ static const struct { const char *rot, *cat, *sev, *canal, *com; } CLEAN_TIPOS[6
   { "Cancelar", NULL, NULL, NULL, NULL } };
 static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanMarcando = 0; cleanEscolha = 0; }
 
+static void edZerar(void);
 static void cleanZerar(void) {
   cleanN = 0; cleanEstado = CLEAN_NADA; cleanCartao = -1; cleanFoco = 0;
   memset(cleanDispensada, 0, sizeof cleanDispensada);
   cleanAvisado = cleanPausou = cleanContado = 0; cleanUltimoDestino = -1; cleanUltimoPuloEm = 0;
   cleanSom(0); cleanSemCobertura(); cleanNIaFora = 0; cleanIaSemCartao.ref[0] = 0; cleanIaLog[0] = 0; cleanCobreCartao = 0;
-  cleanMarcaZerar();
+  cleanMarcaZerar(); edZerar();
 }
 // --- Stage 2a: as falas desta copia, para por as cenas no lugar certo (cleanalinhar.c) ---
 // A faixa de legenda embutida no arquivo, lida devagar em segundo plano (legref, ate 12 MB,
@@ -6276,7 +6277,9 @@ static void cleanPular(long destino) {
 
 // Os botoes do cartao: Pular · Nao pular · X (texto em portugues: a camada de texto traduz)
 static const char *const CLEAN_BOTOES[3] = { "Pular", "N\xc3\xa3o pular", "\xc3\x97" };
+static int edTecla(SDL_Keycode k);
 static int cleanTecla(SDL_Keycode k) {
+  if (edTecla(k)) return 1;
   if (cleanTeclaIa(k)) return 1;
   // Com os controles ou o painel de pausa na tela, as teclas sao deles (a barra usa esquerda/direita)
   if (cleanCartao < 0 || visivel || pausao_visivel()) return 0;
@@ -6380,9 +6383,10 @@ static void cleanDesenharCobertura(void) {
 }
 
 // Pode marcar agora: um titulo com o Nuvio Clean, perfil adulto, sem cartao nem painel na frente
+static int edCartao;   // o cartao do modo editor (abaixo): com ele aberto, OK e dele
 static int cleanPodeMarcar(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal() && comVideo &&
-         !visivel && cleanCartao < 0 && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte &&
+         !visivel && cleanCartao < 0 && !edCartao && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte &&
          // revisao: o OK que pula a abertura ou troca de fonte nao comeca uma marca
          !trechoPulavel(NULL) && !skipFoco && !(durFonteAcaoAte && SDL_GetTicks() < durFonteAcaoAte);
 }
@@ -6478,6 +6482,107 @@ static int cleanBotaoMudo(void) {
   return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal();
 }
 
+// --- Modo editor (Ajustes > IA: Ligado / Desligado / Modo editor; o dono, 19/12/2026) ---
+// Perfis adultos: nada e coberto nem pulado. Quando ha uma cena da IA (desta TV ou de outras), um
+// cartao "IA: possivel nudez · ✓ Marcar · ✗ Nao e cena · ×": Marcar a envia como cena (com a chave
+// de editor ela vale para todos na hora e passa a ser pulada); Nao e cena a tira. Cada cena pergunta
+// uma vez por filme; o cartao fecha sozinho 15 s depois do fim da cena.
+static int edFoco; static CleanItem edItem; static char edLog[40];
+static struct { char ref[17]; long a; } edVistos[48]; static int edNVistos;
+static int cleanEditor(int infantil) { return !infantil && ajustes_ia_editor(); }
+static int edVisto(const CleanItem *it) {
+  for (int k = 0; k < edNVistos; k++) if (edVistos[k].a == it->srv_ini && !strcmp(edVistos[k].ref, it->ref_id)) return 1;
+  return 0;
+}
+static void edFechar(void) {
+  if (edCartao && !edVisto(&edItem)) {
+    int k = edNVistos < 48 ? edNVistos++ : 47;
+    snprintf(edVistos[k].ref, sizeof edVistos[k].ref, "%s", edItem.ref_id); edVistos[k].a = edItem.srv_ini;
+  }
+  edCartao = 0; edFoco = 0;
+}
+static void edZerar(void) { edCartao = edFoco = 0; edNVistos = 0; edLog[0] = 0; }
+static const char *edRotulo(const char *tipo) {
+  return !strcmp(tipo, "kissing") ? "IA: possível beijo" : !strcmp(tipo, "sex") ? "IA: possível sexo" : "IA: possível nudez";
+}
+static const char *const ED_BOTOES[3] = { "\xe2\x9c\x93 Marcar", "\xe2\x9c\x97 N\xc3\xa3o \xc3\xa9 cena", "\xc3\x97" };
+static void edDesenhar(void) {
+  const float h = 64.0f, gap = 14.0f;
+  TxtLinha rot = txt_linha(TXT_G21B, edRotulo(edItem.categoria), 236, 196, 92, 255), t[3]; float w[3], total = (float)rot.w + 28.0f;
+  for (int i = 0; i < 3; i++) { t[i] = txt_linha(TXT_G21B, ED_BOTOES[i], 255, 255, 255, 255); w[i] = (float)t[i].w + 56.0f; total += w[i] + gap; }
+  float x = NV_VTELA_W - PLR_MARGEM - total, y = (visivel ? transporteBarraY() - 36.0f - h : NV_VTELA_H - 120.0f);
+  txt_desenhar_alpha(rot, x, y + (h - (float)rot.h) * 0.5f, entrada);
+  x += (float)rot.w + 28.0f;
+  for (int i = 0; i < 3; i++) {
+    GfxRect r = { x, y, w[i], h };
+    int foco = i == edFoco && !visivel, tinta = foco ? plrui_tinta() : 243;
+    if (foco) plrui_pilula_foco(r, entrada); else plrui_disco_osd(r, entrada);
+    t[i] = txt_linha(TXT_G21B, ED_BOTOES[i], tinta, tinta, tinta, 255);
+    txt_desenhar_alpha(t[i], x + (w[i] - (float)t[i].w) * 0.5f, y + (h - (float)t[i].h) * 0.5f, entrada);
+    x += w[i] + gap;
+  }
+}
+static int edTecla(SDL_Keycode k) {
+  if (!edCartao || cleanCartao >= 0 || visivel || pausao_visivel()) return 0;
+  if (k == SDLK_LEFT) { if (edFoco > 0) edFoco--; return 1; }
+  if (k == SDLK_RIGHT) { if (edFoco < 2) edFoco++; return 1; }
+  int ok = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
+  const CleanItem *it = &edItem;
+  if (ok && edFoco == 0) {
+    const char *cat = NULL, *sev = NULL;
+    if (clean_ia_marca(it->categoria, &cat, &sev) && it->fim_ms > it->ini_ms) {
+      char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
+      const char *com = !strcmp(it->categoria, "kissing") ? "Kissing (AI, checked by an editor on TV)" :
+                        !strcmp(it->categoria, "sex") ? "Sexual scene (AI, checked by an editor on TV)" : "Nudity (AI, checked by an editor on TV)";
+      cleanstream_marcar(it->ini_ms, it->fim_ms, cat, sev, "both", com, nome);
+      printf("[nuvioclean] editor marked AI %s %ld-%ld s on this copy\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
+      player_toast(i18n("Enviando..."), 2000u);
+    }
+    edFechar();
+    return 1;
+  }
+  if (ok && edFoco == 1) {
+    if (cleanNIaFora < 32) { snprintf(cleanIaFora[cleanNIaFora].ref, 17, "%s", it->ref_id); cleanIaFora[cleanNIaFora].a = it->srv_ini; cleanNIaFora++; }
+    if (it->ia == 2) iatv_nao_cena(it->srv_ini); else cleanstream_ia_errada(it);
+    printf("[nuvioclean] editor: not a scene, AI %s %ld-%ld s\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
+    player_toast(i18n("Obrigado"), 2000u);
+    edFechar();
+    return 1;
+  }
+  if (ok || k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) { edFechar(); return 1; }
+  return 0;
+}
+// Uma vez por quadro no modo editor: abre o cartao para uma cena nova, fecha 15 s depois do fim
+static void edQuadro(const CleanItem *alvo, long pos) {
+  if (alvo) {
+    char lg[40]; snprintf(lg, sizeof lg, "%d%s%ld", alvo->ia, alvo->ref_id, alvo->srv_ini);
+    if (strcmp(lg, edLog)) {
+      snprintf(edLog, sizeof edLog, "%s", lg);
+      if (!edVisto(alvo) && !(edCartao && edItem.srv_ini == alvo->srv_ini && !strcmp(edItem.ref_id, alvo->ref_id))) {
+        if (edCartao) edFechar();
+        edItem = *alvo; edCartao = 1; edFoco = 0;
+        printf("[nuvioclean] editor card %s %ld-%ld s (%s)\n", alvo->categoria, alvo->ini_ms / 1000, alvo->fim_ms / 1000,
+               alvo->ia == 2 ? "AI on this TV" : "shared AI"); fflush(stdout);
+      }
+    } else if (edCartao && edItem.srv_ini == alvo->srv_ini) edItem.fim_ms = alvo->fim_ms > edItem.fim_ms ? alvo->fim_ms : edItem.fim_ms;
+  } else edLog[0] = 0;
+  if (edCartao && (pos > edItem.fim_ms + 15000 || pos < edItem.ini_ms - 5000)) edFechar();
+  if (edCartao && cleanCartao < 0) edDesenhar();
+}
+// Uma cena da lista enquanto toca, no modo editor: o nome dela no alto (nada e pulado)
+static void edEtiqueta(const CleanItem *it) {
+  if (visivel || cleanMarcando) return;
+  const char *k = !strcmp(it->categoria, "nudity") ? "Nudez" : !strcmp(it->categoria, "violence") ? "Viol\xc3\xaancia" :
+                  !strcmp(it->categoria, "language") ? "Palavr\xc3\xa3o" :
+                  !strcmp(it->categoria, "sex") ? (!strcmp(it->severidade, "low") ? "Beijo" : "Sexo") : "Cena";
+  char t[96]; snprintf(t, sizeof t, i18n("Modo editor · Cena: %s · %s"), i18n(k),
+                       i18n(it->ia ? "IA" : it->confirmada ? "confirmada" : "marcada"));
+  TxtLinha l = txt_linha(TXT_G21B, t, 30, 22, 6, 255);
+  GfxRect pil = { PLR_MARGEM, 40.0f, (float)l.w + 40.0f, 56.0f };
+  gfx_cor(pil, 0.5f, 0.93f, 0.70f, 0.20f, 0.92f);
+  txt_desenhar(l, pil.x + 20.0f, pil.y + (pil.h - (float)l.h) * 0.5f);
+}
+
 // Cobertura C: as cenas da IA de outras TVs (lista) e as da IA desta TV pela tela (ia = 2).
 // O pulo/cartao de uma cena da lista ganha; uma cena de outra TV ganha da desta.
 static void cleanCobertura(long pos, int infantil) {
@@ -6499,6 +6604,12 @@ static void cleanCobertura(long pos, int infantil) {
     }
     int k = clean_coberta(iaItens, iaN, pos, infantil, foraIa, &fim);
     if (k >= 0) alvo = &iaItens[k];
+  }
+  // Modo editor: nada coberto; o cartao do editor no lugar
+  if (cleanEditor(infantil)) {
+    cleanIaLog[0] = 0; cleanCobre = -1; cleanCobreCartao = 0; cleanAbaixar(0);
+    edQuadro(alvo, pos);
+    return;
   }
   if (alvo) {
     cleanCobreItem = *alvo;
@@ -6543,7 +6654,8 @@ static void cleanQuadro(void) {
     if (cenas + palavras == 0) snprintf(nota, sizeof nota, "%s", i18n("Nuvio Clean · nenhuma cena marcada"));
     else snprintf(nota, sizeof nota, i18n("Nuvio Clean · %d cenas · %d palavras"), cenas, palavras);
     cleanContado = 1;
-    if (!cleanAvisado) player_toast(nota, 4000u);
+    if (cleanEditor(infantil)) { char ed[160]; snprintf(ed, sizeof ed, "%s · %s", nota, i18n("Modo editor: nada é pulado nem coberto")); player_toast(ed, 5000u); }
+    else if (!cleanAvisado) player_toast(nota, 4000u);
   }
   long pos = (long)(posSeg * 1000.0f), dur = (duracaoReal ? (long)(duracaoSeg * 1000.0f) : 0), destino = 0;
   // Stage 2b: os palavroes das legendas valem mesmo sem nenhum item da lista
@@ -6576,6 +6688,7 @@ static void cleanQuadro(void) {
   // Cenas
   int c = clean_cena_ativa(cleanItens, cleanN, pos, esc, infantil, dur, &destino);
   if (c < 0) { cleanCartao = -1; return; }
+  if (cleanEditor(infantil)) { cleanCartao = -1; edEtiqueta(&cleanItens[c]); return; }
   if (infantil) {
     // O mesmo pulo repetido em menos de 3 s: o video ainda nao chegou la, esperar
     if (destino == cleanUltimoDestino && SDL_GetTicks() - cleanUltimoPuloEm < 3000u) return;

@@ -1,5 +1,6 @@
 #include "arteurl.h"
 #include "descoberta.h"
+#include "ordempadrao.h"
 #include "colfixas.h"
 #include "dados.h"
 #include "idioma.h"
@@ -4036,6 +4037,16 @@ static int ordenarCandidatos(Decl *decls, int nDecl, int *ordem, int nFixas,
   // mais: catordem.c e SO LEITURA porque a TV nao pode empurrar de volta
   // (a trava esta no topo de catordem.h), entao sem esta precedencia a
   // ordem que a pessoa arruma aqui seria desfeita pelo proximo sync.
+  // NUVIO CLEAN: nobody arranged the rows (not on this TV, not on the
+  // account): Nuvio Clean rows follow the owner's order (ordempadrao.c).
+  if (!catordem_tem_ordem() && !fil_tem_ordem() && nOrdem > 1) {
+    const char *chaves[DECL_MAX];
+    int q;
+    // ordem[] holds indexes into decls[], so the keys go at those indexes.
+    for (q = 0; q < DECL_MAX; q++) chaves[q] = "";
+    for (q = 0; q < nOrdem; q++) chaves[ordem[q]] = decls[ordem[q]].chave;
+    ordem_padrao_aplicar(chaves, ordem, nOrdem);
+  }
   if (fil_tem_ordem() && nOrdem > 0) {
     const char *chaves[DECL_MAX];
     int saida[DECL_MAX], antes[DECL_MAX], q;
@@ -5857,6 +5868,11 @@ void desc_remontar_fileiras(void) {
     q = catordem_unir(chaves, nCat, ordem, CAT_FIL_MAX);
     for (k = 0; k < q; k++) ordem[k] = antes[ordem[k]];
     nCat = q;
+  }
+  if (!catordem_tem_ordem() && !fil_tem_ordem() && nCat > 1) {
+    const char *c3[CAT_FIL_MAX];
+    for (k = 0; k < nCat; k++) c3[k] = filsMontadas[idxCat[k]].chave;
+    ordem_padrao_aplicar(c3, ordem, nCat);
   }
   if (fil_tem_ordem() && nCat > 0) {
     const char *c2[CAT_FIL_MAX];

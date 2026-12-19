@@ -731,7 +731,8 @@ typedef enum {
   AJ_SOM_ABERTURA, // Nuvio Clean Legacy: its sound, 0 Shimmer, 1 Chime, 2 Off. Device-local, append-only.
   AJ_PASTA_NOME,   // Nuvio Clean Legacy: folder name written on collection cards. Device-local, append-only; off.
   AJ_LEGENDA_MUDO, // Nuvio Clean Legacy (stage 2b): mute swear words found in subtitles. Device-local, append-only; on.
-  AJ_IA_TV,        // Nuvio Clean Legacy: find kissing/nudity/sex on screen with AI on this TV (Android only). Device-local, append-only; off.
+  AJ_IA_TV,        // Nuvio Clean Legacy: find kissing/nudity/sex on screen with AI on this TV (Android only). 0 On, 1 Off, 2 Editor mode. Device-local, append-only; off.
+  AJ_EDITOR_CHAVE, // Nuvio Clean Legacy: editor key for the skip server (editorclean.txt, masked). Action, append-only.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -784,6 +785,8 @@ static const char *V_QUALIDADE[] = { "Automática", "4K", "1080p", "720p" };
 static const char *V_LIGA[]      = { "Ligado", "Desligado" };
 static const char *V_LIGA_AUTO[] = { "Ligado", "Desligado", "Automático" };
 static const char *V_SOM_ABERTURA[] = { "Cintilar", "Sininho", "Desligado" };   // Nuvio Clean Legacy
+// Nuvio Clean Legacy: the AI's three choices. 0 and 1 keep V_LIGA's meaning (saved files stay right).
+static const char *V_IA_TV[] = { "Ligado", "Desligado", "Modo editor" };
 // Estilo da fileira de formato do player; o indice e o PLR_FMT_* de ajustes.h
 // e o gravado em "plrFormatoLocal".
 static const char *V_PLR_FORMATO[] = { "Texto", "Pílula", "Marcas", "Selos", "Desligado" };
@@ -1877,7 +1880,8 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Som da abertura", V_SOM_ABERTURA, 3),         // local: somAberturaLocal
   ESC("Nome nas pastas", V_LIGA, 2),                 // local: pastaNomeLocal
   ESC("Silenciar palavrões", V_LIGA, 2),             // local: legendaMudoLocal (perfis adultos)
-  ESC("Achar cenas com IA nesta TV", V_LIGA, 2),     // local: iaTvLocal (so Android)
+  ESC("Achar cenas com IA nesta TV", V_IA_TV, 3),    // local: iaTvLocal (so Android); 2 = Modo editor
+  ACAO("Chave de editor"),                           // editorclean.txt (dados), mascarada
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2217,6 +2221,8 @@ static const char *CHAVE[] = {
   "pastaNomeLocal",
   "legendaMudoLocal",
   "iaTvLocal",
+  // LOCAL e SEM o "-" no arquivo: a chave e credencial e mora em editorclean.txt (dados).
+  "-editorCleanChave",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3658,8 +3664,10 @@ int ajustes_nuvio_clean(void) { return lig(AJ_NUVIO_CLEAN); }
 int ajustes_abertura_nc(void) { return lig(AJ_ABERTURA_NC); }
 int ajustes_pasta_nome(void) { return lig(AJ_PASTA_NOME); }
 int ajustes_legenda_mudo(void) { return lig(AJ_LEGENDA_MUDO); }
-int ajustes_ia_tv(void) { return lig(AJ_IA_TV); }
-void ajustes_ia_tv_desligar(void) { if (lig(AJ_IA_TV)) { valor[AJ_IA_TV] = 1; gravar(); } }
+// On or Editor mode: the AI runs. Editor mode: it runs but nothing is covered or skipped.
+int ajustes_ia_tv(void) { return valor[AJ_IA_TV] == 0 || valor[AJ_IA_TV] == 2; }
+int ajustes_ia_editor(void) { return valor[AJ_IA_TV] == 2; }
+void ajustes_ia_tv_desligar(void) { if (ajustes_ia_tv()) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
 int ajustes_hero_sinopse_grande(void) { return valor[AJ_HERO_SINOPSE_TAM] == 1 || ajustes_hero_tamanho() > 0; }
@@ -4259,6 +4267,32 @@ static void seekrDefinir(const char *txt) {
   seekr_chave_propria(seekrChave[0] != 0);
   seekr_definir_chave(seekrChave);
 }
+// Nuvio Clean Legacy: the editor key (made on the skip server's admin page), in editorclean.txt,
+// local and masked; it never comes back into the field and never goes to the log.
+static char editorChave[120];
+static int editorSalvarFalhou;
+static void editorCarregar(void) {
+  char *t = dados_ler("editorclean.txt");
+  seekrLimpar(editorChave, sizeof editorChave, t);
+  free(t);
+  cleanstream_definir_editor(editorChave);
+}
+static void editorDefinir(const char *txt) {
+  char nova[sizeof editorChave];
+  seekrLimpar(nova, sizeof nova, txt);
+  editorSalvarFalhou = 0;
+  if (!strcmp(nova, editorChave)) return;
+  if (nova[0] ? !dados_gravar("editorclean.txt", nova) : !dados_apagar("editorclean.txt")) { editorSalvarFalhou = 1; return; }
+  snprintf(editorChave, sizeof editorChave, "%s", nova);
+  cleanstream_definir_editor(editorChave);
+}
+static const char *editorMascarada(void) {
+  static char m[24];
+  size_t n = strlen(editorChave);
+  if (!n) return i18n("Não configurado");
+  snprintf(m, sizeof m, "····%s", n > 4 ? editorChave + n - 4 : "");
+  return m;
+}
 static const char *seekrMascarada(void) {
   static char m[24];
   size_t n = strlen(seekrChave);
@@ -4849,6 +4883,7 @@ void ajustes_dir(const char *dir) {
   fonteregra_carregar();
   fanartCarregar();
   seekrCarregar();
+  editorCarregar();
   p2pCarregar();
   ppCarregar();
   pstCarregar();
@@ -7273,6 +7308,7 @@ static const char *textoLeitura(int op) {
   }
   if (op == AJ_FANART_CHAVE) return fanartMascarada();
   if (op == AJ_SEEKR_CHAVE) return seekrMascarada();
+  if (op == AJ_EDITOR_CHAVE) return editorMascarada();
   if (op == AJ_SEEKR_TESTAR) return skTesteTexto();
   if (op == AJ_SELOS_PACOTE_ADD) return spAddTexto();
   if (op == AJ_URL_M3U_ADD || op == AJ_URL_XMLTV_ADD) return urlAddTexto();
@@ -7808,7 +7844,8 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ABERTURA_NC: return "A abertura do Nuvio Clean cada vez que o app aparece na tela: o logo se desenha em luz, o nome sobe e tudo se aproxima. Qualquer botão pula. Vale só nesta TV.";
     case AJ_SOM_ABERTURA: return "O som que toca com a abertura do Nuvio Clean. Só no Android por enquanto.";
     case AJ_LEGENDA_MUDO: return "Perfis adultos: silencia os palavrões marcados e os das legendas (inglês e árabe). Desligado de fábrica; o botão do player liga só para um filme. Perfis infantis silenciam sempre.";
-    case AJ_IA_TV: return "A IA olha a imagem do filme nesta TV e cobre beijo, nudez e sexo que ninguém marcou ainda. Ligada pela primeira vez, baixa a IA (52 MB). Nenhuma imagem sai da TV. Desligada de fábrica.";
+    case AJ_IA_TV: return "A IA olha a imagem do filme nesta TV e cobre beijo, nudez e sexo que ninguém marcou ainda. Ligada pela primeira vez, baixa a IA (52 MB). Nenhuma imagem sai da TV. Desligada de fábrica. Modo editor: nada é coberto nem pulado; quando a IA acha uma cena, um cartão pergunta se ela vale, e OK a envia como cena para todos.";
+    case AJ_EDITOR_CHAVE: return editorSalvarFalhou ? "Não foi possível salvar a chave. A chave anterior foi mantida." : "A chave de editor criada na página de administração do servidor. Com ela, suas marcas e respostas valem para todos na hora. Fica só nesta TV e aparece mascarada.";
     case AJ_NUVIO_CLEAN: return cleanstream_tem_servidor() ? "Pula cenas marcadas e silencia palavrões, com os dados do servidor do Nuvio Clean." : "Indisponível nesta versão";
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
     case AJ_PULAR_RESUMO: return "Pula o resumo do episódio anterior sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado.";
@@ -10024,6 +10061,13 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (focoOp == AJ_SEEKR_TESTAR) { skTesteIniciar(); return; }
+    if (focoOp == AJ_EDITOR_CHAVE) {
+      // Como a do Seekr: a chave NUNCA volta para o campo; vazio apaga.
+      stCampo = focoOp;
+      teclado_abrir_com("Chave de editor", "A chave da página de administração. Vazio apaga.",
+                        110, SEEKR_ALFA, NULL);
+      return;
+    }
     if (focoOp == AJ_SELOS_PACOTE_ADD) {
       if (spFioVivo) return;
       stCampo = focoOp;
@@ -10182,6 +10226,7 @@ void ajustes_atualizar(float dt, Uint32 agora) {
       else if (stCampo == PF_CAMPO) { if (pfDigitado(teclado_texto())) r = TECLADO_NADA; }
       else if (stCampo == AJ_FANART_CHAVE)    fanartDefinir(teclado_texto());
       else if (stCampo == AJ_SEEKR_CHAVE)     { seekrDefinir(teclado_texto()); atomic_store_explicit(&skTeste, 0, memory_order_release); }
+      else if (stCampo == AJ_EDITOR_CHAVE)    editorDefinir(teclado_texto());
       else if (stCampo == AJ_SELOS_PACOTE_ADD) spAdicionar(teclado_texto());
       else if (stCampo == AJ_URL_M3U_ADD || stCampo == AJ_URL_XMLTV_ADD)
         urlAdicionar(stCampo == AJ_URL_M3U_ADD ? LTV_URL_M3U : LTV_URL_XMLTV, teclado_texto());
@@ -10929,7 +10974,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_ADDONS: case AJ_PLUGINS: case AJ_STALKER_PORTAL: case AJ_STALKER_MAC:
     case AJ_STALKER_LIMPAR: case AJ_XTREAM_SERVIDOR: case AJ_XTREAM_USUARIO:
     case AJ_XTREAM_SENHA: case AJ_XTREAM_LIMPAR: case AJ_FANART_CHAVE:
-    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR:
+    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_EDITOR_CHAVE:
     case AJ_SELOS_PACOTE_ADD: case AJ_SELOS_PACOTE_REM:
     case AJ_URL_LISTA: case AJ_URL_M3U_ADD: case AJ_URL_XMLTV_ADD: case AJ_URL_REM:
     case AJ_XTREAM_CONEXOES: case AJ_XTREAM_CONTA: case AJ_GUIA_RECARREGAR: case AJ_M3U_URL: case AJ_M3U_EPG: case AJ_M3U_LIMPAR:

@@ -15,12 +15,12 @@
   // toda atualizacao desfaria escolha de usuario.
   LING_OPC_ORIGINAL, /* idioma de audio: Original do titulo */
   0,                /* painel ao pausar: ligado (o default do web) */
-  1,                /* escolher a fonte ao reproduzir: DESLIGADO (V_LIGA: 1 = Desligado) */
+  0,                /* escolher a fonte ao reproduzir: LIGADO (owner's TV, 19 Dec 2026; V_LIGA 0 = On) */
   0,                /* fonte automatica: melhor fonte (a regra de sempre) */
   2,                /* outra fonte se falhar: ate 2 (eram 7 fixas ate a 1.4.3) */
   0,                /* texto das fontes: do Nuvio */
 
-  0,                /* posteres deitados: LIGADO (perfil do dono; fabrica: desligado) */
+  1,                /* posteres deitados: as on the owner's TV (19 Dec 2026) */
   0,                /* fundo em tela cheia: LIGADO (perfil; fabrica: desligado) */
   0,                /* background do hero: seleção automática */
   1,                /* destaque com outra arte: DESLIGADO (mesma foto do card, 19/09) */
@@ -51,14 +51,14 @@
   1,                /* rotulos nos posteres: desligado */
   0,                /* nome do addon: ligado */
   0,                /* tipo de conteudo: ligado */
-  1,                /* ocultar nao lancados: desligado */
+  0,                /* ocultar nao lancados: as on the owner's TV (19 Dec 2026) */
   0,                /* avaliacoes gerais: mostrar (SHOW_ALL) */
   1,                /* gradiente de foco classico: desligado */
 
   0,                /* continuar assistindo: ligado */
   0,                /* OK no card: retomar (cwOkLocal; 1 = abrir pagina) */
   0,                /* fonte do continuar: ambas (o comportamento de sempre) */
-  0,                /* estilo: card */
+  1,                /* estilo do Continuar: as on the owner's TV (19 Dec 2026) */
   0,                /* miniatura do episodio: ligada */
   1,                /* desfocar proximo: desligado */
   0,                /* proximo do episodio mais alto: ligado */
@@ -76,7 +76,7 @@
   0,                /* fonte do trailer: automatico (Apple -> IMDb -> YouTube) */
 
   0,                /* expandir poster ao focar: ligado (DEFAULT do web) */
-  3,                /* atraso: 3s */
+  5,                /* atraso: 5s (owner's TV, 19 Dec 2026) */
   1,                /* navegacao horizontal rapida: desligada (fabrica) */
   0,                /* borda no cartaz em foco: ligada (o foco de sempre) */
 
@@ -148,7 +148,7 @@
   0,                /* diagnostico */
   0,                /* teste de velocidade: acao */
   0, 0, 0, 0,       /* explorar, guia, agenda, perfil na barra lateral: ligados */
-  0,                /* trailer do cartaz em foco: Desligado (AJ_TRAILER_CARTAZ_*; DEFAULT do web) */
+  1,                /* trailer do cartaz em foco: as on the owner's TV (AJ_TRAILER_CARTAZ_*, 19 Dec 2026) */
   0,                /* itens por fileira: 12, como sempre foi (ver V_ITENS_FIL) */
   TXT_FAMILIA_INTER,/* fonte da interface: independente da legenda */
   0,                /* efeitos visuais do .tpk: automatico (adaptativo, ate o nivel 1) */
@@ -163,7 +163,7 @@
   // Notas na linha do titulo: de fabrica so o que a linha ja mostrava antes de
   // existir a escolha (IMDb, Rotten Tomatoes, Trakt). V_LIGA: 0 = Ligado.
   0, 0, 1, 1, 1,   /* imdb, tomates, popcornmeter, metacritic, metacritic usuarios */
-  0, 1, 1, 1, 1, 1,/* trakt, tmdb, letterboxd, mal, ebert, nota do mdblist */
+  0, 0, 1, 1, 1, 0,/* trakt, tmdb, letterboxd, mal, ebert, nota do mdblist (tmdb and mdblist as on the owner's TV) */
   1,                /* perfil pesquisavel: DESLIGADO (V_LIGA: 1 = Desligado). Padrao de todo mundo. */
   0,                /* meu perfil publico: acao */
   0,                /* glass contour: On (aesthetic, never automatic) */
@@ -228,7 +228,7 @@
   0, /* rest screen style: Vitrine */
   0, /* showcase titles: Catalogo */
   0, /* clock format: 24 horas */
-  0, 0, /* automatic source size range: max and min, Sem limite */
+  6, 0, /* automatic source size range: max as on the owner's TV, min Sem limite */
   0, /* support the project (Sobre e ajuda): action */
   0, /* forced subtitle when the audio is in your language (#287): Ligado (V_LIGA: 0 = Ligado) */
   0, /* content rating in the player: Ligado (V_LIGA: 0) */
@@ -347,7 +347,7 @@
   1, /* kids profile: Desligado (V_LIGA: 1); the state lives in perfilinfantil.c */
   0, /* Trakt comments on the pause panel: On (V_LIGA 0) */
   0, /* ratings on the pause panel: On (V_LIGA 0) */
-  1, /* cast on the pause panel: Off (V_LIGA 1) */
+  0, /* cast on the pause panel: On (V_LIGA 0, owner's TV, 19 Dec 2026) */
   1, /* player format position: Original, the top corner (V_PLR_FORMATO_POS 1) */
   0, /* show the audio codec in the format row: On (V_LIGA 0) */
   0, /* gradient smoothing: Automatic */
@@ -358,4 +358,5 @@
   0, /* Nuvio Clean Legacy: opening sound: Shimmer */
   1, /* Nuvio Clean Legacy: folder names on collection cards: Off (V_LIGA 1) */
   1, /* Nuvio Clean Legacy: mute swear words on adults' profiles: Off (V_LIGA 1); children always mute */
-  1, /* Nuvio Clean Legacy: AI on this TV (Android only): Off (V_LIGA 1) */
+  1, /* Nuvio Clean Legacy: AI on this TV (Android only): Off (0 On, 1 Off, 2 Editor mode) */
+  0, /* Nuvio Clean Legacy: editor key: action (the key lives in editorclean.txt) */

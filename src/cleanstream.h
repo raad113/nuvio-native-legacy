@@ -101,6 +101,11 @@ void cleanstream_definir_prova(const char *passe, const char *aparelho);
 // As linhas de cabecalho para `url` (0, 1 ou 2; d1 = aparelho, d2 = passe). Valor com quebra de
 // linha nao vale.
 int  cleanstream_cabecalhos(const char *url, char *d1, size_t n1, char *d2, size_t n2);
+// The editor key: sent as X-CleanStream-Editor only to the skip server (letters, digits, - and _
+// only; anything else = no key). cleanstream_editor() = 1 when one is set. Never logged.
+void cleanstream_definir_editor(const char *chave);
+int  cleanstream_editor(void);
+int  cleanstream_cabecalho_editor(const char *url, char *d, size_t n);
 // O endereco do servidor (do build); "" sem servidor. Nunca para o registro.
 const char *cleanstream_base(void);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.

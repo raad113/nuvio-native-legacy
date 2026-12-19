@@ -162,3 +162,15 @@ int clean_mudo_ativo(const CleanItem *v, int n, long pos_ms, double escala) {
   }
   return 0;
 }
+
+int clean_ia_marca(const char *tipo, const char **categoria, const char **severidade) {
+  const char *c = NULL, *v = NULL;
+  if (!tipo) return 0;
+  if (!strcmp(tipo, "kissing")) { c = "sex"; v = "low"; }
+  else if (!strcmp(tipo, "nudity")) { c = "nudity"; v = "medium"; }
+  else if (!strcmp(tipo, "sex")) { c = "sex"; v = "high"; }
+  else return 0;
+  if (categoria) *categoria = c;
+  if (severidade) *severidade = v;
+  return 1;
+}

@@ -607,6 +607,22 @@ static void prova_so_no_servidor(void) {
   cleanstream_definir_prova("", "");
 }
 
+// The editor key goes only to the skip server, and a key with odd characters is refused
+static void editor_so_no_servidor(void) {
+  char a[200];
+  assert(!cleanstream_editor());
+  assert(cleanstream_cabecalho_editor("https://srv.example/api/contribute/tt1", a, sizeof a) == 0 && !a[0]);
+  cleanstream_definir_editor("ed_KEY-123");
+  assert(cleanstream_editor());
+  assert(cleanstream_cabecalho_editor("https://srv.example/api/contribute/tt1", a, sizeof a) == 1);
+  assert(!strcmp(a, "X-CleanStream-Editor: ed_KEY-123"));
+  assert(cleanstream_cabecalho_editor("https://srv.example.evil.com/api", a, sizeof a) == 0 && !a[0]);
+  assert(cleanstream_cabecalho_editor("https://opensubtitles-v3.strem.io/x", a, sizeof a) == 0);
+  cleanstream_definir_editor("x\r\nEvil: 1");
+  assert(!cleanstream_editor());
+  cleanstream_definir_editor("");
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -620,7 +636,7 @@ int main(void) {
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
   ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
   marca_json(); marca_envia(); marca_titulo_novo(); marca_sem_titulo_valido(); marca_recusada();
-  ia_dicas_json(); ia_dicas_envia(); prova_so_no_servidor();
-  printf("ok: cleanstream (30 tests)\n");
+  ia_dicas_json(); ia_dicas_envia(); prova_so_no_servidor(); editor_so_no_servidor();
+  printf("ok: cleanstream (31 tests)\n");
   return 0;
 }

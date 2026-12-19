@@ -141,11 +141,20 @@ static void ia_desta_tv(void) {
   assert(clean_coberta(v, 2, 205000, 0, NULL, &fim) == 1);       // adults: covered
 }
 
+// Editor mode: an AI kind becomes the mark the app sends (kissing = sex/low, as Nuvio Clean)
+static void ia_marca_do_editor(void) {
+  const char *c = NULL, *v = NULL;
+  assert(clean_ia_marca("kissing", &c, &v) && !strcmp(c, "sex") && !strcmp(v, "low"));
+  assert(clean_ia_marca("nudity", &c, &v) && !strcmp(c, "nudity") && !strcmp(v, "medium"));
+  assert(clean_ia_marca("sex", &c, &v) && !strcmp(c, "sex") && !strcmp(v, "high"));
+  assert(!clean_ia_marca("violence", &c, &v) && !clean_ia_marca(NULL, &c, &v));
+}
+
 int main(void) {
-  impressao_digital();
+  impressao_digital(); ia_marca_do_editor();
   ia_ler(); ia_adulto_cobre(); ia_crianca(); ia_sob_cena(); ia_meio(); ia_dispensada(); ia_desta_tv();
   extrai_skips_e_pending(); json_ruim(); margem(); encadeia(); fim_do_filme();
   infantil_e_adulto(); mudo(); escala_quadros();
-  printf("ok: cleanregras (16 tests)\n");
+  printf("ok: cleanregras (17 tests)\n");
   return 0;
 }

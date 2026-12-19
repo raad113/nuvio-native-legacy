@@ -21,6 +21,10 @@ typedef struct {
   long srv_ini, srv_fim;   // os tempos do servidor (ficam depois do posicionamento)
 } CleanItem;
 
+// Editor mode: the category and severity a mark gets for an AI kind (kissing = sex/low,
+// nudity = nudity/medium, sex = sex/high). 0 for any other kind.
+int clean_ia_marca(const char *tipo, const char **categoria, const char **severidade);
+
 // Margens do Nuvio Clean: ativa de inicio - 1 s ate fim + 1 s - 0,3 s; o pulo cai em fim + 1 s + 50 ms.
 #define CLEAN_MARGEM_MS 1000L
 #define CLEAN_MARGEM_FIM_MS 300L

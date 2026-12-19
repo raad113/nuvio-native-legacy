@@ -61,6 +61,37 @@ void cleanstream_definir_prova(const char *passe, const char *aparelho) {
   pthread_mutex_unlock(&trava);
 }
 const char *cleanstream_base(void) { return base; }
+// The editor key (Settings > Nuvio Clean > Editor key): marks, votes and "not a scene" answers
+// count for everyone at once. Only to the skip server; never logged.
+static char editorChave[120];
+static int editorValida(const char *k) {
+  if (!k) return 0;
+  for (; *k; k++) if (!((*k >= 'a' && *k <= 'z') || (*k >= 'A' && *k <= 'Z') || (*k >= '0' && *k <= '9') || *k == '-' || *k == '_')) return 0;
+  return 1;
+}
+void cleanstream_definir_editor(const char *chave) {
+  pthread_mutex_lock(&trava);
+  snprintf(editorChave, sizeof editorChave, "%s", chave && editorValida(chave) ? chave : "");
+  pthread_mutex_unlock(&trava);
+}
+int cleanstream_editor(void) {
+  int v;
+  pthread_mutex_lock(&trava); v = editorChave[0] != 0; pthread_mutex_unlock(&trava);
+  return v;
+}
+static int doServidorBase(const char *url) {
+  size_t lb = strlen(base);
+  while (lb && base[lb - 1] == '/') lb--;
+  return lb && url && !strncmp(url, base, lb) && (url[lb] == '/' || url[lb] == 0 || url[lb] == '?');
+}
+int cleanstream_cabecalho_editor(const char *url, char *d, size_t n) {
+  int r = 0;
+  if (d && n) d[0] = 0;
+  pthread_mutex_lock(&trava);
+  if (d && n && editorChave[0] && doServidorBase(url)) { snprintf(d, n, "X-CleanStream-Editor: %s", editorChave); r = 1; }
+  pthread_mutex_unlock(&trava);
+  return r;
+}
 int cleanstream_cabecalhos(const char *url, char *d1, size_t n1, char *d2, size_t n2) {
   int n = 0;
   if (d1 && n1) d1[0] = 0;
@@ -126,8 +157,9 @@ static int ligadoCache = -1;
 static int buscarPadrao(const char *url, char **corpo, int *status) {
   RedePedido q; RedeResposta r; int ok;
   memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
-  char c1[300], c2[700]; const char *cab[3] = { NULL, NULL, NULL }; int nc = 0;
+  char c1[300], c2[700], c3[160]; const char *cab[4] = { NULL, NULL, NULL, NULL }; int nc = 0;
   if (cleanstream_cabecalhos(url, c1, sizeof c1, c2, sizeof c2) > 0) { if (c1[0]) cab[nc++] = c1; if (c2[0]) cab[nc++] = c2; }
+  if (cleanstream_cabecalho_editor(url, c3, sizeof c3)) cab[nc++] = c3;
   q.url = url; q.seguir = 1; q.prazo_ms = 12000; if (nc) q.cabecalhos = cab;
   ok = rede_pedir(&q, &r);
   *status = ok ? r.status : 0; *corpo = NULL;
@@ -693,8 +725,9 @@ void cleanstream_ingles_url(const char *url) {
 // === "Nao e cena" numa cena da IA de outras TVs ==============================================
 #ifndef NV_CLEANSTREAM_TESTE
 static int enviarPadrao(const char *url, const char *corpo, char **resposta) {
-  char c1[300], c2[700]; const char *cab[4] = { "Content-Type: application/json", NULL, NULL, NULL }; int nc = 1;
+  char c1[300], c2[700], c3[160]; const char *cab[5] = { "Content-Type: application/json", NULL, NULL, NULL, NULL }; int nc = 1;
   if (cleanstream_cabecalhos(url, c1, sizeof c1, c2, sizeof c2) > 0) { if (c1[0]) cab[nc++] = c1; if (c2[0]) cab[nc++] = c2; }
+  if (cleanstream_cabecalho_editor(url, c3, sizeof c3)) cab[nc++] = c3;
   RedePedido q; RedeResposta r; memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
   q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 15000; q.seguir = 1;
   int ok = rede_pedir(&q, &r), st = ok ? r.status : 0;
