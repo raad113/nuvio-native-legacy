@@ -12,7 +12,7 @@
 #include "cleanstream.h"
 
 enum { IATV_DESLIGADA, IATV_BAIXANDO, IATV_COMECANDO, IATV_VENDO, IATV_TROPECOU,
-       IATV_SEM_IMAGEM, IATV_FECHOU, IATV_BAIXA_FALHOU, IATV_NAO_RODA };
+       IATV_SEM_IMAGEM, IATV_FECHOU, IATV_BAIXA_FALHOU, IATV_NAO_RODA, IATV_ADIANTE };
 
 #define IATV_COBRIR_MAX 16
 #define IATV_CENAS_MAX 64
@@ -20,6 +20,7 @@ enum { IATV_DESLIGADA, IATV_BAIXANDO, IATV_COMECANDO, IATV_VENDO, IATV_TROPECOU,
 typedef struct { long ini_ms, fim_ms; char tipo[12]; float pico; int fotos; } IaTvCena;
 typedef struct {
   int estado, progresso;
+  int adiante_s;   // lendo a frente: quantos segundos a frente da tela
   int nc, ns;
   IaTvCena cobrir[IATV_COBRIR_MAX];
   IaTvCena cenas[IATV_CENAS_MAX];

@@ -2520,6 +2520,7 @@
   { "IA: começando", "AI: starting" },
   { "IA: desligada neste filme", "AI: off for this film" },
   { "IA: indisponível nesta cópia (a imagem não pode ser lida)", "AI: not available on this copy (the picture can't be read)" },
+  { "IA: lendo à frente · %d s à frente", "AI: reading ahead · %d s ahead" },
   { "IA: não roda nesta TV", "AI: can't run on this TV" },
   { "IA: pausada neste filme (ele estava travando)", "AI: paused for this film (it was stuttering)" },
   { "IA: vendo · %d cenas achadas", "AI: watching · %d scenes found" },

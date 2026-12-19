@@ -2521,6 +2521,7 @@
   T("IA: começando", "الذكاء الاصطناعي: يبدأ"),
   T("IA: desligada neste filme", "الذكاء الاصطناعي: متوقف لهذا الفيلم"),
   T("IA: indisponível nesta cópia (a imagem não pode ser lida)", "الذكاء الاصطناعي: غير متاح لهذه النسخة (لا يمكن قراءة الصورة)"),
+  T("IA: lendo à frente · %d s à frente", "الذكاء الاصطناعي: يقرأ مسبقاً · %d ثانية للأمام"),
   T("IA: não roda nesta TV", "الذكاء الاصطناعي: لا يعمل على هذا التلفاز"),
   T("IA: pausada neste filme (ele estava travando)", "الذكاء الاصطناعي: متوقف لهذا الفيلم (كان يتقطع)"),
   T("IA: vendo · %d cenas achadas", "الذكاء الاصطناعي: يراقب · %d مشاهد"),

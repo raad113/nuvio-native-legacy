@@ -2520,6 +2520,7 @@
   T("IA: começando", ""),
   T("IA: desligada neste filme", ""),
   T("IA: indisponível nesta cópia (a imagem não pode ser lida)", ""),
+  T("IA: lendo à frente · %d s à frente", ""),
   T("IA: não roda nesta TV", ""),
   T("IA: pausada neste filme (ele estava travando)", ""),
   T("IA: vendo · %d cenas achadas", ""),

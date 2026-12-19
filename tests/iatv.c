@@ -61,8 +61,16 @@ static void cache_com_ia(void) {
   assert(iatv_cache_mb(512, 1, 1) == 0);
 }
 
+// Reading ahead: state 9 with the seconds ahead
+static void lendo_a_frente(void) {
+  IaTvEstado e; int num = 0;
+  assert(iatv_ler("{\"e\":9,\"p\":-1,\"c\":[],\"s\":[],\"f\":45,\"r\":\"\"}", &e) == 0);
+  assert(e.estado == IATV_ADIANTE && e.adiante_s == 45);
+  assert(!strcmp(iatv_linha_fmt(&e, &num), "IA: lendo à frente · %d s à frente") && num == 45);
+}
+
 int main(void) {
-  le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram(); cache_com_ia();
-  printf("ok: iatv (5 tests)\n");
+  le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram(); cache_com_ia(); lendo_a_frente();
+  printf("ok: iatv (6 tests)\n");
   return 0;
 }

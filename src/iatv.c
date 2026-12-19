@@ -32,6 +32,7 @@ int iatv_ler(const char *json, IaTvEstado *e) {
   if (!s || *s != '{') return -1;
   e->estado = (int)js_num(json, NULL, "e", 0);
   e->progresso = (int)js_num(json, NULL, "p", -1);
+  e->adiante_s = (int)js_num(json, NULL, "f", 0);
   e->nc = lerLista(json, "c", e->cobrir, IATV_COBRIR_MAX, 0);
   e->ns = lerLista(json, "s", e->cenas, IATV_CENAS_MAX, 1);
   js_texto(json, NULL, "r", e->relato, sizeof e->relato);
@@ -55,6 +56,7 @@ const char *iatv_linha_fmt(const IaTvEstado *e, int *num) {
   if (!e) return NULL;
   switch (e->estado) {
     case IATV_VENDO: if (num) *num = e->ns; return "IA: vendo · %d cenas achadas";
+    case IATV_ADIANTE: if (num) *num = e->adiante_s; return "IA: lendo à frente · %d s à frente";
     case IATV_BAIXANDO: if (num) *num = e->progresso < 0 ? 0 : e->progresso; return "IA: baixando %d %%";
     case IATV_COMECANDO: return "IA: começando";
     case IATV_TROPECOU: return "IA: pausada neste filme (ele estava travando)";
