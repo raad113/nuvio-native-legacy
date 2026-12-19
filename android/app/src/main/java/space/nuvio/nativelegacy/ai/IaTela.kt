@@ -21,6 +21,7 @@ import space.nuvio.nativelegacy.ai.regras.AiSceneKind
 import space.nuvio.nativelegacy.ai.regras.Ajudantes
 import space.nuvio.nativelegacy.ai.regras.Lembradas
 import space.nuvio.nativelegacy.ai.regras.RegrasCena
+import space.nuvio.nativelegacy.ai.regras.RegrasLeitura
 import space.nuvio.nativelegacy.ai.regras.Tropeco
 import java.io.File
 import java.lang.ref.WeakReference
@@ -61,6 +62,7 @@ object IaTela {
     const val E_FECHOU = 6
     const val E_BAIXA_FALHOU = 7
     const val E_NAO_RODA = 8
+    const val E_ADIANTE = 9
 
     private val principal = Handler(Looper.getMainLooper())
 
@@ -92,6 +94,9 @@ object IaTela {
     @Volatile private var nLembradas = 0
     @Volatile private var msTotal = 0L
     @Volatile private var relato = ""
+    // Lendo a frente no cache do player (LeitorCache): a cobertura usa as regras do cache
+    @Volatile private var adiante = false
+    @Volatile private var frenteS = 0
 
     /** Do tique do NvPlayer (fio principal). */
     @JvmStatic fun tique(pos: Long, tocandoAgora: Boolean, quadrosPerdidos: Long, superficie: SurfaceView?, buffer: Long) {
@@ -141,12 +146,14 @@ object IaTela {
         o.put("p", ModelosIa.progresso)
         synchronized(trava) {
             val c = JSONArray()
-            if (estado != E_DESLIGADA) for (t in RegrasCena.cobertura(frames, cenas, fora)) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id))
+            val trechos = if (adiante) RegrasCena.coberturaAdiante(frames, cenas, fora) else RegrasCena.cobertura(frames, cenas, fora)
+            if (estado != E_DESLIGADA) for (t in trechos) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id))
             o.put("c", c)
             val s = JSONArray()
             for (x in RegrasCena.partilhaveis(cenas, fora).take(64)) s.put(JSONObject().put("a", x.startMs).put("b", x.endMs).put("k", x.kind.id).put("m", x.peak.toDouble().takeIf { it.isFinite() } ?: 0.0).put("f", x.pictures))
             o.put("s", s)
         }
+        o.put("f", frenteS)
         o.put("r", relato)
         return o.toString()
     }
@@ -165,6 +172,10 @@ object IaTela {
         }
         if (!vale()) return
         carregar(c)
+        // Primeiro a frente, no cache do player; sem ele (ou desistindo), pela tela como antes
+        val porque = lerAdiante(c, minha)
+        if (porque == PARAR || !vale()) return
+        if (porque != null) { relato = "reading ahead off: $porque"; Log.i(TAG, "[ia] $relato") }
         synchronized(trava) { if (vale()) estado = E_VENDO else return }
         val tropeco = Tropeco()
         var copiaFalhas = 0
@@ -252,6 +263,107 @@ object IaTela {
             } finally {
                 bmp.recycle()
             }
+        }
+    }
+
+    private enum class Fim { OK, PRETA, COR, MODELO, NULO }
+    private const val PARAR = "\u0000stop"
+
+    /**
+     * O trabalho de uma imagem, pela tela ou lida a frente: quase preta conta como limpa sem avaliar;
+     * cor estranha (verde/roxo) nao conta; senao clareia, avalia e confere o corpo. [aoMarcar] quando
+     * a imagem (ou o quadrado do meio) passa do limite de algum tipo.
+     */
+    private fun processar(c: Context, minha: Int, pos: Long, bmp: Bitmap, aoMarcar: () -> Unit): Fim {
+        val px = IntArray(bmp.width * bmp.height)
+        bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+        val alto = Ajudantes.alto(px)
+        if (alto in 0 until Ajudantes.PRETO) {
+            nPretas++
+            adicionar(minha, pos, AiSceneKind.entries.associateWith { 0f })
+            return Fim.PRETA
+        }
+        var r = 0L; var g = 0L; var b = 0L
+        for (p in px) { r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
+        val n = px.size.coerceAtLeast(1)
+        if (Ajudantes.corEstranha((r / n).toInt(), (g / n).toInt(), (b / n).toInt())) return Fim.COR
+        val claro = clarear(bmp, Ajudantes.ganho(alto))
+        if (claro !== bmp) nClareadas++
+        try {
+            val notas = avaliar(c, claro) { meio ->
+                if (RegrasCena.THRESHOLDS.any { (k, t) -> (meio[k] ?: 0f) >= t }) { adicionar(minha, pos, meio); aoMarcar() }
+            } ?: return if (ModeloCena.falhou || NudeNet.falhou) Fim.MODELO else Fim.NULO
+            nFotos++
+            adicionar(minha, pos, notas)
+            if (RegrasCena.THRESHOLDS.any { (k, t) -> (notas[k] ?: 0f) >= t }) aoMarcar()
+            return Fim.OK
+        } finally {
+            if (claro !== bmp) claro.recycle()
+        }
+    }
+
+    /**
+     * Le o filme a frente da tela no cache do player (plano 2026-12-19-ai-look-ahead). Devolve por que
+     * parou para voltar a tela, [PARAR] quando a IA deve parar de vez, ou null quando o filme acabou.
+     */
+    private fun lerAdiante(c: Context, minha: Int): String? {
+        fun vale() = minha == geracao
+        val fonte = space.nuvio.nativelegacy.NvPlayer.fonteIa ?: return space.nuvio.nativelegacy.NvPlayer.porqueSemFonteIa.ifEmpty { "no disk cache" }
+        val leitor = LeitorCache(c, fonte)
+        try {
+            var aberto = false
+            for (t in 0 until 3) {
+                if (!vale()) return null
+                if (leitor.abrir(posMs)) { aberto = true; break }
+                Thread.sleep(5_000L)
+            }
+            if (!aberto) return "the film didn't open from the cache: ${leitor.motivo}"
+            if (!vale()) return null
+            adiante = true
+            estado = E_ADIANTE
+            Log.i(TAG, "[ia] reading ahead on (decoder ${leitor.decoder})")
+            relato = "reading ahead on (decoder ${leitor.decoder})"
+            val tropeco = Tropeco()
+            var cursor = posMs - RegrasLeitura.PASSO_MS
+            var falhas = 0; var lidas = 0; var msTot = 0L
+            var relatoEm = SystemClock.elapsedRealtime(); var salvoEm = relatoEm
+            while (vale()) {
+                val agora = SystemClock.elapsedRealtime()
+                if (agora - salvoEm > 60_000L) { salvoEm = agora; synchronized(trava) { salvar() } }
+                if (agora - relatoEm > 60_000L) { relatoEm = agora; relato = "reading ahead: ${linha()}" }
+                if (tropeco.notar(agora, perdidos)) return "the film was dropping pictures"
+                val tela = posMs
+                val volta = RegrasLeitura.recomecar(cursor, tela)
+                if (volta != cursor) cursor = volta - RegrasLeitura.PASSO_MS   // uma busca: le de novo a partir da tela
+                frenteS = ((cursor - tela) / 1000L).toInt().coerceAtLeast(0)
+                val prox = RegrasLeitura.proximo(cursor, tela, bufMs)
+                if (prox == null) { Thread.sleep(500L); continue }
+                val t0 = SystemClock.elapsedRealtime()
+                when (val r = leitor.quadro(prox)) {
+                    is LeitorCache.Resultado.Quadro -> {
+                        falhas = 0
+                        val fim = try { processar(c, minha, r.posMs, r.bmp) {} } finally { r.bmp.recycle() }
+                        if (fim == Fim.MODELO) {
+                            if (!vale()) return null
+                            val fechou = (ModeloCena.erro ?: NudeNet.erro).orEmpty().contains("closed")
+                            estado = if (fechou) E_FECHOU else E_NAO_RODA
+                            relato = "the AI can't run here: ${ModeloCena.erro ?: NudeNet.erro}"
+                            return PARAR
+                        }
+                        if (fim == Fim.OK) { val ms = SystemClock.elapsedRealtime() - t0; lidas++; msTot += ms; msTotal += ms }
+                        cursor = maxOf(prox, r.posMs)
+                    }
+                    is LeitorCache.Resultado.NaoGuardado -> { falhas++; Thread.sleep(1_000L) }
+                    is LeitorCache.Resultado.Repetido -> cursor = prox
+                    is LeitorCache.Resultado.Falhou -> { falhas++; cursor = prox; leitor.motivo?.let { relato = "reading ahead: $it" } }
+                }
+                RegrasLeitura.desistir(falhas, if (lidas > 0) msTot / lidas else 0L, lidas)?.let { return it }
+            }
+            return null
+        } finally {
+            adiante = false
+            frenteS = 0
+            leitor.soltar()
         }
     }
 
