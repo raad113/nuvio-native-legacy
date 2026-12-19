@@ -590,6 +590,23 @@ static void ia_dicas_envia(void) {
   postStatus = 200;
 }
 
+// The genuine-app pass goes only to the skip server, never to other sites (OpenSubtitles...)
+static void prova_so_no_servidor(void) {
+  char a[300], b[300];
+  cleanstream_definir_prova("pass123", "dev-1");
+  assert(cleanstream_cabecalhos("https://srv.example/api/skips/tt1", a, sizeof a, b, sizeof b) == 2);
+  assert(!strcmp(a, "X-CleanStream-Device: dev-1") && !strcmp(b, "X-CleanStream-Token: pass123"));
+  assert(cleanstream_cabecalhos("https://opensubtitles-v3.strem.io/subtitles/movie/tt1.json", a, sizeof a, b, sizeof b) == 0);
+  assert(cleanstream_cabecalhos("https://srv.example.evil.com/api", a, sizeof a, b, sizeof b) == 0);
+  // No pass yet: only the device id
+  cleanstream_definir_prova("", "dev-1");
+  assert(cleanstream_cabecalhos("https://srv.example/api/hints/tt1", a, sizeof a, b, sizeof b) == 1 && !strcmp(a, "X-CleanStream-Device: dev-1"));
+  // A value with a line break is refused (no header injection)
+  cleanstream_definir_prova("x\r\nEvil: 1", "dev-1");
+  assert(cleanstream_cabecalhos("https://srv.example/api", a, sizeof a, b, sizeof b) == 1);
+  cleanstream_definir_prova("", "");
+}
+
 int main(void) {
   snprintf(dir, sizeof dir, "%s/nuvio-cleanstream-XXXXXX", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
   assert(mkdtemp(dir));
@@ -603,7 +620,7 @@ int main(void) {
   mudos_ingleses(); cena_pelo_dialogo(); ingles_titulo_velho(); sem_falas_desta_copia(); sem_lista_ainda_silencia();
   ia_posicionadas(); ia_sem_lugar(); ia_errada_uma_vez(); ia_errada_titulo_novo(); muitas_refs_ia();
   marca_json(); marca_envia(); marca_titulo_novo(); marca_sem_titulo_valido(); marca_recusada();
-  ia_dicas_json(); ia_dicas_envia();
-  printf("ok: cleanstream (29 tests)\n");
+  ia_dicas_json(); ia_dicas_envia(); prova_so_no_servidor();
+  printf("ok: cleanstream (30 tests)\n");
   return 0;
 }

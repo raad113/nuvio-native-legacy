@@ -94,6 +94,15 @@ int  clean_ia_dicas_json(char *dst, size_t n, const CleanIaDica *v, int nv, cons
                          const char *fonte, long dur_ms);
 // Manda as dicas do titulo atual num fio (com as falas desta copia guardadas por cleanstream_local).
 void cleanstream_ia_dicas(const CleanIaDica *v, int n);
+// --- O app verdadeiro (ProvaAparelho.kt no Android) ---
+// O passe e o id desta instalacao; vao como X-CleanStream-Token / X-CleanStream-Device SO nos
+// pedidos ao servidor de pulos (nunca a outro site). "" = nenhum.
+void cleanstream_definir_prova(const char *passe, const char *aparelho);
+// As linhas de cabecalho para `url` (0, 1 ou 2; d1 = aparelho, d2 = passe). Valor com quebra de
+// linha nao vale.
+int  cleanstream_cabecalhos(const char *url, char *d1, size_t n1, char *d2, size_t n2);
+// O endereco do servidor (do build); "" sem servidor. Nunca para o registro.
+const char *cleanstream_base(void);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 

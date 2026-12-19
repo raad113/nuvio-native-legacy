@@ -76,7 +76,7 @@ static jmethodID mTitulo, mDescartar, mMorno, mQuadro;
 // #202 (opcional, como os de cima): velocidade(centesimos). Casca sem ele =
 // sem a linha da velocidade.
 static jmethodID mVelocidade;
-static jmethodID mIaLigar, mIaEstado, mIaNaoCena;   // Nuvio Clean Legacy: a IA na TV (ai/IaTela.kt)
+static jmethodID mIaLigar, mIaEstado, mIaNaoCena, mProvaIniciar, mProvaCabecalho;   // Nuvio Clean Legacy: a IA na TV (ai/IaTela.kt)
 
 static int resolverMetodos(JNIEnv *env) {
   mAbrir    = (*env)->GetStaticMethodID(env, gCls, "abrir", "(Ljava/lang/String;Ljava/lang/String;)V");
@@ -122,6 +122,10 @@ static int resolverMetodos(JNIEnv *env) {
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaEstado = NULL; }
   mIaNaoCena = (*env)->GetStaticMethodID(env, gCls, "iaNaoCena", "(J)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaNaoCena = NULL; }
+  mProvaIniciar = (*env)->GetStaticMethodID(env, gCls, "provaIniciar", "(Ljava/lang/String;)V");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mProvaIniciar = NULL; }
+  mProvaCabecalho = (*env)->GetStaticMethodID(env, gCls, "provaCabecalho", "()Ljava/lang/String;");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mProvaCabecalho = NULL; }
   mPreparar = (*env)->GetStaticMethodID(env, gCls, "preparar", "(Ljava/lang/String;Ljava/lang/String;IIIIILjava/lang/String;I)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mPreparar = NULL; }
   mPrepararProximo = (*env)->GetStaticMethodID(env, gCls, "prepararProximo", "(Ljava/lang/String;Ljava/lang/String;IIIIILjava/lang/String;I)V");
@@ -986,6 +990,39 @@ int iatv_estado_cru(char *dst, size_t n) {
   (*env)->DeleteLocalRef(env, js);
   fimChamada(env);
   return (int)k;
+}
+void iatv_prova_iniciar(const char *base) {
+  JNIEnv *env = ambiente();
+  if (!env || !mProvaIniciar || !base || !base[0]) return;
+  jstring b = paraJString(env, base);
+  if (!b) { fimChamada(env); return; }
+  (*env)->CallStaticVoidMethod(env, gCls, mProvaIniciar, b);
+  (*env)->DeleteLocalRef(env, b);
+  fimChamada(env);
+}
+int iatv_prova(char *p, size_t np, char *a, size_t na, char *e, size_t ne) {
+  if (p && np) p[0] = 0;
+  if (a && na) a[0] = 0;
+  if (e && ne) e[0] = 0;
+  JNIEnv *env = ambiente();
+  if (!env || !mProvaCabecalho) return 0;
+  jstring js = (jstring)(*env)->CallStaticObjectMethod(env, gCls, mProvaCabecalho);
+  if ((*env)->ExceptionCheck(env) || !js) { fimChamada(env); return 0; }
+  const char *u = (*env)->GetStringUTFChars(env, js, NULL);
+  int ok = 0;
+  if (u) {
+    const char *n1 = strchr(u, '\n'), *n2 = n1 ? strchr(n1 + 1, '\n') : NULL;
+    if (n1 && n2) {
+      if (p && np) snprintf(p, np, "%.*s", (int)(n1 - u), u);
+      if (a && na) snprintf(a, na, "%.*s", (int)(n2 - n1 - 1), n1 + 1);
+      if (e && ne) snprintf(e, ne, "%s", n2 + 1);
+      ok = n2 > n1 + 1;
+    }
+    (*env)->ReleaseStringUTFChars(env, js, u);
+  }
+  (*env)->DeleteLocalRef(env, js);
+  fimChamada(env);
+  return ok;
 }
 void iatv_nao_cena(long ini_ms) {
   JNIEnv *env = ambiente();

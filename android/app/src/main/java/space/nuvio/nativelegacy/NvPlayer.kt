@@ -141,6 +141,17 @@ object NvPlayer {
     }
     @JvmStatic fun iaEstado(): String = space.nuvio.nativelegacy.ai.IaTela.estadoJson()
     @JvmStatic fun iaNaoCena(iniMs: Long) { space.nuvio.nativelegacy.ai.IaTela.naoCena(iniMs) }
+    // O app verdadeiro (ai/ProvaAparelho.kt): o C passa o endereco do servidor (do build) e le
+    // "passe\nid desta instalacao\nestado" para os cabecalhos dos pedidos ao servidor.
+    @JvmStatic fun provaIniciar(base: String) {
+        val c = activity?.applicationContext ?: return
+        space.nuvio.nativelegacy.ai.ProvaAparelho.garantirEmFundo(c, base)
+    }
+    @JvmStatic fun provaCabecalho(): String {
+        val c = activity?.applicationContext ?: return ""
+        val p = space.nuvio.nativelegacy.ai.ProvaAparelho
+        return p.passe(c) + "\n" + p.aparelho(c) + "\n" + p.estado(c)
+    }
     private var urlAtual = ""
     private var cabAtual = ""
     private var abriuEm = 0L

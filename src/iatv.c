@@ -87,4 +87,11 @@ int iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca) 
 void iatv_ligar(int ligar, const char *chave) { (void)ligar; (void)chave; }
 int  iatv_estado_cru(char *dst, size_t n) { if (dst && n) dst[0] = 0; return 0; }
 void iatv_nao_cena(long ini_ms) { (void)ini_ms; }
+void iatv_prova_iniciar(const char *base) { (void)base; }
+int  iatv_prova(char *p, size_t np, char *a, size_t na, char *e, size_t ne) {
+  if (p && np) p[0] = 0;
+  if (a && na) a[0] = 0;
+  if (e && ne) e[0] = 0;
+  return 0;
+}
 #endif

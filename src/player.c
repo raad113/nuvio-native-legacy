@@ -6031,6 +6031,14 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
   cleanAlinhadoVisto = cleanNotou = cleanDurEnviada = 0;
   cleanUrlVista = 0;   // a chave da copia sai quando a fonte comecar (cleanLeituraPasso)
+  // O app verdadeiro (Android): pede o passe uma vez por execucao e usa o mais novo a cada titulo
+  { static int provaPedida; static char provaVista[200];
+    if (!provaPedida && cleanstream_base()[0]) { provaPedida = 1; iatv_prova_iniciar(cleanstream_base()); }
+    char ps[600], ap[80], es[200];
+    if (iatv_prova(ps, sizeof ps, ap, sizeof ap, es, sizeof es)) {
+      cleanstream_definir_prova(ps, ap);
+      if (strcmp(es, provaVista)) { snprintf(provaVista, sizeof provaVista, "%s", es); printf("[nuvioclean] genuine app: %s\n", es); fflush(stdout); }
+    } }
   if (cleanstream_ligado()) { cleanstream_pedir(imdb, t, e); cleanstream_mudos_ligado(cleanMudoEfetivo()); }
   else cleanstream_desligar();
 }

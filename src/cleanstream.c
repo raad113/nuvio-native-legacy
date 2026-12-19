@@ -51,6 +51,31 @@ static char tituloAtual[64];
 static char urlAtual[1024], nomeAtual[64];   // o pedido da lista do titulo atual (recarregar depois de uma marca)
 static int marcaResultado;
 static char base[512] = NV_CLEANSTREAM_URL;
+// O app verdadeiro: passe e id desta instalacao (so para o servidor de pulos)
+static char provaPasse[600], provaAparelho[80];
+static int semQuebra(const char *s) { for (; s && *s; s++) if (*s == '\r' || *s == '\n') return 0; return 1; }
+void cleanstream_definir_prova(const char *passe, const char *aparelho) {
+  pthread_mutex_lock(&trava);
+  snprintf(provaPasse, sizeof provaPasse, "%s", passe && semQuebra(passe) ? passe : "");
+  snprintf(provaAparelho, sizeof provaAparelho, "%s", aparelho && semQuebra(aparelho) ? aparelho : "");
+  pthread_mutex_unlock(&trava);
+}
+const char *cleanstream_base(void) { return base; }
+int cleanstream_cabecalhos(const char *url, char *d1, size_t n1, char *d2, size_t n2) {
+  int n = 0;
+  if (d1 && n1) d1[0] = 0;
+  if (d2 && n2) d2[0] = 0;
+  pthread_mutex_lock(&trava);
+  size_t lb = strlen(base);
+  while (lb && base[lb - 1] == '/') lb--;
+  // Exatamente o servidor: o endereco e depois "/" (um host que so comeca igual nao vale)
+  int doServidor = lb && url && !strncmp(url, base, lb) && (url[lb] == '/' || url[lb] == 0 || url[lb] == '?');
+  if (doServidor && provaAparelho[0] && d1) { snprintf(d1, n1, "X-CleanStream-Device: %s", provaAparelho); n++; }
+  if (doServidor && provaPasse[0] && d2) { snprintf(d2, n2, "X-CleanStream-Token: %s", provaPasse); n++; }
+  pthread_mutex_unlock(&trava);
+  return n;
+}
+
 // Stage 2b: as ancoras da lista, a legenda inglesa (com contagem de uso: a rodada a segura) e os
 // mudos dela nesta copia
 #define CLEAN_ANC_MAX 2000
@@ -101,7 +126,9 @@ static int ligadoCache = -1;
 static int buscarPadrao(const char *url, char **corpo, int *status) {
   RedePedido q; RedeResposta r; int ok;
   memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
-  q.url = url; q.seguir = 1; q.prazo_ms = 12000;
+  char c1[300], c2[700]; const char *cab[3] = { NULL, NULL, NULL }; int nc = 0;
+  if (cleanstream_cabecalhos(url, c1, sizeof c1, c2, sizeof c2) > 0) { if (c1[0]) cab[nc++] = c1; if (c2[0]) cab[nc++] = c2; }
+  q.url = url; q.seguir = 1; q.prazo_ms = 12000; if (nc) q.cabecalhos = cab;
   ok = rede_pedir(&q, &r);
   *status = ok ? r.status : 0; *corpo = NULL;
   if (ok && r.status >= 200 && r.status <= 299 && r.corpo) { *corpo = r.corpo; r.corpo = NULL; }
@@ -666,7 +693,8 @@ void cleanstream_ingles_url(const char *url) {
 // === "Nao e cena" numa cena da IA de outras TVs ==============================================
 #ifndef NV_CLEANSTREAM_TESTE
 static int enviarPadrao(const char *url, const char *corpo, char **resposta) {
-  static const char *const cab[] = { "Content-Type: application/json", NULL };
+  char c1[300], c2[700]; const char *cab[4] = { "Content-Type: application/json", NULL, NULL, NULL }; int nc = 1;
+  if (cleanstream_cabecalhos(url, c1, sizeof c1, c2, sizeof c2) > 0) { if (c1[0]) cab[nc++] = c1; if (c2[0]) cab[nc++] = c2; }
   RedePedido q; RedeResposta r; memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
   q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 15000; q.seguir = 1;
   int ok = rede_pedir(&q, &r), st = ok ? r.status : 0;

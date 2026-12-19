@@ -40,4 +40,8 @@ int  iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca)
 void iatv_ligar(int ligar, const char *chave);
 int  iatv_estado_cru(char *dst, size_t n);   // bytes do JSON, 0 quando nao ha
 void iatv_nao_cena(long ini_ms);
+// O app verdadeiro (ProvaAparelho.kt): pede o passe em segundo plano (endereco do servidor do
+// build) e le o passe, o id desta instalacao e o estado ("proven" / "not proven: ..."). 1 com id.
+void iatv_prova_iniciar(const char *base);
+int  iatv_prova(char *passe, size_t np, char *aparelho, size_t na, char *estado, size_t ne);
 #endif
