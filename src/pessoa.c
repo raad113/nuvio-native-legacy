@@ -416,6 +416,7 @@ static void buscarPedido(const Pedido *pedido) {
         char job[32] = "", tipo[8] = "";
         js_texto(p, fim, "job", job, sizeof job);
         const char *papel = !strcmp(job, "Director") ? i18n("Diretor")
+                          : !strcmp(job, "Creator") ? i18n("Criador")   // quem criou uma serie
                           : (!strcmp(job, "Screenplay") || !strcmp(job, "Writer") || !strcmp(job, "Story")) ? i18n("Roteirista") : NULL;
         if (!papel) { p = js_prox(fim); continue; }
         long tmdb = (long)js_num(p, fim, "id", 0.0);
@@ -431,7 +432,7 @@ static void buscarPedido(const Pedido *pedido) {
           }
           p = js_prox(fim); continue;
         }
-        if (!strcmp(tipo, "tv") && strcmp(job, "Director")) { p = js_prox(fim); continue; }   // roteiro de episodio solto
+        if (!strcmp(tipo, "tv") && strcmp(job, "Director") && strcmp(job, "Creator")) { p = js_prox(fim); continue; }   // roteiro de episodio solto
         Credito *c = &ach[k];
         memset(c, 0, sizeof *c);
         char data[16] = "", caminho[128] = "";
