@@ -107,6 +107,10 @@ int video_registro_negado(void); /* video.h: motivo do trailer bloqueado */
 #include "socialvis.h"
 #include "anos.h"
 #include "detail.h"   /* partirMeta: o `meta` do catalogo e "ANO  ·  DURACAO" */
+#include "perfupd.h"
+#define PERF_STR2(x) #x
+#define PERF_STR(x) PERF_STR2(x)
+#define PERF_AQUI() perfupd_marca("home:" PERF_STR(__LINE__))
 
 #define MAX_ARTE   64
 // Era 32 para as 16 fileiras (CAT_FIL_MAX) do web neste runtime, mais o que a
@@ -3732,7 +3736,7 @@ static void heroAquecerVizinhos(Uint32 agora) {
 }
 
 static void home_atualizar_(float dt, Uint32 agora) {
-  curadoria_passo();   // a curadoria da fileira Herói, no seu tempo (curadoria.h)
+  curadoria_passo(); PERF_AQUI();  // a curadoria da fileira Herói, no seu tempo (curadoria.h)
 #ifdef NV_TOUCH_UI
   if (!telefoneui_ativo()) { toqueHomeLimpar(); toqueHeroCancelar(); }
 #endif
@@ -3763,7 +3767,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       foco.coluna = c;
       if (r < FOCUS_MAX_FILEIRAS) foco.colunaLembrada[r] = c;
     }
-  }
+  } PERF_AQUI();
   // Primeira batida da home viva: ancora o ocio do carrossel no "agora", nao
   // no zero do BSS (ver nota em heroUltTecla).
   if (!heroUltTecla) heroUltTecla = agora;
@@ -3797,7 +3801,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     // sem o carrossel ate sair e entrar de novo.
     if (homePainelFoi) heroAutoDesligado = 0;
     homePainelFoi = 0;
-  }
+  } PERF_AQUI();
 
   const int motionReduzido = ajustes_animacoes_reduzidas();
 #ifdef NV_TOUCH_UI
@@ -3819,7 +3823,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     // O menu contextual continua sendo o dono das acoes e da UI. A home so
     // dispara uma vez no limiar e consome o KEYUP seguinte.
     abrirMenuCartaz();
-  }
+  } PERF_AQUI();
 
   // O catalogo pode encolher entre duas respostas. Normalizar os indices do
   // carrossel evita que um estado stale caia no wrap de cat_item().
@@ -3848,7 +3852,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     }
     if (heroAnterior < 0 || heroAnterior >= total) heroAnterior = heroAtual;
     if (heroPendente < 0 || heroPendente >= total) heroPendente = heroAtual;
-  }
+  } PERF_AQUI();
 
   // O HERO SEGUE O FOCO. Pedido do dono, e e uma DIVERGENCIA DELIBERADA do app
   // web: medi duas vezes com o foco andando de verdade (o card mudou de "54
@@ -3989,8 +3993,8 @@ static void home_atualizar_(float dt, Uint32 agora) {
         }
       }
     }
-  }
-  }
+  } PERF_AQUI();
+  } PERF_AQUI();
   // Relogio da expansao. Zera a cada movimento; conta so com o foco parado.
   if (ajustes_expandir_poster() && !homeRetratoTelefone()) {
     if (foco.fileira != expFileira || foco.coluna != expColuna) {
@@ -4014,7 +4018,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
                    : anim_mola(expAbre, 1.0f, dt, NV_MOLA_TELA); }
   } else {
     expAbre = 0.0f; expFileira = expColuna = -1;
-  }
+  } PERF_AQUI();
 
   { int alvo = palcoFundoDestino();
     if (alvo != PALCO_ATUAL) palcoFundoItem = fileiraItemIndice(&fileiras[foco.fileira], foco.coluna);
@@ -4033,7 +4037,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
       palcoFundoInicio + (1.0f - palcoFundoInicio) * anim_saida(palcoFundoT);
     float k = motionReduzido ? 1.0f : dt * 1000.0f / NV_HERO_FADE_MS;
     palcoItemA = fminf(1.0f, palcoItemA + k);
-  }
+  } PERF_AQUI();
 
   if (heroSai > 0.0f) {
     heroSai -= dt * (1000.0f / NV_HERO_FADE_MS);
@@ -4041,12 +4045,12 @@ static void home_atualizar_(float dt, Uint32 agora) {
     heroEntra = motionReduzido ? 1.0f : 1.0f - heroSai;
   } else {
     heroEntra = 1.0f;
-  }
+  } PERF_AQUI();
   if (heroDesliza < 1.0f) {
     heroDesliza = motionReduzido ? 1.0f
                 : heroDesliza + dt * (1000.0f / NV_HERO_DESLIZA_MS);
     if (heroDesliza > 1.0f) heroDesliza = 1.0f;
-  }
+  } PERF_AQUI();
 
   // O passeio automatico do foco era so para ver o protótipo se mexendo sem
   // ninguem no controle. Com o app navegavel ele atrapalha: rouba o foco no
@@ -4094,7 +4098,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
         scrollX[r] = anim_mola2_reduzida(&velX[r], scrollX[r], alvo, dt,
                                        NV_MOLA2_SCROLL, motionReduzido);
     }
-  }
+  } PERF_AQUI();
 
   // A FILEIRA EM FOCO FICA SEMPRE NO MESMO Y, e as de cima SOMEM.
   //
@@ -4123,7 +4127,7 @@ static void home_atualizar_(float dt, Uint32 agora) {
     for (int i = 0; i < r && i < nFileiras; i++)
       alvoY += NV_LEGACY_ROW_HEAD_H + alturaTotalFil(i) + fileiraGap();
     if (layoutHome() == HOME_LAYOUT_DINAMICA) alvoY = dinRolagemCentrada(r, alvoY);
-  }
+  } PERF_AQUI();
   scrollY = homeScrollYPasso(alvoY, dt, motionReduzido);
   for (int r = 0; r < nFileiras && r < MAX_FIL; r++)
     (void)anim_borda_passo(&bordaFil[r], dt, motionReduzido);

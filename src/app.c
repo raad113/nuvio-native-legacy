@@ -19,6 +19,7 @@
 #include "teclado.h"
 #include "ponteiro.h"
 #include "app.h"
+#include "perfupd.h"
 #include "teclavoltar.h"
 #include "deeplink.h"
 #include "telefoneui.h"
@@ -4874,16 +4875,21 @@ static void recuperarErroFonte(void) {
 #else
 #define ETAPA_APP(n) ((void)0)
 #endif
+// Nuvio Clean Legacy: marcas de tempo do passo de atualizacao (perfupd.h): o [quadro] diz qual
+// trecho (app:<linha>, a linha da marca no fim do trecho) foi o mais lento
+#define PERF_STR2(x) #x
+#define PERF_STR(x) PERF_STR2(x)
+#define PERF_AQUI() perfupd_marca("app:" PERF_STR(__LINE__))
 void app_atualizar(float dt, Uint32 agora) {
   relogioFocoValidar();
-  ajustes_fontes_atualizar();
+  ajustes_fontes_atualizar(); PERF_AQUI();
   { static int morno = -1; int ligado = ajustes_retomada_morna();
     if (morno != ligado) { morno = ligado; cacheboost_backend_morno(ligado); }
-  }
+  } PERF_AQUI();
   if (player_aberto() || player_mini_ativo()) diagnostico_cancelar_vazao();
   // Login e escolha de perfil retornam cedo; a atividade da conta anterior
   // precisa sair antes deles, junto de qualquer modal/pedido ja enfileirado.
-  ilhacart_validar_identidade();
+  ilhacart_validar_identidade(); PERF_AQUI();
   // Animacoes reduzidas valem para TODA mola e rampa do app (anim.h), nao so
   // para as telas que lembravam de perguntar. Uma leitura por quadro.
   anim_politica_reduzida = ajustes_animacoes_reduzidas();
@@ -4891,25 +4897,25 @@ void app_atualizar(float dt, Uint32 agora) {
   // tambem uma leitura por quadro: fontepref.h.
   // "Preferir o mesmo grupo de fonte" governa as duas memorias: a escolha a
   // mao (o titulo inteiro, 180 dias) e a do automatico.
-  fontepref_configurar(ajustes_fonte_grupo(), 0, ajustes_fonte_grupo(), ajustes_fonte_grupo_sessoes());
+  fontepref_configurar(ajustes_fonte_grupo(), 0, ajustes_fonte_grupo(), ajustes_fonte_grupo_sessoes()); PERF_AQUI();
   // Pagina de registro na rede local (logrede.h): Ajustes > Sobre e ajuda > Registro.
-  logrede_configurar(ajustes_log_rede(), registro_arquivo());
-  fontevolta_configurar(ajustes_link_reusar(), ajustes_link_prazo_s());
+  logrede_configurar(ajustes_log_rede(), registro_arquivo()); PERF_AQUI();
+  fontevolta_configurar(ajustes_link_reusar(), ajustes_link_prazo_s()); PERF_AQUI();
   // Pausa entre quadros medida uma vez, antes de qualquer tela perguntar se o
   // OK segurado venceu (segurar.h, #387).
-  segurar_quadro(agora);
-  central_atualizar(dt, agora);
-  estatvivo_atualizar(agora);
+  segurar_quadro(agora); PERF_AQUI();
+  central_atualizar(dt, agora); PERF_AQUI();
+  estatvivo_atualizar(agora); PERF_AQUI();
   // OK na vitrine da tela de descanso (descanso.h): abre o titulo, so com a
   // Home na frente. Em outra tela o OK so acordou.
   { int k = descanso_pedido_abrir();
     if (k >= 0 && app_na_home()) abrirPorIndice(k); }
   vigiarMotorP2p();
-  diagnostico_intro_atualizar(dt, agora);
+  diagnostico_intro_atualizar(dt, agora); PERF_AQUI();
   // Spotlight: a mola de entrada/saida e o ditado correm em qualquer tela; o
   // OK segurado em "Buscar" (menu.c) abre por aqui, no quadro em que cruza.
-  spot_atualizar(dt, agora);
-  celb_atualizar(dt);
+  spot_atualizar(dt, agora); PERF_AQUI();
+  celb_atualizar(dt); PERF_AQUI();
   if (menu_pediu_spotlight() && spotPode()) spotAbrir(0);
   if (spot_aberto() && !spotPode()) spot_fechar();
   cancelarFonteSeSaiu();
@@ -4930,12 +4936,12 @@ void app_atualizar(float dt, Uint32 agora) {
   // ARTE DO ADDON (Ajustes > Layout > Arte do addon): o mesmo roteamento, pelo
   // mesmo motivo — artehero, posterprov e colecoes nao incluem ajustes.h. O
   // logo e lido direto por descoberta.c, que ja depende dos Ajustes.
-  artehero_fundo_addon(ajustes_fundo_addon());
-  posterprov_preferir_addon(ajustes_poster_addon());
-  col_arte_conta(ajustes_col_arte_conta());
+  artehero_fundo_addon(ajustes_fundo_addon()); PERF_AQUI();
+  posterprov_preferir_addon(ajustes_poster_addon()); PERF_AQUI();
+  col_arte_conta(ajustes_col_arte_conta()); PERF_AQUI();
   // O backend precisa progredir mesmo no login, perfis e transicoes que
   // retornam cedo: seek pendente no Tizen e prazo de recuo DV no webOS.
-  video_bombear();
+  video_bombear(); PERF_AQUI();
   // Dolby Vision in MKV handed playback back to the TV player (HDR10).
   { int dvr = video_dv_recuo_consumir();
     if (dvr) {
@@ -4947,7 +4953,7 @@ void app_atualizar(float dt, Uint32 agora) {
       if (player_aberto()) player_toast(t, 6000u);
       else ilha_avisar("dv-mkv", ILHA_INFO, NULL, t, 6000u, 0);
     } }
-  player_validar_retido(agora);
+  player_validar_retido(agora); PERF_AQUI();
   if (tela == TELA_LOGIN) {
     login_atualizar(dt, agora);
     // A troca so acontece AQUI, quando a sessao existe de verdade — nao no
@@ -4968,7 +4974,7 @@ void app_atualizar(float dt, Uint32 agora) {
       menu_definir_destino(MENU_INICIO);
     }
     return;
-  }
+  } PERF_AQUI();
 
   // Sessao perdida no meio do uso (renovacao recusada): voltar ao login e a
   // unica saida honesta. Continuar na home mostraria o catalogo de exemplo do
@@ -4984,7 +4990,7 @@ void app_atualizar(float dt, Uint32 agora) {
     tela = TELA_LOGIN;
     login_iniciar();
     return;
-  }
+  } PERF_AQUI();
 
   // Recover every logged-in screen, including same-profile HTTP 401 renewal.
   // Only the drawing thread may install the profile's live state and sources.
@@ -5002,20 +5008,20 @@ void app_atualizar(float dt, Uint32 agora) {
       perfilsel_preparar(1, agora);
     }
     return;
-  }
+  } PERF_AQUI();
 
   // Os vinculos de Trakt e Simkl avancam TODO quadro, em qualquer tela: os dois
   // fazem poll. MEDIDO na TV: estas duas linhas viviam dentro do `if` da tela
   // de perfil (a indentacao enganava), entao o poll so rodava ali — em Ajustes,
   // onde o vinculo e feito, "Aguardando a autorizacao" nunca saia do lugar
   // mesmo com a pessoa ja tendo autorizado no celular.
-  traktauth_passo((unsigned)agora);
-  discord_passo((unsigned)agora);
+  traktauth_passo((unsigned)agora); PERF_AQUI();
+  discord_passo((unsigned)agora); PERF_AQUI();
   // PERSONAL SERVERS (servidores.h: Jellyfin, Emby, Plex): the modules fetches on its own workers; the
   // Home is rebuilt when its row snapshot changes or the option flips. One
   // integer compare per frame, no network here.
   if (servidores_passo()) desc_repetir_silencioso();
-  simklauth_passo((unsigned)agora);
+  simklauth_passo((unsigned)agora); PERF_AQUI();
   if (!player_aberto()) simkl_scrobble_retentar();
 
   if (tela == TELA_ESCOLHA_PERFIL) {
@@ -5079,16 +5085,16 @@ void app_atualizar(float dt, Uint32 agora) {
       tela = TELA_HOME;
     }
     return;
-  }
+  } PERF_AQUI();
 
   // O fundo das listras (login e escolha de perfil) sai da memoria quando a
   // pessoa passa das duas telas. Sem textura carregada, e um teste e nada mais.
-  login_soltar();
+  login_soltar(); PERF_AQUI();
 
   // Um ciclo por vez, e so quando a conta existe. O passo e barato: sem fio
   // terminado ele nao faz nada.
-  sync_passo((unsigned)agora);
-  agenda_filmes_atualizar();
+  sync_passo((unsigned)agora); PERF_AQUI();
+  agenda_filmes_atualizar(); PERF_AQUI();
   // SERVIDOR DA CONTA FORA DO AR (#215): um aviso discreto na ilha, uma vez
   // por queda, e retirado quando ele volta. Sem isto a pessoa via a home sem
   // addons (ou com os de ontem) e concluia que o app quebrou — e saia da conta
@@ -5124,7 +5130,7 @@ void app_atualizar(float dt, Uint32 agora) {
     perfilAntes = perfis_ativo();
     perfilsel_iniciar();
     return;
-  }
+  } PERF_AQUI();
   // AVISO DE PRIMEIRA EXECUCAO, e AQUI e nao antes.
   //
   // Ele ensina a tecla vermelha, e o lugar errado para isso e a frente do
@@ -5148,13 +5154,13 @@ void app_atualizar(float dt, Uint32 agora) {
   // grava as marcas da 2.0.1 e da 2.0.2, que entao nao abrem nunca mais. A
   // condicao (Home pronta, sem player nem pagina do titulo) mora nele, onde o
   // teste a exercita.
-  novcartao_decidir(tela == TELA_HOME && homePronta, player_aberto(), detail_aberto());
+  novcartao_decidir(tela == TELA_HOME && homePronta, player_aberto(), detail_aberto()); PERF_AQUI();
   if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto()) {
     // A 2.0.2 antes da 2.0.1: ela substitui o cartao da 2.0.1.
     novidades202_primeira_vez();
     novidades201_primeira_vez();
     novidades20_primeira_vez();
-  }
+  } PERF_AQUI();
   if (tela == TELA_HOME && homePronta && !player_aberto() && !detail_aberto() && !novidades170_aberto() && !novidades180_aberto() && !novidades20_aberto() && !novidades201_aberto() && !novidades202_aberto() && !novcartao_aberto() && !dicascontrole_ocupado()) {
     // Esta e a primeira explicacao da versao: aparece antes dos demais
     // cartoes de onboarding. Depois de OK, o bloco abaixo continua a fila
@@ -5295,7 +5301,7 @@ void app_atualizar(float dt, Uint32 agora) {
         !recomenda_aberta() && !recintro_aberto() && !agendaviso_aberto())
       avisos_mostrar_se_houver();
     }
-  }
+  } PERF_AQUI();
 
   // E o ciclo automatico — nunca com o player aberto: rajada de HTTP no meio
   // do video disputa CPU e rede com o decodificador.
@@ -5326,11 +5332,11 @@ void app_atualizar(float dt, Uint32 agora) {
   // tinha resolvido para a biblioteca da conta (a chamada dele vive em sync.c,
   // no fim do ciclo; esta precisa ser por quadro porque a lista local tambem
   // muda por acao do dono, e nao so quando o sync termina).
-  salvos_reconciliar();
+  salvos_reconciliar(); PERF_AQUI();
 
   // Durante a verificacao nao substituir a lista que os workers consultam.
   // ACRESCENTAR pode (#221): os indices de quem ja estava nao mudam.
-  addons_drenar();
+  addons_drenar(); PERF_AQUI();
   if (aguardandoFonte != 2) addons_estado();
   // A marca "Sua escolha anterior" na folha que abriu antes de o addon da
   // lembrada responder: confere de novo quando a lista cresce.
@@ -5354,7 +5360,7 @@ void app_atualizar(float dt, Uint32 agora) {
     else perfil_definir_estado(PERFIL_ESTADO_INDISPONIVEL,
                                "Perfil indisponível. O último resumo continua seguro, se houver.");
     atomic_store_explicit(&perfilCarga, 0, memory_order_release);
-  }
+  } PERF_AQUI();
   if (tela == TELA_PERFIL && perfil_pediu_atualizar()) pedirPerfil();
   // Titulo escolhido no painel de Salvos. Ele entrega o IMDb e nao um indice:
   // a lista dele inclui titulos que NAO estao no catalogo (vieram do arquivo
@@ -5432,7 +5438,7 @@ void app_atualizar(float dt, Uint32 agora) {
       if (qual == ILHA_VIVO) player_descartar_retido();
       ilhacart_dispensar(qual);
     } else if (o == ILHA_PEDIU_DEPOIS) ilhacart_adiar(qual);
-  }
+  } PERF_AQUI();
   { DeepLink dl;
     if (tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL &&
         !desc_titulo_buscando() && deeplink_pegar(&dl)) deeplinkAbrir(&dl); }
@@ -5445,7 +5451,7 @@ void app_atualizar(float dt, Uint32 agora) {
       detail_fechar_seco();
       if (k >= 0) abrirPorIndice(k); else desc_pedir_titulo(alvo);
     }
-  }
+  } PERF_AQUI();
   if (!detail_aberto() && !player_aberto()) {
     const char *alvo = spainel_pediu_abrir();
     if (!alvo) alvo = recomenda_pediu_abrir();   // mesmo contrato, outra origem
@@ -5482,7 +5488,7 @@ void app_atualizar(float dt, Uint32 agora) {
       int k = cat_indice_por_imdb(alvo);
       if (k >= 0) abrirPorIndice(k); else desc_pedir_titulo(alvo);
     }
-  }
+  } PERF_AQUI();
 
   // O PERFIL DO AMIGO (amigoperfil.c): OK num rosto da fileira de amigos ou
   // na linha do amigo no painel. Substitui a ficha do Trakt de social.c.
@@ -5500,10 +5506,10 @@ void app_atualizar(float dt, Uint32 agora) {
   if (spainel_pediu_agenda()) {
     if (spainel_aberto()) spainel_fechar();
     trocarTela(TELA_AGENDA); menu_definir_destino(MENU_AGENDA);
-  }
+  } PERF_AQUI();
   if (tela==TELA_HOME && home_pediu_social()) {
     trocarTela(TELA_AJUSTES);menu_definir_destino(MENU_AJUSTES);
-  }
+  } PERF_AQUI();
   // "Ver tudo" de uma fileira de canais (ou OK num cartao de canal) abre o
   // GUIA — o canal nao tem grade de cartazes para mostrar; tem programacao.
   { char gid[80] = "";
@@ -5515,7 +5521,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // "Ver tudo" da fileira da Biblioteca (#672) abre a Biblioteca inteira.
   if (tela == TELA_HOME && home_pediu_biblioteca()) {
     trocarTela(TELA_BIBLIOTECA); menu_definir_destino(MENU_BIBLIOTECA);
-  }
+  } PERF_AQUI();
   // A lista de addons foi aberta DE Ajustes, entao o Back dela volta para
   // Ajustes. Cair na home aqui faria a pessoa refazer o caminho inteiro so
   // para ligar dois addons seguidos.
@@ -5526,12 +5532,12 @@ void app_atualizar(float dt, Uint32 agora) {
     saiuPorEsquerda = saiuPorCima = 0;
     ajustes_voltar_de_lista(0);
     trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
-  }
+  } PERF_AQUI();
   if (tela == TELA_AJUSTES) {
     int buscaAjustes = ajustes_pediu_busca();
     if (buscaAjustes == 2) spot_reabrir_ajustes();
     else if (buscaAjustes == 1) spot_abrir_ajustes(0);
-  }
+  } PERF_AQUI();
   // "Voltar às novidades" no Guia de uso aberto pelo cartao da 1.8.0: a home
   // e o cartao de novo, com o foco no guia.
   // Ajustes › Sobre e ajuda › Novidades 2.0: o guia por cima de Ajustes, do
@@ -5542,7 +5548,7 @@ void app_atualizar(float dt, Uint32 agora) {
     trocarTela(TELA_HOME);
     menu_definir_destino(MENU_INICIO);
     novidades180_reabrir();
-  }
+  } PERF_AQUI();
   // Os atalhos de tela do Guia de uso ("Abrir o Guia de TV" e cia.): a tela e
   // o item do menu, como se a pessoa tivesse ido pelo menu.
   if (tela == TELA_AJUSTES) {
@@ -5554,25 +5560,25 @@ void app_atualizar(float dt, Uint32 agora) {
       case AJ_TELA_PERFIL:     trocarTela(TELA_PERFIL);     menu_definir_destino(MENU_PERFIL);     break;
       default: break;
     }
-  }
+  } PERF_AQUI();
   if (tela == TELA_AJUSTES && ajustes_pediu_addons()) {
     addonsui_abrir();
     trocarTela(TELA_ADDONS);
-  }
+  } PERF_AQUI();
   // Plugins (F09): o mesmo caminho da lista de addons (abre de Ajustes, volta a ela).
   if (tela == TELA_PLUGINS && pluginsui_quer_sair()) {
     saiuPorEsquerda = saiuPorCima = 0;
     ajustes_voltar_de_lista(1);
     trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
-  }
+  } PERF_AQUI();
   if (tela == TELA_AJUSTES && ajustes_pediu_plugins()) {
     pluginsui_abrir();
     trocarTela(TELA_PLUGINS);
-  }
+  } PERF_AQUI();
   if (tela == TELA_AJUSTES && ajustes_pediu_diagnostico()) {
     diagDaHome = 0;
     trocarTela(TELA_DIAGNOSTICO);
-  }
+  } PERF_AQUI();
   // O ATALHO DO TESTE DE VELOCIDADE (Ajustes › Diagnóstico, logo abaixo do
   // diagnostico): a mesma tela, ja no teste, sem apresentacao nem objetivo. O
   // pedido vai ANTES da troca porque e diagnostico_iniciar quem o le. O Voltar
@@ -5582,20 +5588,20 @@ void app_atualizar(float dt, Uint32 agora) {
   if (tela == TELA_AJUSTES && ajustes_pediu_livetv_diag()) {
     ltdDoGuia = 0;
     trocarTela(TELA_LIVETV_DIAG);
-  }
+  } PERF_AQUI();
   if (tela == TELA_GUIA && guia_pediu_livetv_diag()) {
     ltdDoGuia = 1;
     trocarTela(TELA_LIVETV_DIAG);
-  }
+  } PERF_AQUI();
   if (tela == TELA_LIVETV_DIAG && livetvdiag_quer_sair()) {
     trocarTela(ltdDoGuia ? TELA_GUIA : TELA_AJUSTES);
     menu_definir_destino(ltdDoGuia ? MENU_GUIA : MENU_AJUSTES);
-  }
+  } PERF_AQUI();
   if (tela == TELA_AJUSTES && ajustes_pediu_velocidade()) {
     diagDaHome = 0;
     diagnostico_abrir_velocidade();
     trocarTela(TELA_DIAGNOSTICO);
-  }
+  } PERF_AQUI();
   // O diagnóstico nasce em Ajustes; voltar deve devolver a pessoa ao mesmo
   // ponto do menu para que ela possa conferir ou alterar o restante do perfil.
   // Aberto pelo cartao da 1.4.2 (diagDaHome), o Voltar devolve a home, de
@@ -5609,7 +5615,7 @@ void app_atualizar(float dt, Uint32 agora) {
       menu_definir_destino(MENU_AJUSTES);
     }
     diagDaHome = 0;
-  }
+  } PERF_AQUI();
 
   // Fora da home, o Back tem para onde voltar: a home. So nela ele fecha o app.
   if (tela != TELA_HOME) {
@@ -5640,7 +5646,7 @@ void app_atualizar(float dt, Uint32 agora) {
     }
   } else if (home_quer_sair()) {
     sair = 1;
-  }
+  } PERF_AQUI();
 
   // Trocar de usuario, pedido pelo rodape da barra lateral. Vem ANTES do
   // destino: as duas coisas saem do mesmo menu, e quem pediu troca nao quer
@@ -5653,7 +5659,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (menu_escolheu()) {
     if (detail_aberto()) detail_fechar_seco();
     if (vertudo_aberta()) vertudo_fechar_seco();
-  }
+  } PERF_AQUI();
   if (menu_pediu_trocar()) {
     player_descartar_retido();
     fontevolta_esquecer("troca de usuario");
@@ -5662,7 +5668,7 @@ void app_atualizar(float dt, Uint32 agora) {
     perfilAntes = perfis_ativo();
     perfilsel_iniciar();
     return;
-  }
+  } PERF_AQUI();
 
   { int c = menu_pediu_colecao();
     const ColFolder *pf = c >= 0 ? col_folder(c) : NULL;
@@ -5690,7 +5696,7 @@ void app_atualizar(float dt, Uint32 agora) {
       case MENU_AJUSTES:    trocarTela(TELA_AJUSTES);    break;
       default:              trocarTela(TELA_HOME);       break;
     }
-  }
+  } PERF_AQUI();
   // Pedidos de abrir um titulo, vindos de qualquer tela.
   if (!detail_aberto() && !player_aberto()) {
     int idx = -1;
@@ -5775,7 +5781,7 @@ void app_atualizar(float dt, Uint32 agora) {
         if(idx>=0)abrirPorIndice(idx); else desc_pedir_titulo(si);
       }
     }
-  }
+  } PERF_AQUI();
 
   // A ESPERA DO PROXIMO (cwEspera, acima). Pagina fechada, player aberto ou
   // prazo vencido desistem: a pagina fica aberta e nada toca.
@@ -5804,7 +5810,7 @@ void app_atualizar(float dt, Uint32 agora) {
           printf("[cw] %s terminado e sem proximo: abrindo so a pagina\n", cwEsperaItem.imdb);
       }
     }
-  }
+  } PERF_AQUI();
 
   legendasDaFonte();
 
@@ -5992,7 +5998,7 @@ void app_atualizar(float dt, Uint32 agora) {
       stream_preferir(base[0] ? fontepref_escolher_manual(base) : -1);
       nomeParaFolha(); stream_folha_abrir();
     }
-  }
+  } PERF_AQUI();
   // Escolher uma fonte na folha inicia a reproducao DELA. Trocar de fonte com o
   // player ja aberto tambem vale: fecha a sessao atual e abre na nova, senao
   // duas ficariam presas no mesmo pipeline.
@@ -6117,12 +6123,12 @@ void app_atualizar(float dt, Uint32 agora) {
         }
       }
     }
-  }
+  } PERF_AQUI();
   if (fonteFalha && fonteFalhaEsperando && aguardandoFonte == 2 &&
       (stream_n() != fonteFalhaN || addons_estado() != ADD_BUSCANDO)) {
     fonteFalhaEsperando = 0;
     if (pedirFonteJob(FJOB_FALHA, fontePedidoGeracao, NULL, 0) < 0) fonteEscolhida = -1;
-  }
+  } PERF_AQUI();
   vigiarAntecipada();
   if (aguardandoFonte == 2 && fonteEscolhida != -2) {
     const Stream *s = fonteEscolhida >= 0 ? stream_item(fonteEscolhida) : NULL;
@@ -6222,7 +6228,7 @@ void app_atualizar(float dt, Uint32 agora) {
       else { limparFonteVOD(); erroSemFonte(); }
     }
     }
-  }
+  } PERF_AQUI();
 
   // Fonte de canal que nao abre (upstream morto no proxy) nao pode deixar o
   // dono olhando "carregando" para sempre: passa o prazo ou a fonte falhou,
@@ -6460,7 +6466,7 @@ void app_atualizar(float dt, Uint32 agora) {
     }
   } else {
     nv_ls_zerar(&liveStall);   // fora de canal / fonte em troca: o vigia recomeca do zero
-  }
+  } PERF_AQUI();
 
   vigiarFonteGuardada();
   vigiarPartes();
@@ -6494,7 +6500,7 @@ void app_atualizar(float dt, Uint32 agora) {
         nomeParaFolha(); stream_folha_abrir();
       }
     }
-  }
+  } PERF_AQUI();
   renovarVodInterrompido();
   tentarProximaFonteVOD();
   lembrarAutomatica();
@@ -6516,7 +6522,7 @@ void app_atualizar(float dt, Uint32 agora) {
     if (detail_aberto()) detail_fechar_seco();
     ajustes_abrir_na_espera_fonte();
     trocarTela(TELA_AJUSTES); menu_definir_destino(MENU_AJUSTES);
-  }
+  } PERF_AQUI();
   vigiarAberturaManual();
   processarTorrentJob();
 
@@ -6596,14 +6602,14 @@ void app_atualizar(float dt, Uint32 agora) {
       // a dedo pode morrer igual.
       if (player_id_canal()[0]) { canalFonteIdx = fonte; canalFonteDesde = SDL_GetTicks(); canalViaProxy = canalDiretoTentado = 0; }
     }
-  }
+  } PERF_AQUI();
   if (aguardandoFonte != 2 && player_pediu_fontes()) {
     char base[24];
     stream_folha_contexto(player_linha_episodio());
     idBaseDoTitulo(base, sizeof base);
     stream_preferir(base[0] ? fontepref_escolher_manual(base) : -1);
     nomeParaFolha(); stream_folha_abrir();
-  }
+  } PERF_AQUI();
 
   // CANAL ESCOLHIDO NO GUIA — tela cheia ou faixa, mesma acao: toca direto.
   { CatItem it;
@@ -6633,7 +6639,7 @@ void app_atualizar(float dt, Uint32 agora) {
     player_restaurar();
     printf("[guia] preview -> tela cheia no mesmo fluxo\n");
     fflush(stdout);
-  }
+  } PERF_AQUI();
   // Second OK on the playing channel, Guide/Menu or BLUE: full guide with preview.
   if (guia_pediu_guia_cheio() && player_aberto() && player_id_canal()[0]) guiaComCanalNoAr();
   // O botao "Guia" do OSD do canal: o mesmo guia completo, com o canal no
@@ -6664,7 +6670,7 @@ void app_atualizar(float dt, Uint32 agora) {
       printf("[livetv] ultimo canal\n"); fflush(stdout);
       tocarCanal(&it);
     }
-  }
+  } PERF_AQUI();
   // NUMERO DIGITADO (M7): o canal que a regra da decisao 7 acha.
   { int n = player_pediu_numero();
     if (n > 0 && player_aberto() && aguardandoFonte != 2) {
@@ -6683,7 +6689,7 @@ void app_atualizar(float dt, Uint32 agora) {
     CatItem it;
     if (id[0]) { if (guia_zap(id, 0, &it)) tocarCanal(&it); }
     else recarregarFonteVOD();
-  }
+  } PERF_AQUI();
 
   // Live OK without controls, DOWN or BLUE: the mini guide focuses the channel
   // esta tocando. player_id_canal e o id congelado na abertura — o indice no
@@ -6692,7 +6698,7 @@ void app_atualizar(float dt, Uint32 agora) {
     const char *id = player_id_canal();
     guia_overlay_abrir();
     if (id[0]) guia_focar_id(id);
-  }
+  } PERF_AQUI();
   if (aguardandoFonte != 2 && stream_folha_recarregar()) {
     if (player_aberto()) buscarParaPlayerModo(1);
     else {
@@ -6700,7 +6706,7 @@ void app_atualizar(float dt, Uint32 agora) {
       idDoAlvo(ci,id,sizeof id);
       if (ci) { stream_definir_alvo(id); origemFontes(ci); addons_buscar_renovar(id,ci->tipo); }
     }
-  }
+  } PERF_AQUI();
   { int t,e;
     if (aguardandoFonte != 2 && episodios_escolheu(&t,&e) && player_aberto()) {
       int titulo=player_indice();
@@ -6716,12 +6722,12 @@ void app_atualizar(float dt, Uint32 agora) {
       // nele; a busca acima segue em segundo plano para o recuo e a folha.
       if (!tocarParteGuardada() && !(ajustes_link_reusar() && tocarFonteGuardada())) aguardandoFonte=1;
     }
-  }
+  } PERF_AQUI();
   { int t,e;
     if (aguardandoFonte != 2 && player_pediu_proximo(&t,&e) && player_aberto())
       abrirProximoEpisodio(t,e,0);
-  }
-  episodios_atualizar(dt);
+  } PERF_AQUI();
+  episodios_atualizar(dt); PERF_AQUI();
   // O player devolve 1 para a coluna de audio e 2 para a de legenda.
   { int q = player_pediu_faixas();
     if (q) faixas_abrir_em(q == 2 ? 1 : 0); }
@@ -6734,7 +6740,7 @@ void app_atualizar(float dt, Uint32 agora) {
   if (folhaParaTocar && !stream_folha_aberta()) {
     folhaParaTocar = 0;
     if (player_aberto()) player_erro_fonte();
-  }
+  } PERF_AQUI();
 
   // SAIR DO PLAYER COLOCA O TITULO NA FRENTE DE "CONTINUAR ASSISTINDO".
   //
@@ -6810,7 +6816,7 @@ void app_atualizar(float dt, Uint32 agora) {
 #endif
       } }
     }
-  }
+  } PERF_AQUI();
 
   cwRetidoSincronizar();
 #ifdef NV_TOUCH_UI
@@ -6823,22 +6829,22 @@ void app_atualizar(float dt, Uint32 agora) {
         player_mini_no_guia(x, y, w, h);
       }
     }
-  }
+  } PERF_AQUI();
 #endif
-  player_atualizar(dt, agora);
+  player_atualizar(dt, agora); PERF_AQUI();
   // A barra por cima da pagina: o trailer do fundo fica mudo enquanto ela
   // esta aberta (detail_sob_menu). O pedido de barra da pagina e lido em
   // app_evento, no mesmo evento da ESQUERDA, e abre por cima dela.
-  detail_sob_menu(detail_aberto() && menu_aberto());
-  detail_atualizar(dt, agora);
-  menu_atualizar(dt, agora);
+  detail_sob_menu(detail_aberto() && menu_aberto()); PERF_AQUI();
+  detail_atualizar(dt, agora); PERF_AQUI();
+  menu_atualizar(dt, agora); PERF_AQUI();
   // PÓS-REPRODUÇÃO. O proximo episodio reabre a busca de fonte com o id novo;
   // o titulo relacionado sai do player e abre o detalhe, que e onde o dono
   // escolhe se quer mesmo assistir.
   { int t = 0, e = 0;
     if (aguardandoFonte != 2 && posplay_pediu_episodio(&t, &e) && player_aberto())
       abrirProximoEpisodio(t,e,1);
-  }
+  } PERF_AQUI();
   { int i = posplay_pediu_titulo();
     if (i >= 0) {
       const CatItem *ci = cat_item(i);
@@ -6857,13 +6863,13 @@ void app_atualizar(float dt, Uint32 agora) {
       abrirTitulo(&it, 0, 0);
     } }
 
-  vertudo_atualizar(dt, agora);
+  vertudo_atualizar(dt, agora); PERF_AQUI();
   // O guia publica o fio de carga e bombeia o EPG mesmo fechado — barato, e e
   // o que deixa o zap por CH+/- responder na segunda tecla em vez de na
   // vigesima. Com o player num canal, epg_passo alimenta o banner "agora".
-  guia_atualizar(dt, agora);
+  guia_atualizar(dt, agora); PERF_AQUI();
   if (player_aberto()) epg_passo();
-  ctx_atualizar(dt, agora);
+  ctx_atualizar(dt, agora); PERF_AQUI();
   // Titulo escolhido na grade: abre o detalhe, como se tivesse vindo da home.
   { int idx = vertudo_pediu_abrir();
     if (idx >= 0) {
@@ -6893,45 +6899,45 @@ void app_atualizar(float dt, Uint32 agora) {
     case TELA_LIVETV_DIAG: livetvdiag_atualizar(dt, agora); break;
     default:              home_painel_aberto(spainel_aberto());
                           home_atualizar(dt, agora);       break;
-  }
+  } PERF_AQUI();
   // TRAILER NO DESTAQUE: so com a home na frente de tudo. A lista e a mesma
   // ordem de app_evento — o que come tecla antes da home tambem esta na
   // frente dela na tela.
   { const char *porque = homeTrailerBloqueio();
     home_trailer_topo_motivo(porque);
     home_trailer_passo(porque == NULL, dt, agora); }
-  trailer_atualizar(agora);
-  perfil_atualizar(dt, agora);
-  spainel_atualizar(dt, agora);
-  recomenda_atualizar(dt, agora);
-  recenviar_atualizar(dt, agora);
-  pessoas_atualizar(dt, agora);
-  sintro_atualizar(dt, agora);
-  novidades_atualizar(dt, agora);
-  novidades11_atualizar(dt, agora);
-  novidades12_atualizar(dt, agora);
-  novidades13_atualizar(dt, agora);
-  novidades131_atualizar(dt, agora);
-  novidades132_atualizar(dt, agora);
-  novidades133_atualizar(dt, agora);
-  novidades134_atualizar(dt, agora);
-  novidades139_atualizar(dt, agora);
-  novidades1312_atualizar(dt, agora);
-  novidades142_atualizar(dt, agora);
-  novidades148_atualizar(dt, agora);
-  novidades170_atualizar(dt, agora);
-  novidades180_atualizar(dt, agora);
-  novidades20_atualizar(dt, agora);
-  novidades201_atualizar(dt, agora);
-  novidades202_atualizar(dt, agora);
-  novcartao_atualizar(dt, agora);
-  dicascontrole_home_livre(app_home_recebe_teclas(), dt);
-  dicascontrole_atualizar(dt, agora);
-  telemetria_atualizar(dt, agora);
-  recintro_atualizar(dt, agora);
-  atualizacao_atualizar(dt, agora);
-  agendaviso_atualizar(dt, agora);
-  avisos_atualizar(dt, agora);
+  trailer_atualizar(agora); PERF_AQUI();
+  perfil_atualizar(dt, agora); PERF_AQUI();
+  spainel_atualizar(dt, agora); PERF_AQUI();
+  recomenda_atualizar(dt, agora); PERF_AQUI();
+  recenviar_atualizar(dt, agora); PERF_AQUI();
+  pessoas_atualizar(dt, agora); PERF_AQUI();
+  sintro_atualizar(dt, agora); PERF_AQUI();
+  novidades_atualizar(dt, agora); PERF_AQUI();
+  novidades11_atualizar(dt, agora); PERF_AQUI();
+  novidades12_atualizar(dt, agora); PERF_AQUI();
+  novidades13_atualizar(dt, agora); PERF_AQUI();
+  novidades131_atualizar(dt, agora); PERF_AQUI();
+  novidades132_atualizar(dt, agora); PERF_AQUI();
+  novidades133_atualizar(dt, agora); PERF_AQUI();
+  novidades134_atualizar(dt, agora); PERF_AQUI();
+  novidades139_atualizar(dt, agora); PERF_AQUI();
+  novidades1312_atualizar(dt, agora); PERF_AQUI();
+  novidades142_atualizar(dt, agora); PERF_AQUI();
+  novidades148_atualizar(dt, agora); PERF_AQUI();
+  novidades170_atualizar(dt, agora); PERF_AQUI();
+  novidades180_atualizar(dt, agora); PERF_AQUI();
+  novidades20_atualizar(dt, agora); PERF_AQUI();
+  novidades201_atualizar(dt, agora); PERF_AQUI();
+  novidades202_atualizar(dt, agora); PERF_AQUI();
+  novcartao_atualizar(dt, agora); PERF_AQUI();
+  dicascontrole_home_livre(app_home_recebe_teclas(), dt); PERF_AQUI();
+  dicascontrole_atualizar(dt, agora); PERF_AQUI();
+  telemetria_atualizar(dt, agora); PERF_AQUI();
+  recintro_atualizar(dt, agora); PERF_AQUI();
+  atualizacao_atualizar(dt, agora); PERF_AQUI();
+  agendaviso_atualizar(dt, agora); PERF_AQUI();
+  avisos_atualizar(dt, agora); PERF_AQUI();
   // Lembretes de programa: so com alguem dentro do app (nao no login nem na
   // escolha de perfil), uma conferencia por segundo no maximo.
   if (sessao_logada() && tela != TELA_LOGIN && tela != TELA_ESCOLHA_PERFIL) {
@@ -6945,11 +6951,11 @@ void app_atualizar(float dt, Uint32 agora) {
       if (player_mini_ativo()) player_fechar_mini();
       tocarCanal(&it);
     }
-  }
-  pipintro_atualizar(dt, agora);
-  if(tela==TELA_SOCIAL) amigoperfil_atualizar(dt, agora);
-  if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora);
-  if(tela==TELA_PLUGINS) pluginsui_atualizar(dt, agora);
+  } PERF_AQUI();
+  pipintro_atualizar(dt, agora); PERF_AQUI();
+  if(tela==TELA_SOCIAL) amigoperfil_atualizar(dt, agora); PERF_AQUI();
+  if(tela==TELA_ADDONS) addonsui_atualizar(dt, agora); PERF_AQUI();
+  if(tela==TELA_PLUGINS) pluginsui_atualizar(dt, agora); PERF_AQUI();
 }
 
 // O corpo do desenho de TELA. Saiu de app_desenhar para uma funcao propria por

@@ -94,6 +94,10 @@ static TituloTempo detalheTempo;
 #include "amigostitulo_ui.h"
 #include "temporadas_grafico.h"
 #include "detrotulo.h"
+#include "perfupd.h"
+#define PERF_STR2(x) #x
+#define PERF_STR(x) PERF_STR2(x)
+#define PERF_AQUI() perfupd_marca("det:" PERF_STR(__LINE__))
 static void ponteiroDetalhe(int r, int c);   // ponteiro do Magic Remote (#99)
 static int moverFileira(int dy);
 static void heroReiniciar(void);
@@ -3707,7 +3711,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   // nota mais abaixo). Fica na assinatura porque ela e a mesma de todas as
   // telas e app.c chama todas do mesmo jeito.
   (void)agora;
-  episodios_menu_atualizar(dt);   // as molas do menu de visto / painel da temporada
+  episodios_menu_atualizar(dt); PERF_AQUI();  // as molas do menu de visto / painel da temporada
   int menuT,menuE;
   if (aberto && episodios_menu_trocou(&menuT,&menuE)) {
     const CatItem *ci=cat_item(idx);
@@ -3724,18 +3728,18 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         comEpT=menuT; comEpE=menuE; break;
       }
     }
-  }
+  } PERF_AQUI();
   if (!aberto) { blocoAnt[0] = blocoAnt[1] = blocoAnt[2] = -1.0f; return; }
   if (pessoaAberta && pessoa_falhou()) {
     pessoaAberta = 0;
     ilha_avisar("det-elenco-sem-pagina", ILHA_INFO, NULL,
                 i18n("Esta pessoa não tem página ainda"), 4000u, 0);
-  }
+  } PERF_AQUI();
 #ifdef NV_TOUCH_UI
   if (telefoneui_ativo()) trailerDetalheTela();
   if (detalheRetrato() && carro) {
     carCheia = 1; cartao = carTxt = cartaoVel = carTxtVel = 0;
-  }
+  } PERF_AQUI();
 #endif
   // SAINDO: interrompe os dois fios antes mesmo de a mola terminar. Chamar todo
   // quadro nao custa nada (e um flag sob mutex) e evita precisar de uma borda:
@@ -3756,8 +3760,8 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     else
 #endif
     colListaScroll = anim_mola2(&colListaVel, colListaScroll, alvo, dt, NV_MOLA2_SCROLL);
-  }
-  trocaarte_atualizar(dt);
+  } PERF_AQUI();
+  trocaarte_atualizar(dt); PERF_AQUI();
   // OK NA TELA DE ESCOLHA: a arte congelada na abertura (arteFixa/logoFixo)
   // e justamente a que a pessoa acabou de trocar. Solta e pede de novo — com a
   // escolha gravada, artehero ja devolve a nova.
@@ -3765,7 +3769,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     arteFixa[0] = logoFixo[0] = logoCatalogoFixo[0] = 0;
     arteFixaPoster = 0;
     artehero_logo_sessao_iniciar(cat_item(idx));
-  }
+  } PERF_AQUI();
   // TRAILER AUTOMATICO, mudo, no lugar da arte (dono, 20/09/2026: "trailer
   // autoplay direto na interface"). Comeca NV_TRAILER_ESPERA_MS depois de a
   // pagina assentar, uma vez por abertura, e so enquanto a pagina esta no
@@ -3819,7 +3823,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       int toca = alvo > 0.5f && !trailer_cheia() && !(carro && cartao > 0.01f);
       trailerFade = anim_mola(trailerFade, alvo, dt, NV_MOLA_SCROLL);
       trailercinema_passo(&trailerCinema, toca, dt, ajustes_animacoes_reduzidas()); }
-  }
+  } PERF_AQUI();
   // O CATALOGO TROCOU: OS EPISODIOS FORAM JUNTO, E NINGUEM OS REPEDIA.
   //
   // cat_definir_tudo zera as faixas de episodio de proposito — os indices
@@ -3856,7 +3860,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
   sincronizarColunas();
   // Solta o pedido de episodios que ficou guardado por ter chegado com outro
   // carregamento em voo.
-  desc_episodios_pendente();
+  desc_episodios_pendente(); PERF_AQUI();
   auditoriaEpisodios();
 
   // TROCA DE TEMPORADA PELO MOVIMENTO DO FOCO, nao pelo OK.
@@ -3886,13 +3890,13 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     epAncora = foco.coluna;
     { const CatEp *ep = cat_episodio(idx, epAbsoluto(foco.coluna));
       if (ep) { comEpT = ep->temporada; comEpE = ep->episodio; } }
-  }
+  } PERF_AQUI();
 
   // "Seu progresso" entra pela coluna da temporada escolhida na pagina.
   if (ehSerie() && foco.fileira != SEC_PROGTEMP) {
     int c = tgraf_coluna(tgraf_dados(idx), temporadaEm(temporada));
     if (c >= 0) foco.colunaLembrada[SEC_PROGTEMP] = c;
-  }
+  } PERF_AQUI();
 
   // Saiu das fileiras de temporada/episodio sem confirmar: desfaz o modo.
   if (comPicando && foco.fileira != SEC_EPISODIOS && foco.fileira != SEC_TEMPORADAS)
@@ -3931,7 +3935,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       if (ci && episodioDosComentarios(&t, &ep) && t >= 0 && ep > 0)
         extras_pedir_comentarios_ep(ci->imdb, t, ep);
     }
-  }
+  } PERF_AQUI();
 
   // OS DOIS PEDIDOS SOB DEMANDA. Ver a nota em audAberta: saem quando o FOCO
   // ENTRA na secao, nunca na abertura da pagina.
@@ -3946,7 +3950,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     abrirAudiencia();
     // O episodio em foco nos tres cartoes e a COLUNA focada.
     serieaud_selecionar(foco.coluna);
-  }
+  } PERF_AQUI();
   // TROCAR DE TEMPORADA LA EM CIMA MEXE EM DUAS COISAS AQUI EMBAIXO.
   //
   // 1. FECHA a audiencia de volta para a chamada. O modulo guarda uma temporada
@@ -3989,7 +3993,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       int t = audTemp();
       if (t >= 0) { ratTemp = t; ratSinc = 1; }
     }
-  }
+  } PERF_AQUI();
   musPedir();   // idempotente e barato: so sai pedido na primeira vez
   // No filme a linha Colecao | Frases aparece com a pagina rolando ate ela:
   // a consulta sai quando o foco chega a "Mais como este" ou abaixo.
@@ -3998,7 +4002,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
                       foco.fileira == SEC_DETALHES || foco.fileira == SEC_ESTUDIOS)))) {
     const CatItem *ci = cat_item(idx);
     if (ci && ci->imdb[0]) { seriefrases_abrir(ci->imdb); frasesAberta = 1; }
-  }
+  } PERF_AQUI();
 
   // DEPOIS de sincronizarColunas, nao antes: o empilhamento pergunta a secaoN
   // quem tem conteudo, e secaoN olha dados que chegam da rede. Recalcular com a
@@ -4047,7 +4051,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       else if (carEsperaRect > 0) carEsperaRect--;
       if (home_item_focado(&hi) && hi.rect.w > 8.0f && hi.rect.h > 8.0f) carOrigem = hi.rect;
     }
-  }
+  } PERF_AQUI();
   if (saindo && t < 0.02f) {
     // O fio do TMDB pode trocar ou limpar o logo no catalogo enquanto o detalhe
     // mostra logoFixo; ao voltar, o hero lia o catalogo novo (vazio ou FALHOU)
@@ -4069,7 +4073,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       }
     }
     aberto = 0; saindo = 0; t = 0.0f; carro = 0; trailer_fechar(); return;
-  }
+  } PERF_AQUI();
 
   // SEGURAR OK SEM RESPOSTA NA TELA (dono, 06/10): na home o cartao ganha a
   // barra "Segure para opcoes"; aqui o menu do episodio, o da temporada e as
@@ -4088,14 +4092,14 @@ static void detail_atualizar_(float dt, Uint32 agora) {
       if (p > 1.0f) p = 1.0f;
       ilha_atividade(i18n(p >= 1.0f ? "Solte para abrir opções" : "Segure para opções"), p);
     }
-  }
+  } PERF_AQUI();
 
   // SEGUROU OK NUMA LISTA ATE O LIMIAR: o menu do cartaz, com o dedo ainda no
   // botao. okDesceEm zera: o KEYUP vai ao menu, nao a pagina.
   if (!ctx_aberto() && ctxhold_passo(&holdLista, agora, 1) && menuNaLista()) {
     ctxhold_cancelar(&holdLista);
     okDesceEm = 0;
-  }
+  } PERF_AQUI();
 
   epSheen=revela_varre(&epVarre,nivel>=1 && foco.fileira==SEC_EPISODIOS ? foco.coluna : -1,agora);
   for (int r = 0; r < N_SECOES; r++)
@@ -4210,7 +4214,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     }
     if (alvoY > maxY) alvoY = maxY;
     if (alvoY < 0.0f) alvoY = 0.0f;
-  }
+  } PERF_AQUI();
 #ifdef NV_TOUCH_UI
   if (toquerol_livre(&toqueDetalhe)) { scrollY = toquerol_clamp(scrollY, 0, fmaxf(0, docFim - NV_TELA_H)); velY = 0; }
   else

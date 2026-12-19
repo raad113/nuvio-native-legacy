@@ -85,6 +85,7 @@
 #include "sync.h"
 #include "traktauth.h"
 #include "simklauth.h"
+#include "perfupd.h"
 #include "app.h"
 #include "registro.h"
 #include "desempenho.h"
@@ -1831,6 +1832,7 @@ int main(int argc, char **argv) {
   int fUplN=0, pUplN=0; long fUplB=0, pUplB=0;
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
+  const char *pUpdNome = "-"; double pUpdParte = 0;   // o trecho mais lento do upd (perfupd.h)
   // Dentro de `des`: quanto e travessia de GL e quanto e busca no cache.
   double fFill=0, pFill=0; int fNCheio=0, pNCheio=0;
   const char *fTela = "?", *pTela = "?", *fTrans = "-", *pTrans = "-";   // tela/transicao do quadro
@@ -2133,7 +2135,8 @@ int main(int argc, char **argv) {
                          pEv=fEv; pBomb=fBomb; pUpd=fUpd; pDes=fDes; pSwap=fSwap; pAux=fAux; pClr=fClr; pPrep=fPrep; pGlClr=fGlClr;
                          pUplN=fUplN; pUplB=fUplB;
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
-                         pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans; }
+                         pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans;
+                         pUpdNome = perfupd_pior(&pUpdParte); }
       if (dtms > swapint_limite_jank(&swapInt)) janks++;
     }
     // Automatic glass belongs to the shared FPS ladder (gpunivel.h).
@@ -2204,7 +2207,9 @@ int main(int argc, char **argv) {
     fUplN = tex_upl_n; fUplB = tex_upl_bytes;
     t0 = NV_T0();
     NV_ETAPA("laco: atualizar");
+    perfupd_inicio();
     app_atualizar(dt, agora);
+    perfupd_marca("app_atualizar");
     // COR VIVA: UMA vez por quadro, antes do desenho. Consome o pedido que o
     // desenho do quadro anterior fez (corviva_definir) e anda a transicao; o
     // desenho deste quadro so le o resultado (ajustes_acento, NV_COR_FUNDO_*).
@@ -2246,6 +2251,7 @@ int main(int argc, char **argv) {
     corviva_quadro(dt, ajustes_cor_viva(), ajustes_cor_logo(),
                    ajustes_animacoes_reduzidas());
     ajustes_textura_quadro();   // Textura: a do titulo em cena vai ao gfx
+    perfupd_fim();
     fUpd = NV_DT(t0);
 
     // RECORTE DESLIGADO ANTES DO CLEAR. glClear respeita o scissor test: se
@@ -2563,9 +2569,9 @@ int main(int argc, char **argv) {
         } }
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
-               " upd=%.1f clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s\n",
+               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
-               pUpd, pClr, pDes, pAux, pSwap, pTela, pTrans);
+               pUpd, pUpdNome, pUpdParte, pClr, pDes, pAux, pSwap, pTela, pTrans);
         // 2.0.1: `clr` de 6 e 14 s no Android ao abrir video (Expressluck, TCL
         // A14) e o numero junta seis passos. Aberto em partes so quando pesa:
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada
