@@ -2970,7 +2970,7 @@ static int heroiCuradoriaIndice(void) {
 }
 
 static void sincronizarFileiras(void) {
-  desc_ocultar_vistos_atualizar();
+  desc_ocultar_vistos_atualizar(); PERF_AQUI();
   int nCat = cat_n_fileiras(), r, destino = 0;
   int assin = assinaturaPrefs();
   // #392: reservas expiram em 30 s, mesmo sem nova resposta da rede.
@@ -3035,7 +3035,7 @@ static void sincronizarFileiras(void) {
   if (filRev != ultFilRev || colRev != ultColRev || ordemRev != ultOrdemRev) {
     colfileiras_sincronizar();
     colfixa_sincronizar();   // Nuvio Clean Legacy: as listas fixadas como fileira
-  }
+  } PERF_AQUI();
   filRev = fil_revisao(); colRev = col_revisao();
   ultCatRev = catRev; ultFilRev = filRev; ultColRev = colRev; ultFilLim = (unsigned)filLim;
   ultItensRev = itensRev;
@@ -3089,7 +3089,7 @@ static void sincronizarFileiras(void) {
       if (it) for (const unsigned char *s = (const unsigned char *)it->imdb; *s; s++)
         revisao = (revisao ^ *s) * 16777619u;
     }
-  }
+  } PERF_AQUI();
   if ((nCat < 1 && !col_n() && !nFileiras) || (nCat == filsAplicadas && assin == prefsAplicadas
       && revisao == ultimaRevisao && retomarAplicada == retomarRev)) return;
   // Guardar o estado por chave: inserir o hub não deve transferir a rolagem
@@ -3100,7 +3100,7 @@ static void sincronizarFileiras(void) {
   // foco, a coluna, o `colunaLembrada[]` INTEIRO e os scrollX — antes daqui
   // saiam so a chave do foco, a coluna e os scrollX, e era a ausencia do
   // colunaLembrada que fazia a memoria de coluna morrer a cada republicacao.
-  posCapturar();
+  posCapturar(); PERF_AQUI();
   // static: com MAX_FIL em 64 isto sao ~82 KB, e a funcao ja carrega outro vetor
   // do mesmo tamanho (arranjo). Roda so no fio de desenho.
   static Fileira antigas[MAX_FIL];
@@ -3197,7 +3197,7 @@ static void sincronizarFileiras(void) {
     if (bib && !strcmp(cf->chave, "continue_watching") && destino < MAX_FIL - 1) {
       montarBiblioteca(&fileiras[destino++]); bib = 0;
     }
-  }
+  } PERF_AQUI();
   if (bib && destino < MAX_FIL - 1) montarBiblioteca(&fileiras[destino++]);
   // UMA TERCEIRA OPÇÃO NO DESTAQUE. A fonte principal continua sendo a
   // primeira fileira escolhida pela conta; quando ela tem só dois títulos, a
@@ -3225,7 +3225,7 @@ static void sincronizarFileiras(void) {
         d->itens[d->n++] = idx;
       }
     }
-  }
+  } PERF_AQUI();
   if (col_n()) {
     // GRUPOS DE COLECAO entram no fim, na ordem em que a conta os declarou.
     // A ordem da home e a ordem que a pessoa escolheu na conta (catordem) ou
@@ -3262,7 +3262,7 @@ static void sincronizarFileiras(void) {
         fileiras[destino++]=v;
       }
     }
-  }
+  } PERF_AQUI();
   // FORMA E TAMANHO ESCOLHIDOS POR FILEIRA (Ajustes -> Fileiras da Home).
   // Aplicado AQUI, antes da normalizacao do Top 10 logo abaixo: quem escolhe
   // "Top 10" espera a pilha com o ranking, e ela sai daquele laco. Depois dele,
@@ -3283,7 +3283,7 @@ static void sincronizarFileiras(void) {
     if (fileiras[i].tipo == FILEIRA_CATALOGOS)
       fileiras[i].estiloCol = t != FIL_TIPO_AUTO ? tipoDaEscolha(t) : FILEIRA_CATALOGOS;
     else if (t != FIL_TIPO_AUTO) fileiras[i].tipo = tipoDaEscolha(t);
-  }
+  } PERF_AQUI();
   if (ajustes_home_layout() == HOME_LAYOUT_DINAMICA) dinAtribuirTipos(destino);
   for(int i=0;i<destino;i++) {
     Fileira *s=&fileiras[i];s->stackN=0;
@@ -3331,7 +3331,7 @@ static void sincronizarFileiras(void) {
       }
       s->usaItens = 1;
     }
-  }
+  } PERF_AQUI();
   int socialExiste=0;
   for(int i=0;i<destino;i++)if(fileiras[i].tipo==FILEIRA_SOCIAL)socialExiste=1;
   if(!socialExiste && destino<MAX_FIL && ajustes_social()) {
@@ -3356,7 +3356,7 @@ static void sincronizarFileiras(void) {
     fileiras[0].tipo = FILEIRA_RETORNO;
     fileiras[0].ini = retomarIndice; fileiras[0].n = 1;
     destino++;
-  }
+  } PERF_AQUI();
   // --- ESCOLHA LOCAL: registro, ordem, ocultacao e LIMITE --------------------
   //
   // POR QUE AQUI E NAO NA DESCOBERTA. A descoberta ja corta o que vai PEDIR
@@ -3535,7 +3535,7 @@ static void sincronizarFileiras(void) {
       w = mantidas; }
     memcpy(fileiras, arranjo, sizeof(Fileira) * (size_t)w);
     destino = w;
-  }
+  } PERF_AQUI();
   // STREAMING NA BARRA (so no layout Dinamica; dono, 01/10/2026, foto do app
   // da Apple TV): a fileira de colecao do grupo "Streaming" (Netflix, Prime
   // Video...) sai da home e as pastas dela viram uma secao da barra aberta
@@ -3582,7 +3582,7 @@ static void sincronizarFileiras(void) {
         destino++;
       }
     }
-  }
+  } PERF_AQUI();
   nFileiras = destino;
   retomarAplicada = retomarRev;
   ultimaRevisao = revisao;
@@ -3612,7 +3612,7 @@ static void sincronizarFileiras(void) {
         break;
       }
   expFileira = expColuna = -1; expAbre = 0.0f;
-  homeAtualizarReferenciasArte();
+  homeAtualizarReferenciasArte(); PERF_AQUI();
   if (nFileiras < 1) return;
   {
     int cols[MAX_FIL], k;

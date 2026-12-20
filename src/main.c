@@ -1833,6 +1833,7 @@ int main(int argc, char **argv) {
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
   const char *pUpdNome = "-"; double pUpdParte = 0;   // o trecho mais lento do upd (perfupd.h)
+  double fPre = 0, pPre = 0;   // o trecho entre ev e bomb; "fora" = o quadro menos todas as fases
   // Dentro de `des`: quanto e travessia de GL e quanto e busca no cache.
   double fFill=0, pFill=0; int fNCheio=0, pNCheio=0;
   const char *fTela = "?", *pTela = "?", *fTrans = "-", *pTrans = "-";   // tela/transicao do quadro
@@ -2063,6 +2064,7 @@ int main(int argc, char **argv) {
 #endif
     texto_sistema_quadro();
     fEv = NV_DT(tEv);
+    Uint64 tPre = NV_T0();   // Nuvio Clean Legacy: o trecho sem medida entre ev e bomb (relatorios, fpscena)
 
     Uint32 agora = SDL_GetTicks();
     // dt VEM DO RELOGIO DE ALTA RESOLUCAO, nao de SDL_GetTicks.
@@ -2136,7 +2138,7 @@ int main(int argc, char **argv) {
                          pUplN=fUplN; pUplB=fUplB;
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
                          pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans;
-                         pUpdNome = perfupd_pior(&pUpdParte); }
+                         pUpdNome = perfupd_pior(&pUpdParte); pPre = fPre; }
       if (dtms > swapint_limite_jank(&swapInt)) janks++;
     }
     // Automatic glass belongs to the shared FPS ladder (gpunivel.h).
@@ -2198,6 +2200,7 @@ int main(int argc, char **argv) {
     // ~500 KB em vez de 2,4 MB. Tres envios pequenos somam menos que o UNICO
     // envio grande de antes, e a fileira que entra na tela deixa de aparecer aos
     // pedacos.
+    fPre = NV_DT(tPre);
     Uint64 t0 = NV_T0();
     tex_upl_n = 0; tex_upl_bytes = 0;
     gputempo_quadro_inicio();   // the GPU clock brackets uploads + draw
@@ -2569,9 +2572,10 @@ int main(int argc, char **argv) {
         } }
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
-               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f tela=%s trans=%s\n",
+               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
-               pUpd, pUpdNome, pUpdParte, pClr, pDes, pAux, pSwap, pTela, pTrans);
+               pUpd, pUpdNome, pUpdParte, pClr, pDes, pAux, pSwap, pPre,
+               pior - (pEv + pBomb + pUpd + pClr + pDes + pAux + pSwap + pPre), pTela, pTrans);
         // 2.0.1: `clr` de 6 e 14 s no Android ao abrir video (Expressluck, TCL
         // A14) e o numero junta seis passos. Aberto em partes so quando pesa:
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada
