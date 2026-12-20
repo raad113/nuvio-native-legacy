@@ -50,6 +50,7 @@ static TituloTempo detalheTempo;
 #include "agendaui.h"
 #include "vistoep.h"
 #include "pessoa.h"
+#include "premiosrel.h"   // Nuvio Clean Legacy: premios nas Recomendacoes
 #include "streams.h"
 #include "descoberta.h"
 #include "diretor.h"
@@ -6468,8 +6469,39 @@ static int relIndice(void) {
   return foco.coluna;
 }
 
+// NUVIO CLEAN LEGACY: a faixa de premio no alto de um cartaz (o dono escolheu a opcao C, 19/12/2026):
+// dourada com letra escura = venceu, verde-azulada com letra branca = indicado; "+N" outros premios.
+// `raio` e o do cartaz (fracao da altura, como raioCartaz). Com o selo "visto", o texto fica a esquerda
+// dele. Filmografia e Recomendacoes.
+static void faixaPremio(GfxRect r, float raio, const char *nome, int venceu, int outros, int vistoAqui, float a) {
+  char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
+  if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
+  int cr = venceu ? 35 : 255, cg = venceu ? 28 : 255, cb = venceu ? 10 : 255;
+  float selo = 0.0f;
+  if (vistoAqui) { float dd = r.w * 0.13f, mm = r.w * 0.06f;
+    dd = dd < 26.0f ? 26.0f : dd > 40.0f ? 40.0f : dd; mm = mm < 8.0f ? 8.0f : mm > 14.0f ? 14.0f : mm;
+    selo = dd + mm + 6.0f; }
+  TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 16.0f - selo);
+  float fh = (float)lt.h + 12.0f;
+  float br = venceu ? 236 / 255.0f : 0.09f, bg = venceu ? 196 / 255.0f : 0.42f, bb = venceu ? 92 / 255.0f : 0.40f;
+  float rp = raio * r.h, alto = fh + rp * 2.0f;
+#ifdef NV_TOUCH_UI
+  if (telefoneui_ativo()) gfx_cor((GfxRect){ r.x, r.y, r.w, fh }, 0.0f, br, bg, bb, 0.95f * a);
+  else
+#endif
+  { gfx_recorte(r.x, r.y, r.w, fh);
+    gfx_cor((GfxRect){ r.x, r.y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+    gfx_sem_recorte(); }
+  { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
+    if (tx < r.x + 8.0f) tx = r.x + 8.0f;
+    txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }
+}
+
 static void desenhaRelacionados(float x, float y, float a, int primeiro, int limite) {
   int n = extras_n_relacionados(), i;
+  { const char *ids[EX_REL_MAX]; int k = 0;
+    for (int q = 0; q < n && q < EX_REL_MAX; q++) ids[k++] = extras_relacionado_imdb(q);
+    premiosrel_pedir(ids, k); }
   int naLista = relNaLista();
   int foc = relIndice();
   for (i = primeiro; i < n && i < limite && i < EX_REL_MAX; i++) {
@@ -6516,6 +6548,20 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
       } else {
         gfx_cor(r, raio, 0.133f, 0.133f, 0.133f, a);
       } }
+    // NUVIO CLEAN LEGACY: o selo "visto" nas Recomendacoes tambem (dono, 20/12/2026: "I've seen many of
+    // those movies but it doesn't show"), o mesmo da Home e da filmografia
+    { const char *im = extras_relacionado_imdb(i);
+      int visto = 0;
+      if (ajustes_selo_visto() && im && !strncmp(im, "tt", 2)) {
+        const char *tp = ehSerie() ? "series" : "movie";
+        int idx = cat_indice_por_imdb(im);
+        const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
+        visto = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
+      }
+      // E a faixa de premio (o dono, 20/12/2026: "also doesn't show the winners or nominees")
+      char nome[32]; int venceu = 0, outros = 0;
+      if (premiosrel_selo(im, ehSerie(), nome, sizeof nome, &venceu, &outros)) faixaPremio(r, raio, nome, venceu, outros, visto, a);
+      if (visto) badges_selo_visto(r.x, r.y, r.w, a); }
     if (ajustes_vidro()) {   // B2: caption inside the poster, on a bottom scrim
       float w = r.w - 30.0f;
       TxtLinha lt = txt_linha_corta(TXT_DET_META2, extras_relacionado_titulo(i), 245, 245, 245, 255, w);
@@ -7835,33 +7881,8 @@ static void desenhaPessoa(float a) {
         vistoAqui = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
       }
       { char nome[32]; int venceu = 0, outros = 0;
-        if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros)) {
-          char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
-          // "+N": outros premios do titulo (Globo de Ouro, BAFTA...) alem do que a faixa mostra
-          if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
-          int cr = venceu ? 35 : 255, cg = venceu ? 28 : 255, cb = venceu ? 10 : 255;
-          // Com o selo "visto" no canto, o texto fica a esquerda dele (o "+3" sumia embaixo do selo, foto
-          // do dono 20/12/2026); sem selo, centrado no cartaz
-          float selo = 0.0f;
-          if (vistoAqui) { float dd = r.w * 0.13f, mm = r.w * 0.06f;
-            dd = dd < 26.0f ? 26.0f : dd > 40.0f ? 40.0f : dd; mm = mm < 8.0f ? 8.0f : mm > 14.0f ? 14.0f : mm;
-            selo = dd + mm + 6.0f; }
-          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 16.0f - selo);
-          float fh = (float)lt.h + 12.0f;
-          float br = venceu ? 236 / 255.0f : 0.09f, bg = venceu ? 196 / 255.0f : 0.42f, bb = venceu ? 92 / 255.0f : 0.40f;
-          // Cantos de cima iguais aos do cartaz: um retangulo arredondado mais alto, cortado na altura da faixa
-          float rp = raioCartaz(PES_CARD_W, PES_CARD_H) * r.h, alto = fh + rp * 2.0f;
-#ifdef NV_TOUCH_UI
-          if (telefoneui_ativo()) gfx_cor((GfxRect){ r.x, r.y, r.w, fh }, 0.0f, br, bg, bb, 0.95f * a);
-          else
-#endif
-          { gfx_recorte(r.x, r.y, r.w, fh);
-            gfx_cor((GfxRect){ r.x, r.y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
-            gfx_sem_recorte(); }
-          { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
-            if (tx < r.x + 8.0f) tx = r.x + 8.0f;
-            txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }
-        } }
+        if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros))
+          faixaPremio(r, raioCartaz(PES_CARD_W, PES_CARD_H), nome, venceu, outros, vistoAqui, a); }
       // NUVIO CLEAN LEGACY: o selo "visto" tambem na filmografia (o mesmo dos cartazes da Home)
       if (vistoAqui) badges_selo_visto(r.x, r.y, r.w, a);
       { TxtLinha lc = txt_linha_corta(TXT_DET_META2, pessoa_credito_titulo(i),
