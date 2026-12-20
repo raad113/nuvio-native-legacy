@@ -148,7 +148,7 @@ static char *premiosDoServidor(const char *caminho, int *st) {
   char url[1400];
   if (snprintf(url, sizeof url, "%.*s%s", (int)lb, b, caminho) >= (int)sizeof url) return NULL;
   const char *cab[] = { "Accept: application/json", NULL };
-  char *c = rede_baixar_st(url, 30, cab, st);
+  char *c = rede_baixar_st(url, 60, cab, st);   // the first time the server may wait up to 55 s for Wikidata
   if (c && (*st < 200 || *st > 299)) { free(c); c = NULL; }
   return c;
 }
