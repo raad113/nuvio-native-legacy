@@ -3702,6 +3702,13 @@ static void toquePessoaFocar(int i, int b) { (void)b; pessoaFoco = i; }
 static float blocoAnt[3] = { -1.0f, -1.0f, -1.0f };   // Notas / Numeros / Progresso no quadro anterior
 
 static void detail_atualizar_(float dt, Uint32 agora) {
+  // NUVIO CLEAN LEGACY: os premios e as marcas de visto das Recomendacoes pedidos assim que a pagina tem
+  // a fileira, e nao so quando ela e desenhada (o dono, 20/12/2026: demoravam a aparecer)
+  if (aberto && extras_n_relacionados() > 0) {
+    const char *ids[EX_REL_MAX]; int k = 0;
+    for (int q = 0; q < extras_n_relacionados() && q < EX_REL_MAX; q++) ids[k++] = extras_relacionado_imdb(q);
+    premiosrel_pedir(ids, k, ehSerie());
+  }
   if (musicaui_aberta()) { musicaui_atualizar(agora); return; }
   if (aberto) revalidarIdx();
   pessoaBuscaAtualizar();
