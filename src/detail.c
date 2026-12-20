@@ -6501,7 +6501,7 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
   int n = extras_n_relacionados(), i;
   { const char *ids[EX_REL_MAX]; int k = 0;
     for (int q = 0; q < n && q < EX_REL_MAX; q++) ids[k++] = extras_relacionado_imdb(q);
-    premiosrel_pedir(ids, k); }
+    premiosrel_pedir(ids, k, ehSerie()); }
   int naLista = relNaLista();
   int foc = relIndice();
   for (i = primeiro; i < n && i < limite && i < EX_REL_MAX; i++) {
@@ -6550,9 +6550,10 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
       } }
     // NUVIO CLEAN LEGACY: o selo "visto" nas Recomendacoes tambem (dono, 20/12/2026: "I've seen many of
     // those movies but it doesn't show"), o mesmo da Home e da filmografia
-    { const char *im = extras_relacionado_imdb(i);
+    { const char *id = extras_relacionado_imdb(i);
+      char im[16]; premiosrel_imdb(id, im, sizeof im);   // "tmdb:" recommendations: the IMDb id from TMDB
       int visto = 0;
-      if (ajustes_selo_visto() && im && !strncmp(im, "tt", 2)) {
+      if (ajustes_selo_visto() && im[0]) {
         const char *tp = ehSerie() ? "series" : "movie";
         int idx = cat_indice_por_imdb(im);
         const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
@@ -6560,7 +6561,7 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
       }
       // E a faixa de premio (o dono, 20/12/2026: "also doesn't show the winners or nominees")
       char nome[32]; int venceu = 0, outros = 0;
-      if (premiosrel_selo(im, ehSerie(), nome, sizeof nome, &venceu, &outros)) faixaPremio(r, raio, nome, venceu, outros, visto, a);
+      if (premiosrel_selo(id, ehSerie(), nome, sizeof nome, &venceu, &outros)) faixaPremio(r, raio, nome, venceu, outros, visto, a);
       if (visto) badges_selo_visto(r.x, r.y, r.w, a); }
     if (ajustes_vidro()) {   // B2: caption inside the poster, on a bottom scrim
       float w = r.w - 30.0f;
