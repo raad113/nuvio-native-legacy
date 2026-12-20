@@ -179,6 +179,7 @@ class NuvioActivity : SDLActivity() {
     external fun nativeEtapa(): String
     external fun nativeQuadros(): Long
     external fun nativeRecUrl(): String
+    external fun nativeCleanBase(): String
     fun estadoSdl() = "thread=${if (mSDLThread != null) "sim" else "nao"} foco=$mHasFocus " +
         "retomada=$mIsResumedCalled superficie=${mSurface?.mIsSurfaceReady == true}"
 
@@ -785,6 +786,7 @@ class NuvioActivity : SDLActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        vigia?.foco(hasFocus)   // Nuvio Clean Legacy: o vigia do arranque so conta com foco
         if (hasFocus) telaCheiaTouch()
     }
 

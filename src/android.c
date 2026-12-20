@@ -655,6 +655,17 @@ Java_space_nuvio_nativelegacy_NuvioActivity_nativeRecUrl(JNIEnv *env, jobject ac
   return (*env)->NewStringUTF(env, NV_REC_URL);
 }
 
+// NUVIO CLEAN LEGACY: o servidor de pulos (do build), para o vigia do arranque mandar o registro
+// quando o C nao responde (NV_REC_URL e vazio nesta build: "upload unavailable", foto do dono 20/12/2026)
+#ifndef NV_CLEANSTREAM_URL
+#define NV_CLEANSTREAM_URL ""
+#endif
+JNIEXPORT jstring JNICALL
+Java_space_nuvio_nativelegacy_NuvioActivity_nativeCleanBase(JNIEnv *env, jobject act) {
+  (void)act;
+  return (*env)->NewStringUTF(env, NV_CLEANSTREAM_URL);
+}
+
 // NUVIO CLEAN LEGACY: a abertura do Nuvio Clean (cleanabertura.c). Metodos da NuvioActivity.
 static int abChamar(const char *nome, const char *sig, int arg, int *ret) {
   JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();

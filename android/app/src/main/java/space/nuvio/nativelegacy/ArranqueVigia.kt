@@ -62,6 +62,14 @@ class ArranqueVigia(private val act: NuvioActivity) {
         val agora = SystemClock.elapsedRealtime()
         if (sim) { naFrenteDesde = agora; ultMudou = agora }
     }
+    // NUVIO CLEAN LEGACY: so conta com a janela do app em foco (dono, 20/12/2026: o dialogo "Nuvio didn't
+    // finish opening" abriu por cima da tela inicial do Google TV com foco=false, 113 s). Sem foco o SDL
+    // espera de proposito para desenhar; isso nao e travar.
+    private var temFoco = false
+    fun foco(sim: Boolean) {
+        temFoco = sim
+        if (sim) { val agora = SystemClock.elapsedRealtime(); naFrenteDesde = agora; ultMudou = agora }
+    }
 
     private fun quadros(): Long = try { act.nativeQuadros() } catch (_: Throwable) { -1L }
     private fun etapa(): String = try { act.nativeEtapa() } catch (_: Throwable) { "lib-nao-carregou" }
@@ -73,8 +81,8 @@ class ArranqueVigia(private val act: NuvioActivity) {
         // sempre (falso positivo na TCL: o seletor de perfil ja estava na tela).
         if (q > 0 || etapa() == "pronto") { desligar(); return }
         if (q != ultQuadros) { ultQuadros = q; ultMudou = agora }
-        if (dialogo != null || !naFrente || agora < adiadoAte) return
-        val travou = if (q <= 0) agora - maxOf(nascido, naFrenteDesde) >= ARRANQUE_MS
+        if (dialogo != null || !naFrente || !temFoco || agora < adiadoAte) return
+        val travou = if (q <= 0) agora - naFrenteDesde >= ARRANQUE_MS
                      else agora - maxOf(ultMudou, naFrenteDesde) >= PARADO_MS
         if (travou) mostrar(if (q <= 0) "sem-quadro" else "laco-parado")
     }
@@ -179,9 +187,14 @@ class ArranqueVigia(private val act: NuvioActivity) {
         enviando = true
         texto?.text = mensagem(motivo, t("Enviando…", "Sending…"))
         val base = try { act.nativeRecUrl() } catch (_: Throwable) { "" }
+        val clean = try { act.nativeCleanBase().trimEnd('/') } catch (_: Throwable) { "" }
         Thread({
             val st = try {
-                if (base.isEmpty()) throw IllegalStateException(t("envio indisponível nesta build", "upload unavailable in this build"))
+                // NUVIO CLEAN LEGACY: sem o servico do Nuvio nesta build, o registro vai para o servidor de
+                // pulos (POST /api/reports, kind "crash"), como os outros relatos do Legacy
+                if (base.isEmpty() && clean.isNotEmpty()) enviarAoServidor(clean, motivo, linha)
+                else if (base.isEmpty()) throw IllegalStateException(t("envio indisponível nesta build", "upload unavailable in this build"))
+                else {
                 val log = fimDoLog(40 * 1024)
                 val corpo = JSONObject()
                     .put("versao", versao())
@@ -204,12 +217,31 @@ class ArranqueVigia(private val act: NuvioActivity) {
                     t("Enviado. Código do registro: $cod", "Sent. Log code: $cod")
                 else if (code in 200..299) t("Enviado.", "Sent.")
                 else t("Não foi possível enviar (HTTP $code).", "Couldn't send (HTTP $code).")
+                }
             } catch (e: Exception) {
                 t("Não foi possível enviar: ", "Couldn't send: ") + (e.message ?: e.javaClass.simpleName)
             }
             Log.w(TAG, "[vigia] envio: $st")
             h.post { enviando = false; texto?.text = mensagem(motivo, st) }
         }, "nuvio-vigia-envio").start()
+    }
+
+    // O registro para o servidor de pulos: sem enderecos (o servidor tira tambem), no maximo ~50 KB.
+    private fun enviarAoServidor(clean: String, motivo: String, linha: String): String {
+        val semEnd = Regex("https?://[^\\s\"')]+")
+        val texto = ("Nuvio Clean Legacy ${versao()} (android, start-up watchdog: $motivo)\n$linha\n" +
+            "--- nuvio.log ---\n${fimDoLog(36 * 1024)}\n--- logcat ---\n${logcat().takeLast(12 * 1024)}")
+            .replace(semEnd, "[address removed]")
+        val corpo = JSONObject().put("kind", "crash").put("text", texto).toString().toByteArray(Charsets.UTF_8)
+        val c = URL("$clean/api/reports").openConnection() as HttpURLConnection
+        c.connectTimeout = 15_000; c.readTimeout = 20_000
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use { it.write(corpo) }
+        val code = c.responseCode
+        c.disconnect()
+        return if (code in 200..299) t("Enviado ao Nuvio Clean. Obrigado!", "Sent to Nuvio Clean. Thank you!")
+               else t("Não foi possível enviar (HTTP $code).", "Couldn't send (HTTP $code).")
     }
 
     private fun versao(): String = try {
