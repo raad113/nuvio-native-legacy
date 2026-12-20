@@ -673,6 +673,21 @@ class NuvioActivity : SDLActivity() {
         true
     } catch (e: Exception) { false }
 
+    // NUVIO CLEAN LEGACY: um trailer do YouTube no app do YouTube (Voltar volta ao Nuvio Clean); sem o
+    // app, o que abrir o endereco. A abertura do Nuvio Clean nao toca na volta (lancamento proprio).
+    fun abrirYoutube(id: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
+        if (!Regex("^[A-Za-z0-9_-]{6,20}$").matches(id)) return false
+        lancamentoProprioEm = SystemClock.elapsedRealtime()
+        val tentativas = listOf(
+            Intent(Intent.ACTION_VIEW, Uri.parse("vnd.youtube:$id")),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$id")))
+        for (i in tentativas) {
+            try { startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return true } catch (_: Exception) {}
+        }
+        lancamentoProprioEm = 0L
+        return false
+    }
+
     // A loja (Google Play) na pagina do app; sem pacote, a busca pelo nome.
     fun abrirLoja(pacote: String, nome: String): Boolean {
         val alvo = if (pacote.isNotEmpty()) "market://details?id=$pacote"

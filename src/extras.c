@@ -3,6 +3,9 @@
 #include "imdbnota.h"
 #include "notasfontes.h"
 #include "extras.h"
+#ifdef NV_ANDROID
+#include "android.h"
+#endif
 #include "posterprov.h"
 #include "streams.h"
 #include "marco.h"
@@ -2299,7 +2302,13 @@ void extras_trailer_abrir(int i) {
 #ifdef NV_VIDAA
   printf("[extras] youtube externo indisponivel no VIDAA\n");
   fflush(stdout);
-#elif defined(__EMSCRIPTEN__) || defined(NV_TPK) || defined(NV_ANDROID)
+#elif defined(NV_ANDROID)
+  // NUVIO CLEAN LEGACY: no Android o app do YouTube (Intent), e o Voltar volta ao app. Era "TODO": o
+  // trailer de serie nao tocava nunca (a Apple quase so tem filmes, o IMDb recusa apps com HTTP 403).
+  if (android_abrir_youtube(yt, "")) printf("[trailer] opened in the YouTube app\n");
+  else printf("[trailer] no app on this TV opens YouTube videos\n");
+  fflush(stdout);
+#elif defined(__EMSCRIPTEN__) || defined(NV_TPK)
   // SAMSUNG (e Android, por ora; TODO Intent ACTION_VIEW): NAO abre mais nada (#136). No wgt o window.open trocava a
   // propria pagina do app pelo youtube.com/watch — o video tocava, mas o
   // Voltar nao tinha mais o Nuvio para onde voltar. O trailer da Samsung
