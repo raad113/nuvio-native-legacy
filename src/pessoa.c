@@ -1,4 +1,5 @@
 #include "pessoa.h"
+#include "cleanstream.h"   // cleanstream_base: os premios pelo servidor de pulos
 #include <time.h>
 #include "dados.h"
 #include "idioma.h"
@@ -134,6 +135,24 @@ static int creditoProprio(const char *p, const char *fim, const char *papel) {
 }
 
 // NUVIO CLEAN LEGACY: premios e indicacoes do Wikidata (premios.h), depois de a pagina aparecer.
+// O SERVIDOR DE PULOS pergunta ao Wikidata e guarda 30 dias por pessoa e por obra (dono, 20/12/2026:
+// "do the server version"; a TV perguntando sozinha levava "muitos pedidos" e a pagina ficava vazia).
+// `caminho` comeca com "/api/awards/...". *st = 0 sem servidor ou sem resposta. O endereco nunca vai
+// para o registro.
+static char *premiosDoServidor(const char *caminho, int *st) {
+  const char *b = cleanstream_base();
+  *st = 0;
+  if (!b || !b[0]) return NULL;
+  size_t lb = strlen(b);
+  while (lb && b[lb - 1] == '/') lb--;
+  char url[1400];
+  if (snprintf(url, sizeof url, "%.*s%s", (int)lb, b, caminho) >= (int)sizeof url) return NULL;
+  const char *cab[] = { "Accept: application/json", NULL };
+  char *c = rede_baixar_st(url, 30, cab, st);
+  if (c && (*st < 200 || *st > 299)) { free(c); c = NULL; }
+  return c;
+}
+
 static void buscarPremios(unsigned g, long id) {
   char url[2400];
   if (premios_url(url, sizeof url, id) <= 0) return;
@@ -146,6 +165,19 @@ static void buscarPremios(unsigned g, long id) {
     const char *nl = g ? strchr(g, '\n') : NULL;
     if (nl && quando > 0 && time(NULL) - quando < 30L * 24 * 3600) { corpo = strdup(nl + 1); st = 200; }
     free(g); }
+  // Primeiro o servidor. Ele so falta (404) enquanto nao foi atualizado: ai o Wikidata direto, como antes.
+  if (!corpo) {
+    char cam[64]; snprintf(cam, sizeof cam, "/api/awards/person/%ld", id);
+    int sst = 0; corpo = premiosDoServidor(cam, &sst);
+    if (corpo) {
+      st = 200;
+      size_t n = strlen(corpo) + 32; char *gr = malloc(n);
+      if (gr) { snprintf(gr, n, "%ld\n%s", (long)time(NULL), corpo); dados_gravar(arq, gr); free(gr); }
+    } else if (sst != 404 && sst != 0) {
+      printf("[pessoa] awards from the server: HTTP %d (asked again in a minute)\n", sst); fflush(stdout);
+      return;
+    }
+  }
   // Depois de um "muitos pedidos" (HTTP 429, log do dono 19/12/2026), 10 min sem perguntar
   if (!corpo && time(NULL) < wikidataEsperarAte) { printf("[pessoa] awards from Wikidata: waiting after HTTP 429\n"); fflush(stdout); return; }
   if (!corpo) {
@@ -209,6 +241,21 @@ static void buscarPremiosObras(unsigned g, long id) {
     const char *nl = gr ? strchr(gr, '\n') : NULL;
     if (nl && quando > 0 && time(NULL) - quando < 30L * 24 * 3600) { corpo = strdup(nl + 1); st = 200; }
     free(gr); }
+  if (!corpo) {   // primeiro o servidor (ver premiosDoServidor)
+    char cam[1300]; size_t k = (size_t)snprintf(cam, sizeof cam, "/api/awards/works?movie=");
+    for (int i = 0; i < nf && k + 14 < sizeof cam; i++) k += (size_t)snprintf(cam + k, sizeof cam - k, "%s%ld", i ? "," : "", fil[i]);
+    k += (size_t)snprintf(cam + k, sizeof cam - k, "&tv=");
+    for (int i = 0; i < ns && k + 14 < sizeof cam; i++) k += (size_t)snprintf(cam + k, sizeof cam - k, "%s%ld", i ? "," : "", ser[i]);
+    int sst = 0; corpo = premiosDoServidor(cam, &sst);
+    if (corpo) {
+      st = 200;
+      size_t n = strlen(corpo) + 32; char *gr = malloc(n);
+      if (gr) { snprintf(gr, n, "%ld\n%s", (long)time(NULL), corpo); dados_gravar(arq, gr); free(gr); }
+    } else if (sst != 404 && sst != 0) {
+      printf("[pessoa] film awards from the server: HTTP %d (asked again in a minute)\n", sst); fflush(stdout);
+      return;
+    }
+  }
   if (!corpo && time(NULL) < wikidataEsperarAte) return;
   if (!corpo) {
     const char *cab[] = { "User-Agent: NuvioCleanLegacy/3.0 (https://github.com/raad113/nuvio-native-legacy; TV app)",
