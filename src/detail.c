@@ -7825,13 +7825,28 @@ static void desenhaPessoa(float a) {
       // Premio: uma faixa no alto do cartaz, "Oscar Winner +2" / "Oscar Nominee" (o dono escolheu a
       // opcao C do mock-up, 19/12/2026): dourada com letra escura = venceu, verde-azulada com letra
       // branca = indicado. Desenhada ANTES do selo "visto", que fica por cima no canto.
+      // O selo "visto" deste cartao (desenhado depois da faixa, por cima dela)
+      int vistoAqui = 0;
+      if (ajustes_selo_visto() && pessoa_credito_imdb(i)[0]) {
+        const char *im = pessoa_credito_imdb(i);
+        const char *tp = !strcmp(pessoa_credito_tipo(i), "tv") ? "series" : "movie";
+        int idx = cat_indice_por_imdb(im);
+        const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
+        vistoAqui = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
+      }
       { char nome[32]; int venceu = 0, outros = 0;
         if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros)) {
           char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
           // "+N": outros premios do titulo (Globo de Ouro, BAFTA...) alem do que a faixa mostra
           if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
           int cr = venceu ? 35 : 255, cg = venceu ? 28 : 255, cb = venceu ? 10 : 255;
-          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 20.0f);
+          // Com o selo "visto" no canto, o texto fica a esquerda dele (o "+3" sumia embaixo do selo, foto
+          // do dono 20/12/2026); sem selo, centrado no cartaz
+          float selo = 0.0f;
+          if (vistoAqui) { float dd = r.w * 0.13f, mm = r.w * 0.06f;
+            dd = dd < 26.0f ? 26.0f : dd > 40.0f ? 40.0f : dd; mm = mm < 8.0f ? 8.0f : mm > 14.0f ? 14.0f : mm;
+            selo = dd + mm + 6.0f; }
+          TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 16.0f - selo);
           float fh = (float)lt.h + 12.0f;
           float br = venceu ? 236 / 255.0f : 0.09f, bg = venceu ? 196 / 255.0f : 0.42f, bb = venceu ? 92 / 255.0f : 0.40f;
           // Cantos de cima iguais aos do cartaz: um retangulo arredondado mais alto, cortado na altura da faixa
@@ -7843,17 +7858,12 @@ static void desenhaPessoa(float a) {
           { gfx_recorte(r.x, r.y, r.w, fh);
             gfx_cor((GfxRect){ r.x, r.y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
             gfx_sem_recorte(); }
-          txt_desenhar_alpha(lt, r.x + (r.w - (float)lt.w) * 0.5f, r.y + 6.0f, a);
+          { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
+            if (tx < r.x + 8.0f) tx = r.x + 8.0f;
+            txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }
         } }
       // NUVIO CLEAN LEGACY: o selo "visto" tambem na filmografia (o mesmo dos cartazes da Home)
-      if (ajustes_selo_visto() && pessoa_credito_imdb(i)[0]) {
-        const char *im = pessoa_credito_imdb(i);
-        const char *tp = !strcmp(pessoa_credito_tipo(i), "tv") ? "series" : "movie";
-        int idx = cat_indice_por_imdb(im), visto;
-        const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
-        visto = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
-        if (visto) badges_selo_visto(r.x, r.y, r.w, a);
-      }
+      if (vistoAqui) badges_selo_visto(r.x, r.y, r.w, a);
       { TxtLinha lc = txt_linha_corta(TXT_DET_META2, pessoa_credito_titulo(i),
                                       230, 234, 242, 255, PES_CARD_W);
         txt_desenhar_alpha(lc, x, y + PES_CARD_H + 12.0f, a);

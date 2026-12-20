@@ -40,9 +40,16 @@ static int nPremios, premiosProntos;
 // list the poster tags read: the person's awards plus the works' (dono, 19/12/2026: The Godfather
 // had no tag on Coppola's page).
 #define PES_OBRAS 1200
-static Premio premiosTag[PES_PREMIOS + PES_OBRAS];
-static int nPremiosTag;
+static Premio premiosTag[PES_PREMIOS + PES_OBRAS], obras[PES_OBRAS];
+static int nPremiosTag, nObras;
+// premiosTag = os da pessoa + os das obras (com a trava)
+static void remontarTag(void) {
+  nPremiosTag = 0;
+  if (nPremios) { memcpy(premiosTag, premios, sizeof *premios * (size_t)nPremios); nPremiosTag = nPremios; }
+  if (nObras) { memcpy(premiosTag + nPremiosTag, obras, sizeof *obras * (size_t)nObras); nPremiosTag += nObras; }
+}
 static time_t wikidataEsperarAte;   // 10 min sem perguntar depois de um HTTP 429
+static int premiosObrasOk;          // os premios das obras desta pagina chegaram
 static int nCred;
 
 static char nome[80], foto[200], bio[1400], area[24];
@@ -165,8 +172,7 @@ static void buscarPremios(unsigned g, long id) {
     nPremios = n > 0 ? n : 0;
     if (n > 0) memcpy(premios, v, sizeof *v * (size_t)n);
     premiosProntos = n >= 0;
-    nPremiosTag = nPremios;
-    if (nPremios) memcpy(premiosTag, premios, sizeof *premios * (size_t)nPremios);
+    remontarTag();
   }
   pthread_mutex_unlock(&trava);
   free(v);
@@ -192,7 +198,10 @@ static void buscarPremiosObras(unsigned g, long id) {
   }
   pthread_mutex_unlock(&trava);
   char url[4000];
-  if (premios_url_obras(url, sizeof url, fil, nf, ser, ns) <= 0) return;
+  if (premios_url_obras(url, sizeof url, fil, nf, ser, ns) <= 0) {
+    pthread_mutex_lock(&trava); if (g == geracao) premiosObrasOk = 1; pthread_mutex_unlock(&trava);
+    return;
+  }
   char arq[56]; snprintf(arq, sizeof arq, "premios-obras-%ld.json", id);
   char *corpo = NULL; int st = 0;
   { char *gr = dados_ler(arq);
@@ -218,11 +227,10 @@ static void buscarPremiosObras(unsigned g, long id) {
   free(corpo);
   int casam = 0;
   pthread_mutex_lock(&trava);
+  if (g == geracao && n >= 0) premiosObrasOk = 1;
   if (g == geracao && n > 0) {
-    nPremiosTag = nPremios;
-    memcpy(premiosTag, premios, sizeof *premios * (size_t)nPremios);
-    memcpy(premiosTag + nPremiosTag, v, sizeof *v * (size_t)n);
-    nPremiosTag += n;
+    memcpy(obras, v, sizeof *v * (size_t)n); nObras = n;
+    remontarTag();
     for (int i = 0; i < nCred; i++) { char t[32]; if (premios_selo(premiosTag, nPremiosTag, cred[i].tmdb, cred[i].tipo, cred[i].im, t, sizeof t, NULL, NULL)) casam++; }
   }
   pthread_mutex_unlock(&trava);
@@ -499,6 +507,24 @@ static void buscarPedido(const Pedido *pedido) {
   buscarPremios(pedido->geracao, id);
   buscarPremiosObras(pedido->geracao, id);
   resolverImdbs(pedido->geracao);
+  // DE NOVO SOZINHO enquanto a pagina estiver aberta (dono, 20/12/2026: a pagina de Marlon Brando sem
+  // nenhum premio; o Wikidata tem 18): uma vez por minuto, ate 6 vezes, o que nao veio (resposta
+  // ruim, rede ou a espera de 10 min depois de um HTTP 429). Sai assim que outra pessoa e aberta.
+  for (int vez = 0; vez < 6; vez++) {
+    int falta;
+    pthread_mutex_lock(&trava); falta = pedido->geracao == geracao && (!premiosProntos || !premiosObrasOk); pthread_mutex_unlock(&trava);
+    if (!falta) break;
+    for (int s2 = 0; s2 < 60; s2++) {
+      SDL_Delay(1000);
+      int outra; pthread_mutex_lock(&trava); outra = pedido->geracao != geracao; pthread_mutex_unlock(&trava);
+      if (outra) return;
+    }
+    if (time(NULL) < wikidataEsperarAte) continue;
+    printf("[pessoa] awards: trying Wikidata again (%d)\n", vez + 1); fflush(stdout);
+    pthread_mutex_lock(&trava); int pessoaOk = premiosProntos; pthread_mutex_unlock(&trava);
+    if (!pessoaOk) buscarPremios(pedido->geracao, id);
+    buscarPremiosObras(pedido->geracao, id);
+  }
 }
 
 static void *buscar(void *arg) {
@@ -528,7 +554,7 @@ void pessoa_pedir(long tmdbId, const char *nomeConhecido, const char *fotoConhec
   geracao++;
   idPedido = tmdbId;
   nCred = 0; pronta = 0; falhou = 0; bio[0] = 0; area[0] = 0;
-  nPremios = 0; premiosProntos = 0; nPremiosTag = 0;
+  nPremios = 0; premiosProntos = 0; nPremiosTag = 0; nObras = 0; premiosObrasOk = 0;
   // O nome e a foto que o elenco ja tinha entram na hora, para a tela abrir
   // com conteudo em vez de vazia enquanto a rede responde.
   snprintf(nomeSemente, sizeof nomeSemente, "%s", nomeConhecido ? nomeConhecido : "");
