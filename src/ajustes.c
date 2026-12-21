@@ -734,6 +734,7 @@ typedef enum {
   AJ_IA_TV,        // Nuvio Clean Legacy: find kissing/nudity/sex on screen with AI on this TV (Android only). 0 On, 1 Off, 2 Editor mode. Device-local, append-only; off.
   AJ_EDITOR_CHAVE, // Nuvio Clean Legacy: editor key for the skip server (editorclean.txt, masked). Action, append-only.
   AJ_LOG_EDITOR,   // Nuvio Clean Legacy: editors' TVs send their log by themselves (after a film, going to the background, the start-up watchdog). Device-local, append-only; off.
+  AJ_SELO_LANCAMENTO, // Nuvio Clean Legacy: the release band on film posters ("Digital · Jan 15" / "In cinemas"). Device-local, append-only; on.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1884,6 +1885,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Achar cenas com IA nesta TV", V_IA_TV, 3),    // local: iaTvLocal (so Android); 2 = Modo editor
   ACAO("Chave de editor"),                           // editorclean.txt (dados), mascarada
   ESC("Enviar registro sozinho (editores)", V_LIGA, 2), // local: logEditorLocal; so com a chave de editor
+  ESC("Faixa de lançamento nos pôsteres", V_LIGA, 2),   // local: seloLancamentoLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2226,6 +2228,7 @@ static const char *CHAVE[] = {
   // LOCAL e SEM o "-" no arquivo: a chave e credencial e mora em editorclean.txt (dados).
   "-editorCleanChave",
   "logEditorLocal",
+  "seloLancamentoLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3671,6 +3674,7 @@ int ajustes_legenda_mudo(void) { return lig(AJ_LEGENDA_MUDO); }
 int ajustes_ia_tv(void) { return valor[AJ_IA_TV] == 0 || valor[AJ_IA_TV] == 2; }
 int ajustes_ia_editor(void) { return valor[AJ_IA_TV] == 2; }
 int ajustes_log_editor(void) { return lig(AJ_LOG_EDITOR) && cleanstream_editor(); }
+int ajustes_selo_lancamento(void) { return lig(AJ_SELO_LANCAMENTO); }
 void ajustes_ia_tv_desligar(void) { if (ajustes_ia_tv()) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
@@ -6248,6 +6252,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_SUAVIZAR_DEGRADES: /* panel banding and grain preference, only this TV */
     case AJ_VIDRO_QUALIDADE: /* o custo do desfoque e da GPU desta TV */
     case AJ_SELO_VISTO:     /* o web nao tem a escolha */
+    case AJ_SELO_LANCAMENTO:
     case AJ_OCULTAR_FILMES_VISTOS: /* por perfil desta TV; fora do blob da conta */
     case AJ_BIB_HOME:       /* #507: idem */
     case AJ_REACAO_CREDITOS: /* o web nao tem a pergunta */
@@ -7994,6 +7999,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_DESCOBRIR: return "Onde fica a tela Descobrir: junto da Busca, como item próprio na barra lateral, ou em lugar nenhum.";
     case AJ_BIB_HOME: return "Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.";
     case AJ_SELO_VISTO: return "Marca no pôster dos títulos que você já assistiu: um ícone de check ou a palavra Assistido.";
+    case AJ_SELO_LANCAMENTO: return "Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.";
     case AJ_OCULTAR_FILMES_VISTOS: return "Oculta filmes já assistidos nas fileiras de descoberta. Busca e Biblioteca continuam mostrando todos. Vale para este perfil neste aparelho.";
     case AJ_ROTULOS: return "Escreve o nome do título abaixo do cartaz. A maior parte da arte já traz o nome impresso.";
     case AJ_NOME_ADDON: return "Acrescenta o nome do addon ao título da fileira, para separar dois catálogos com o mesmo nome.";
@@ -10920,7 +10926,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: case AJ_DESCOBRIR: case AJ_ROTULOS:
     case AJ_NOME_ADDON: case AJ_SUFIXO_TIPO: case AJ_OCULTAR_NLANC: case AJ_MURAL_TITULOS:
-    case AJ_NOTAS_HOME: case AJ_GRAD_CLASSICO: case AJ_SELO_VISTO: case AJ_OCULTAR_FILMES_VISTOS: case AJ_BIB_HOME: case AJ_TITULO_FIL:
+    case AJ_NOTAS_HOME: case AJ_GRAD_CLASSICO: case AJ_SELO_VISTO: case AJ_SELO_LANCAMENTO: case AJ_OCULTAR_FILMES_VISTOS: case AJ_BIB_HOME: case AJ_TITULO_FIL:
       return AJPV_HOME;
     case AJ_CW_LIGADO: case AJ_CW_OK: case AJ_CW_FONTE:
     case AJ_CW_ESTILO: case AJ_CW_THUMB: case AJ_CW_BLUR_PROX:

@@ -162,7 +162,8 @@ int ajustes_pasta_nome(void);    // Nuvio Clean Legacy: folder names on collecti
 int ajustes_relato_diferentes(char *dst, size_t n);
 int ajustes_ia_tv(void);          // Nuvio Clean Legacy: AI on this TV runs (On or Editor mode; Android only; off by default)
 int ajustes_ia_editor(void);
-int ajustes_log_editor(void);     // Nuvio Clean Legacy: editors' automatic log (on and an editor key set)      // Nuvio Clean Legacy: Editor mode: the AI runs, nothing is covered or skipped
+int ajustes_log_editor(void);
+int ajustes_selo_lancamento(void);   // Nuvio Clean Legacy: the release band on film posters (on by default)     // Nuvio Clean Legacy: editors' automatic log (on and an editor key set)      // Nuvio Clean Legacy: Editor mode: the AI runs, nothing is covered or skipped
 void ajustes_ia_tv_desligar(void); // after the AI closed the app (safety flag)
 int ajustes_legenda_mudo(void);  // Nuvio Clean Legacy: mute swear words on adults' profiles (off by default)
 int ajustes_som_abertura(void);  // 0 Shimmer, 1 Chime, 2 Off

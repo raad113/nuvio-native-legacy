@@ -572,7 +572,7 @@ float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
 #include "selodigital.h"
 float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
   char data[32], rot[64];
-  if (!tipo || strcmp(tipo, "movie")) return 0.0f;
+  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
   int k = selodigital_para(imdb, data, sizeof data);
   if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
     return badges_faixa_topo(r, raio, yOff, rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, 0, vistoAqui, a); }
