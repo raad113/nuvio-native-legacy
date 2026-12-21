@@ -558,12 +558,15 @@ float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
     selo = dd + mm + 6.0f; }
   TxtLinha lt = txt_linha_corta(TXT_MINI, rot, c, letraEscura ? 28 : 255, letraEscura ? 10 : 255, 255, r.w - 16.0f - selo);
   float fh = (float)lt.h + 12.0f, y = r.y + yOff;
+  // A borda de cima do retangulo arredondado e suavizada (1-2 px meio transparentes): comecando 3 px
+  // acima e cortando no alto do cartaz, essa borda fica fora e a primeira linha do poster nao aparece
+  // (a linha fina que o dono fotografou, 21/12/2026). Opaca: o poster nao transparece.
   if (yOff <= 0.0f) {
-    float rp = raio * r.h, alto = fh + rp * 2.0f;
+    float rp = raio * r.h, alto = fh + 3.0f + rp * 2.0f;
     gfx_recorte(r.x, y, r.w, fh);
-    gfx_cor((GfxRect){ r.x, y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+    gfx_cor((GfxRect){ r.x, y - 3.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, a);
     gfx_sem_recorte();
-  } else gfx_cor((GfxRect){ r.x, y, r.w, fh }, 0.0f, br, bg, bb, 0.95f * a);
+  } else gfx_cor((GfxRect){ r.x, y, r.w, fh }, 0.0f, br, bg, bb, a);
   { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
     if (tx < r.x + 8.0f) tx = r.x + 8.0f;
     txt_desenhar_alpha(lt, tx, y + 6.0f, a); }
@@ -595,8 +598,9 @@ void badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, floa
   if (onde == 1) {   // faixa na base, cantos de baixo iguais aos do cartaz
     TxtLinha lt = txt_linha_corta(TXT_MINI, rot, 255, 255, 255, 255, r.w - 16.0f);
     float fh = (float)lt.h + 12.0f, y = r.y + r.h - fh, rp = raio * r.h, alto = fh + rp * 2.0f;
+    alto += 3.0f;   // idem: a borda suavizada de baixo fica fora do corte
     gfx_recorte(r.x, y, r.w, fh);
-    gfx_cor((GfxRect){ r.x, y - rp * 2.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+    gfx_cor((GfxRect){ r.x, y - rp * 2.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, a);
     gfx_sem_recorte();
     txt_desenhar_alpha(lt, r.x + (r.w - (float)lt.w) * 0.5f, y + 6.0f, a);
   } else if (onde == 2) pilula(r.x + r.w * 0.5f, r.y + r.h * 0.80f - 30.0f, rot, br, bg, bb, r.w, a);
