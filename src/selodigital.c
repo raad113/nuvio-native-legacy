@@ -10,13 +10,16 @@ int selodigital_regra(const char *status, const char *data, const char *hoje, ch
   if (dst && n) dst[0] = 0;
   if (!status || !dst || !n) return SD_NADA;
   if (!strcmp(status, "cinema")) return SD_CINEMA;
-  if (strcmp(status, "upcoming") || !data || strlen(data) < 10) return SD_NADA;
+  int tipo = SD_DATA;
+  if (!strncmp(status, "r-", 2)) tipo = !strcmp(status, "r-cinema") ? SD_CINEMA_EM : !strcmp(status, "r-digital") ? SD_DATA : SD_ESTREIA;
+  else if (strcmp(status, "upcoming")) return SD_NADA;
+  if (!data || strlen(data) < 10) return SD_NADA;
   if (hoje && strlen(hoje) >= 10 && strncmp(data, hoje, 10) <= 0) return SD_NADA;   // the day came: out now
   int a = atoi(data), m = atoi(data + 5), d = atoi(data + 8);
   if (m < 1 || m > 12 || d < 1) return SD_NADA;
   if (hoje && strlen(hoje) >= 4 && atoi(hoje) != a) snprintf(dst, n, "%s %d, %d", MES[m - 1], d, a);
   else snprintf(dst, n, "%s %d", MES[m - 1], d);
-  return SD_DATA;
+  return tipo;
 }
 
 int selodigital_ler(const char *json, void (*fn)(const char *, const char *, const char *, void *), void *u) {
@@ -49,6 +52,23 @@ int selodigital_ler(const char *json, void (*fn)(const char *, const char *, con
         if (of) { js_texto(o, of, "status", st, sizeof st); js_texto(o, of, "date", dt, sizeof dt); }
       }
     }
+    // Not out anywhere yet: "upcoming": { "kind": "release", "date": ..., "via": "cinema" } (the owner,
+    // 21/12/2026: when it comes to cinemas). Kept as status "r-<via>" with that date.
+    { const char *up = strstr(p, "\"upcoming\":");
+      if (up && up < f) {
+        const char *o = up + 11;
+        while (o < f && *o != '{' && *o != 'n') o++;
+        if (o < f && *o == '{') {
+          const char *of = js_fim(o);
+          char kind[16] = "", via[12] = "", d2[16] = "";
+          if (of) { js_texto(o, of, "kind", kind, sizeof kind); js_texto(o, of, "via", via, sizeof via);
+                    js_texto(o, of, "date", d2, sizeof d2); }
+          if (!strcmp(kind, "release") && d2[0]) {
+            snprintf(st, sizeof st, "r-%s", via[0] ? via : "cinema");
+            snprintf(dt, sizeof dt, "%s", d2);
+          }
+        }
+      } }
     fn(id, st, dt, u); n++;
     p = f;
   }

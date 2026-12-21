@@ -23,6 +23,16 @@ int main(void) {
   assert(!strcmp(visto[1][0], "tt2") && !strcmp(visto[1][1], "cinema") && !visto[1][2][0]);
   assert(!strcmp(visto[2][0], "tt3") && !visto[2][1][0]);
   assert(selodigital_ler("nope", cb, NULL) == -1);
-  printf("ok: selodigital (3 tests)\n");
+  assert(selodigital_regra("r-cinema", "2026-02-06", "2026-01-10", b, sizeof b) == SD_CINEMA_EM && !strcmp(b, "Feb 6"));
+  assert(selodigital_regra("r-digital", "2026-02-06", "2026-01-10", b, sizeof b) == SD_DATA);
+  assert(selodigital_regra("r-disc", "2026-02-06", "2026-01-10", b, sizeof b) == SD_ESTREIA);
+  assert(selodigital_regra("r-cinema", "2026-01-10", "2026-01-10", b, sizeof b) == SD_NADA);   // the day came
+  nv = 0;
+  const char *k = "{\"tt9\":{\"digital\":{\"status\":\"unknown\",\"date\":null},\"upcoming\":{\"kind\":\"release\",\"date\":\"2026-02-06\",\"via\":\"cinema\"}},"
+                  "\"tt8\":{\"digital\":{\"status\":\"upcoming\",\"date\":\"2026-03-01\"},\"upcoming\":{\"kind\":\"digital\",\"date\":\"2026-03-01\"}}}";
+  assert(selodigital_ler(k, cb, NULL) == 2);
+  assert(!strcmp(visto[0][1], "r-cinema") && !strcmp(visto[0][2], "2026-02-06"));
+  assert(!strcmp(visto[1][1], "upcoming") && !strcmp(visto[1][2], "2026-03-01"));
+  printf("ok: selodigital (5 tests)\n");
   return 0;
 }

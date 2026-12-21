@@ -65,6 +65,7 @@ static void heroTempoInicio(int indice) {
 #include "gif.h"
 #include "gifcolecao.h"
 #include "badges.h"
+#include "premioslib.h"
 #include "selospacote.h"
 #include "svdesenho.h"
 #include "amigostitulo.h"
@@ -7667,11 +7668,27 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // NUVIO CLEAN LEGACY: filme ainda fora do digital: a faixa no alto ("Digital · 15 jan" /
           // "Nos cinemas"; o dono, 21/12/2026), por baixo do selo de visto
           if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO) {
-            if (badges_poster_betterposters(caminho, cItem->origem, cItem->poster))   // o selo deles fica no alto
+            int bp = badges_poster_betterposters(caminho, cItem->origem, cItem->poster);
+            int vistoSelo = ajustes_selo_visto() && cat_visto(cItem);
+            float hp = 0.0f;
+            // NUVIO CLEAN LEGACY: na fileira da Biblioteca, a faixa do premio no alto (como na filmografia;
+            // o dono, 21/12/2026), e a do lancamento logo abaixo dela. No BetterPosters o selo deles fica.
+            if (!bp && r >= 0 && !strcmp(fileiras[r].chave, "library")) {
+              char nome[32]; int venceu = 0, outros = 0;
+              if (premioslib_selo(cItem->imdb, cItem->tipo, nome, sizeof nome, &venceu, &outros)) {
+                char base[48], rot[64];
+                snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
+                if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
+                hp = badges_faixa_topo((GfxRect){ px, py, w, h }, raio, 0.0f, rot,
+                                       venceu ? 236 / 255.0f : 0.09f, venceu ? 196 / 255.0f : 0.42f,
+                                       venceu ? 92 / 255.0f : 0.40f, venceu, vistoSelo, 1.0f);
+              }
+            }
+            if (bp)   // o selo deles fica no alto
               badges_faixa_lancamento_bp((GfxRect){ px, py, w, h }, raio, cItem->imdb, cItem->tipo, 1.0f);
             else
-              badges_faixa_lancamento((GfxRect){ px, py, w, h }, raio, 0.0f, cItem->imdb, cItem->tipo,
-                                      ajustes_selo_visto() && cat_visto(cItem), 1.0f);
+              badges_faixa_lancamento((GfxRect){ px, py, w, h }, raio, hp, cItem->imdb, cItem->tipo,
+                                      vistoSelo && hp <= 0.0f, 1.0f);
           }
           if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO &&
               ajustes_selo_visto() && cat_visto(cItem)) {

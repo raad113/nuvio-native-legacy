@@ -7,6 +7,8 @@
 #include <android/log.h>
 #include <jni.h>
 #include <pthread.h>
+#include <sys/ioctl.h>
+#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -149,6 +151,7 @@ static void *espelho(void *arg) {
   char buf[2048], linha[1100];
   size_t nl = 0;
   ssize_t n;
+  int atrasado = 0;
   (void)arg;
   while ((n = read(fdLeitura, buf, sizeof buf)) > 0) {
     ssize_t i;
@@ -160,10 +163,16 @@ static void *espelho(void *arg) {
       }
       ssize_t off = 0; while (off < n) { ssize_t w = write(fdArquivo, buf + off, (size_t)(n - off)); if (w <= 0) break; off += w; }
     }
+    // NUVIO CLEAN LEGACY: o logcat nunca segura o app (3.0.92: o relato de 3 s levava 0,6-0,9 s na
+    // Home). Com o pipe cheio, todo printf do fio principal esperava este fio, e o logd do Android
+    // pode ser lento. Com mais de 8 KB esperando no pipe, estas linhas vao so para o arquivo.
+    { int pend = 0;
+      atrasado = ioctl(fdLeitura, FIONREAD, &pend) == 0 && pend > 8192;
+    }
     for (i = 0; i < n; i++) {
       if (buf[i] == '\n' || nl + 1 >= sizeof linha) {
         linha[nl] = 0;
-        if (nl) __android_log_write(ANDROID_LOG_INFO, AND_TAG, linha);
+        if (nl && !atrasado) __android_log_write(ANDROID_LOG_INFO, AND_TAG, linha);
         nl = 0;
         if (buf[i] != '\n') linha[nl++] = buf[i];
       } else linha[nl++] = buf[i];
@@ -177,6 +186,9 @@ static void espelharNoLogcat(void) {
   pthread_t t;
   fflush(stdout); fflush(stderr);
   if (pipe(p) != 0) return;
+#ifdef F_SETPIPE_SZ
+  fcntl(p[1], F_SETPIPE_SZ, 1 << 20);   // 1 MB de folga antes de um printf esperar
+#endif
   fdArquivo = dup(STDOUT_FILENO);   // o arquivo de log (ou /dev/null)
   fdLeitura = p[0];
   if (pthread_create(&t, NULL, espelho, NULL) != 0) {

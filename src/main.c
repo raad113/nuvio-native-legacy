@@ -2405,6 +2405,9 @@ int main(int argc, char **argv) {
       // NUVIO CLEAN LEGACY: o proprio relatorio de 3 s, medido em partes (o dono, 21/12/2026: pausas de
       // ~0,5 s fora de todas as fases); so vai ao log quando passa de 80 ms
       Uint64 tRel0 = NV_T0(); double rMem = 0, rCache = 0, rPrint = 0;
+      // Nuvio Clean Legacy: marcas dentro do "resto" (3.0.92: resto de 640-940 ms a cada 3 s na Home).
+      Uint64 r3t[16]; int r3l[16], r3n = 0;
+#define R3_MARCA() do { if (r3n < 16) { r3l[r3n] = __LINE__; r3t[r3n++] = NV_T0(); } } while (0)
       int itens, pend, quentes; long bytes, bytesQ;
       char memoria[96];
       memlog_amostra(memoria, sizeof memoria);
@@ -2471,12 +2474,17 @@ int main(int argc, char **argv) {
              dados_persistente() ? "" : "  <<< SEM PERSISTENCIA");
       rPrint = NV_DT(tPr);
       // O medidor de desempenho na tela (desempenho.h) le os mesmos numeros.
+      R3_MARCA();
       desempenho_amostra((float)(quadros * 1000.0 / (double)(agora - ultRelato)), (float)pior, janks,
                          quentes, (float)(bytesQ / 1048576.0), pend, tex_despejos, tex_despejos_quentes,
                          (float)rssMB());
+      R3_MARCA();
       avisos_sinal(NULL, (float)rssMB());   // batida: no maximo 1 a cada 60 s
+      R3_MARCA();
       seguro_batida(SDL_GetTicks() / 1000); // confirma mudancas arriscadas depois de 3 min
+      R3_MARCA();
       corviva_gravar_se_preciso(0);          // corviva.txt: no maximo 1 a cada 20 s
+      R3_MARCA();
       dados_sync_sucessos = 0;
       dados_sync_falhas = 0;
 #ifdef __EMSCRIPTEN__
@@ -2530,6 +2538,7 @@ int main(int argc, char **argv) {
       // GPU time of the window, by the GPU's own clock (gputempo.h). Only where
       // the extension exists; the line is what tells a 17 ms frame from a 30 ms
       // one when both show as "33" to the CPU.
+      R3_MARCA();
       { double gMed = 0, gPior, gUlt, gP90 = gputempo_p90(); int gN = gputempo_colher(&gMed, &gPior, &gUlt);
         int janelaTv = resolucaoTvJanela(agora, ultRelato, dw, dh, pedeW, pedeH);
         if (gN > 0) printf("[gpu-tempo] med=%.1fms pior=%.1fms ult=%.1fms n=%d\n", gMed, gPior, gUlt, gN);
@@ -2578,6 +2587,7 @@ int main(int argc, char **argv) {
                         i18n("Interface em 1080p: esta TV não aguenta 4K"), 8000u, 0);
           }
         } }
+      R3_MARCA();
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
                " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s\n",
@@ -2604,6 +2614,7 @@ int main(int argc, char **argv) {
       // Instrumento de campo (gfx.h, gfx_modos_desligados): a lista em
       // /tmp/nuvio-gfx-off desliga modos de desenho; e o preenchimento do
       // ultimo quadro por modo, para saber quem pesa sem recompilar.
+      R3_MARCA();
       { FILE *fq = fopen("/tmp/nuvio-quadros", "r"); rastroQuadros = fq != NULL; if (fq) fclose(fq); }
       { FILE *fo = fopen("/tmp/nuvio-gfx-off", "r");
         unsigned long long m = 0; int n;
@@ -2680,12 +2691,14 @@ int main(int argc, char **argv) {
       printf("[gpu] nivel=%d fill-pior=%.2fx cheias=%d rects=%d\n",
              gpun_nivel(), pFill, pNCheio, pNRect);
 #endif
+      R3_MARCA();
       fflush(stdout);
       // A MESMA linha vai para um arquivo. No aparelho a saida padrao do app
       // lancado pelo applicationManager nao chega a lugar nenhum que se possa
       // ler, e rodar o binario a mao nao funciona (sem a identidade do app o
       // compositor recusa a superficie e ele morre em silencio). Sem isto nao
       // ha como MEDIR quadro no aparelho — so olhar e achar.
+      R3_MARCA();
       { FILE *fp = fopen("/tmp/nuvio-fps.txt", "w");
         if (fp) {
           fprintf(fp, "drawable=%dx%d FPS=%.1f pior=%.1fms janks=%d"
@@ -2701,9 +2714,20 @@ int main(int argc, char **argv) {
                   txt_despejos);
           fclose(fp);
         } }
+      R3_MARCA();
       { double rTot = NV_DT(tRel0);
-        if (rTot > 80.0) printf("[relato-3s] %.0f ms (memoria %.0f, cache de arte %.0f, linha FPS %.0f, resto %.0f)\n",
-                                rTot, rMem, rCache, rPrint, rTot - rMem - rCache - rPrint); }
+        if (rTot > 80.0) {
+          int a, b = -1; double pm = 0;
+          for (a = 0; a + 1 < r3n; a++) {
+            double g = (double)(r3t[a + 1] - r3t[a]) * 1000.0 / perFreq;
+            if (g > pm) { pm = g; b = a; }
+          }
+          printf("[relato-3s] %.0f ms (memoria %.0f, cache de arte %.0f, linha FPS %.0f, resto %.0f; "
+                 "maior passo %.0f ms entre main.c:%d e %d)\n",
+                 rTot, rMem, rCache, rPrint, rTot - rMem - rCache - rPrint,
+                 pm, b >= 0 ? r3l[b] : 0, b >= 0 ? r3l[b + 1] : 0);
+        } }
+#undef R3_MARCA
       quadros = 0; ultRelato = agora; pior = 0; janks = 0; piorTxtMs = 0; piorTxtN = 0;
       txt_despejos = 0;
       tex_despejos = 0; tex_despejos_quentes = 0;

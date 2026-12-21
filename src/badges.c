@@ -573,12 +573,21 @@ float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
   return fh;
 }
 #include "selodigital.h"
-float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
-  char data[32], rot[64];
-  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
+// O texto e a cor da faixa de lancamento; 0 = nada. Roxa "Digital · 15 jan"; vermelha "Nos cinemas ·
+// 6 fev" (ainda nao saiu em lugar nenhum, estreia nos cinemas; o dono, 21/12/2026); azul "Lancamento ·".
+static int lancamentoRotulo(const char *imdb, char *rot, size_t n, float *br, float *bg, float *bb) {
+  char data[32];
   int k = selodigital_para(imdb, data, sizeof data);
-  if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
-    return badges_faixa_topo(r, raio, yOff, rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, 0, vistoAqui, a); }
+  if (k == SD_DATA) { snprintf(rot, n, i18n("Digital \xc2\xb7 %s"), data); *br = 150 / 255.0f; *bg = 70 / 255.0f; *bb = 200 / 255.0f; return 1; }
+  if (k == SD_CINEMA_EM) { snprintf(rot, n, i18n("Nos cinemas \xc2\xb7 %s"), data); *br = 196 / 255.0f; *bg = 40 / 255.0f; *bb = 52 / 255.0f; return 1; }
+  if (k == SD_ESTREIA) { snprintf(rot, n, i18n("Lan\xc3\xa7" "amento \xc2\xb7 %s"), data); *br = 30 / 255.0f; *bg = 100 / 255.0f; *bb = 190 / 255.0f; return 1; }
+  return 0;
+}
+float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
+  char rot[64]; float br, bg, bb;
+  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
+  if (lancamentoRotulo(imdb, rot, sizeof rot, &br, &bg, &bb))
+    return badges_faixa_topo(r, raio, yOff, rot, br, bg, bb, 0, vistoAqui, a);
   // So nos cinemas, sem data digital: nada (o dono, 21/12/2026: o selo do BetterPosters ja diz
   // "nos cinemas"; o nosso so aparece quando ha a data do digital)
   return 0.0f;
@@ -607,11 +616,10 @@ void badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, floa
   else pilula(r.x + r.w * 0.5f, r.y + r.h * 0.105f, rot, br, bg, bb, r.w, a);
 }
 float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const char *tipo, float a) {
-  char data[32], rot[64];
+  char rot[64]; float br, bg, bb;
   if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
-  int k = selodigital_para(imdb, data, sizeof data);
-  if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
-    badges_lancamento_em(r, raio, ajustes_lancamento_bp(), rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, a); return 1.0f; }
+  if (lancamentoRotulo(imdb, rot, sizeof rot, &br, &bg, &bb)) {
+    badges_lancamento_em(r, raio, ajustes_lancamento_bp(), rot, br, bg, bb, a); return 1.0f; }
   return 0.0f;   // nos cinemas sem data digital: nada (ver badges_faixa_lancamento)
 }
 // O poster deste cartao e do BetterPosters? (a arte do proprio addon, que traz o selo dele no alto)
