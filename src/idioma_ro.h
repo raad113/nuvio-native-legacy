@@ -5601,6 +5601,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "O cerere pe episod: se încarcă când cobori aici"),
   T("Uma curadoria por tema e atmosfera", "O selecție după temă și atmosferă"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "O frază despre tine. Fără e-mail sau linkuri."),
   T("Uma imagem não decodificou", "O imagine nu s-a decodat"),
   T("Uma linha do tempo", "O cronologie"),

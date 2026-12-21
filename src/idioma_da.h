@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Én forespørgsel pr. afsnit: indlæses, når du flytter ned hertil"),
   T("Uma curadoria por tema e atmosfera", "Et udvalg efter tema og stemning"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "En linje om dig. Ingen e-mail eller links."),
   T("Uma imagem não decodificou", "Et billede kunne ikke afkodes"),
   T("Uma linha do tempo", "En tidslinje"),

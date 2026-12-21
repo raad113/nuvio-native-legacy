@@ -5601,6 +5601,7 @@
   { "Uma consulta por episódio: carrega quando você desce até aqui", "One request per episode: loads when you move down here" },
   { "Uma curadoria por tema e atmosfera", "A curation by theme and mood" },
   { "Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", "A band at the top of the poster for films not out digitally yet: purple with the date (Digital · Jan 15) or red (In cinemas). It goes away once the film is out." },
+  { "Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", "A purple band at the top of the poster for films not out digitally yet, with the date (Digital · Jan 15). It only shows once the date is announced, and goes away when the film is out." },
   { "Uma frase sobre você. Sem e-mail nem link.", "A line about you. No email or links." },
   { "Uma imagem não decodificou", "An image didn’t decode" },
   { "Uma linha do tempo", "A timeline" },

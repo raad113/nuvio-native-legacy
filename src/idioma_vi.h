@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Một yêu cầu cho mỗi tập: tải khi bạn di chuyển xuống đây"),
   T("Uma curadoria por tema e atmosfera", "Tuyển chọn theo chủ đề và tâm trạng"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Một câu về bạn. Không có email hay liên kết."),
   T("Uma imagem não decodificou", "Một ảnh không giải mã được"),
   T("Uma linha do tempo", "Một dòng thời gian"),

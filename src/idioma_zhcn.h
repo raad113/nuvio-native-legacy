@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "每一集一次请求：滚动到这里时才会加载"),
   T("Uma curadoria por tema e atmosfera", "按主题与氛围精选的合集"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "用一句话介绍自己，不要填写邮箱或链接。"),
   T("Uma imagem não decodificou", "有张图片没能解码"),
   T("Uma linha do tempo", "一条时间线"),

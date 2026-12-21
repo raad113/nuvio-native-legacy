@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Jedno zapytanie na odcinek: wczytuje się, gdy przesuniesz się tutaj w dół"),
   T("Uma curadoria por tema e atmosfera", "Wybór według motywu i nastroju"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Jedno zdanie o Tobie. Bez e-maila i linków."),
   T("Uma imagem não decodificou", "Obraz się nie zdekodował"),
   T("Uma linha do tempo", "Oś czasu"),

@@ -2,8 +2,8 @@
 #define SELODIGITAL_H
 #include <stddef.h>
 // Nuvio Clean Legacy: the band at the top of a film's poster while it is not out digitally yet (the
-// owner's choice, 21/12/2026, style A at the top): purple "Digital · Jan 15" when the date is known,
-// red "In cinemas" when it is in cinemas with no digital date. Nothing once it is out, nothing for shows.
+// owner's choice, 21/12/2026, style A at the top): purple "Digital · Jan 15" when the date is known.
+// In cinemas with no digital date: nothing (the owner's choice; BetterPosters already says so). Nothing once out, nothing for shows.
 // The status comes from the skip server (GET /api/badges?ids=..., 40 at most), kept 12 h per film.
 enum { SD_NADA = 0, SD_DATA = 1, SD_CINEMA = 2 };
 

@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Satu permintaan per episode: dimuat saat kamu turun ke sini"),
   T("Uma curadoria por tema e atmosfera", "Kurasi berdasarkan tema dan suasana"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Satu kalimat tentangmu. Tanpa email atau tautan."),
   T("Uma imagem não decodificou", "Satu gambar gagal didekode"),
   T("Uma linha do tempo", "Sebuah linimasa"),

@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Bölüm başına bir istek: buraya aşağı indiğinde yüklenir"),
   T("Uma curadoria por tema e atmosfera", "Tema ve ruh haline göre bir seçki"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Kendin hakkında tek cümle. E-posta ve bağlantı olmadan."),
   T("Uma imagem não decodificou", "Bir görsel çözülemedi"),
   T("Uma linha do tempo", "Bir zaman çizelgesi"),

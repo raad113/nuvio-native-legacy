@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Една заявка на епизод: зарежда се, когато слезете дотук"),
   T("Uma curadoria por tema e atmosfera", "Подбор по тема и настроение"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Едно изречение за вас. Без имейл и връзки."),
   T("Uma imagem não decodificou", "Изображение не се декодира"),
   T("Uma linha do tempo", "Времева линия"),

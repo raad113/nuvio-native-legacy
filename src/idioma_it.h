@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Una richiesta per episodio: si carica quando scendi fin qui"),
   T("Uma curadoria por tema e atmosfera", "Una selezione per tema e atmosfera"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Una frase su di te. Senza email né link."),
   T("Uma imagem não decodificou", "Un’immagine non si è decodificata"),
   T("Uma linha do tempo", "Una linea del tempo"),

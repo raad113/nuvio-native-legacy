@@ -576,8 +576,8 @@ float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imd
   int k = selodigital_para(imdb, data, sizeof data);
   if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
     return badges_faixa_topo(r, raio, yOff, rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, 0, vistoAqui, a); }
-  if (k == SD_CINEMA)
-    return badges_faixa_topo(r, raio, yOff, i18n("Nos cinemas"), 200 / 255.0f, 60 / 255.0f, 60 / 255.0f, 0, vistoAqui, a);
+  // So nos cinemas, sem data digital: nada (o dono, 21/12/2026: o selo do BetterPosters ja diz
+  // "nos cinemas"; o nosso so aparece quando ha a data do digital)
   return 0.0f;
 }
 
@@ -608,8 +608,7 @@ float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const 
   int k = selodigital_para(imdb, data, sizeof data);
   if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
     badges_lancamento_em(r, raio, ajustes_lancamento_bp(), rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, a); return 1.0f; }
-  if (k == SD_CINEMA) { badges_lancamento_em(r, raio, ajustes_lancamento_bp(), i18n("Nos cinemas"), 200 / 255.0f, 60 / 255.0f, 60 / 255.0f, a); return 1.0f; }
-  return 0.0f;
+  return 0.0f;   // nos cinemas sem data digital: nada (ver badges_faixa_lancamento)
 }
 // O poster deste cartao e do BetterPosters? (a arte do proprio addon, que traz o selo dele no alto)
 static int temBp(const char *s) {   // "betterposter" sem diferenca de maiusculas

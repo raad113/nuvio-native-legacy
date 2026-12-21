@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Ena zahteva na epizodo: naloži se, ko se pomaknete sem"),
   T("Uma curadoria por tema e atmosfera", "Izbor po temi in razpoloženju"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Ena poved o vas. Brez e-pošte in povezav."),
   T("Uma imagem não decodificou", "Slike ni bilo mogoče dekodirati"),
   T("Uma linha do tempo", "Časovnica"),

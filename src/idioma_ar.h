@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "طلب واحد لكل حلقة: يُحمَّل عند النزول إلى هنا"),
   T("Uma curadoria por tema e atmosfera", "انتقاء حسب الموضوع والمزاج"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", "شريط أعلى ملصق الأفلام التي لم تصدر رقميًا بعد: بنفسجي مع التاريخ (رقمي · 15 يناير) أو أحمر (في السينما). يختفي عند صدور الفيلم."),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", "شريط بنفسجي أعلى ملصق الأفلام التي لم تصدر رقميًا بعد، مع التاريخ (رقمي · 15 يناير). يظهر فقط بعد إعلان التاريخ، ويختفي عند صدور الفيلم."),
   T("Uma frase sobre você. Sem e-mail nem link.", "سطر عنك. بلا بريد إلكتروني أو روابط."),
   T("Uma imagem não decodificou", "لم يُفك ترميز صورة"),
   T("Uma linha do tempo", "خط زمني"),

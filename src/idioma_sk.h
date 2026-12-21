@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Jedna požiadavka na epizódu: načíta sa, keď sem zídete"),
   T("Uma curadoria por tema e atmosfera", "Výber podľa témy a nálady"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Jedna veta o vás. Bez e-mailu a odkazov."),
   T("Uma imagem não decodificou", "Obrázok sa nedekódoval"),
   T("Uma linha do tempo", "Časová os"),

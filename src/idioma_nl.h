@@ -5602,6 +5602,7 @@
   T("Uma consulta por episódio: carrega quando você desce até aqui", "Eén verzoek per aflevering: laadt als je hierheen naar beneden gaat"),
   T("Uma curadoria por tema e atmosfera", "Een selectie op thema en stemming"),
   T("Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.", ""),
+  T("Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.", ""),
   T("Uma frase sobre você. Sem e-mail nem link.", "Eén zin over jezelf. Geen e-mail of link."),
   T("Uma imagem não decodificou", "Een afbeelding werd niet gedecodeerd"),
   T("Uma linha do tempo", "Een tijdlijn"),
