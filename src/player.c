@@ -6376,8 +6376,18 @@ static int cleanTeclaIa(SDL_Keycode k) {
   }
   return 0;
 }
+#ifdef NV_SHOT_HOOKS
+static int shotCobrir;   // teste: a cobertura forcada (tests/cobertura_legenda_shot.c)
+void player_shot_cobrir(int sim) { shotCobrir = sim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "nudity"); cleanCobreFim = (long)(posSeg * 1000.0f) + 9000; }
+#endif
 static void cleanDesenharCobertura(void) {
+#ifdef NV_SHOT_HOOKS
+  if (shotCobrir) goto cobrir;
+#endif
   if (cleanCobre < 0) return;
+#ifdef NV_SHOT_HOOKS
+  cobrir:
+#endif
   GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
   const CatItem *c = item();
   const char *arte = c && c->backdrop[0] ? artehero_url(c) : NULL;
@@ -6645,7 +6655,14 @@ static void cleanCobertura(long pos, int infantil) {
     if (strcmp(lg, cleanIaLog)) {
       snprintf(cleanIaLog, sizeof cleanIaLog, "%s", lg);
       printf("[nuvioclean] cover %s %ld-%ld s (%s)\n", cleanCobreTipo, alvo->ini_ms / 1000, alvo->fim_ms / 1000,
-             alvo->ia == 2 ? "AI on this TV" : "shared AI"); fflush(stdout);
+             alvo->ia == 2 ? "AI on this TV" : "shared AI");
+      // A legenda nesta hora (o dono, 21/12/2026: "quando cobre, a legenda some"): qual caminho a desenha
+      { LegendaCue cq[2]; char nat[160] = "";
+        int ext = legenda_cues(legsync_posicao(posLegenda()), legsync_offset_ms(legEstilo.atrasoMs), cq, 2);
+        int emb = comVideo && video_legenda_nativa(nat, sizeof nat) && nat[0];
+        printf("[nuvioclean] cover: subtitle now ext=%d built-in=%d overlay=%d ass=%d shown-by-tv=%d\n",
+               ext > 0 ? ext : 0, emb, faixas_legenda_overlay(), assrender_ativo(), !faixas_legenda_overlay()); }
+      fflush(stdout);
       cleanCobreCartao = !infantil && !(cleanIaSemCartao.a == alvo->srv_ini && !strcmp(cleanIaSemCartao.ref, alvo->ref_id) &&
                                         (cleanIaSemCartao.ref[0] || alvo->ia == 2));
       cleanCobreFoco = 0;
