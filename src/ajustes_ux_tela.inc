@@ -150,7 +150,7 @@ static const Item TELA[] = {
     ROT("Fileiras"),
       OPC(AJ_FIL_ORDEM), OPC(AJ_FIL_LIMITE), OPC(AJ_ITENS_FILEIRA),
       OPC(AJ_ESPACO_FILEIRAS), OPC(AJ_ESPACO_TITULOS),
-      OPC(AJ_OCULTAR_NLANC), OPC(AJ_NOTAS_HOME), OPC(AJ_SELO_VISTO), OPC(AJ_SELO_LANCAMENTO), OPC(AJ_LANC_BP), OPC(AJ_ABAS_ESTILO),
+      OPC(AJ_OCULTAR_NLANC), OPC(AJ_NOTAS_HOME), OPC(AJ_SELO_VISTO), OPC(AJ_ABAS_ESTILO),
       OPC(AJ_OCULTAR_FILMES_VISTOS), OPC(AJ_BIB_HOME), OPC(AJ_AMIGOS_ESTILO),
       // A curadoria da fileira Herói (#205): a fonte do cartão único.
       OPC(AJ_CURADORIA_URL),
@@ -222,6 +222,9 @@ static const Item TELA[] = {
       OPC(AJ_LARGURA_DP), OPC(AJ_RAIO_DP), OPC(AJ_PROF),
     ROT("De onde vem a arte"),
       OPC(AJ_HERO_FUNDO), OPC(AJ_HERO_ARTE_DIF), OPC(AJ_POSTER_PROV), OPC(AJ_FANART_CHAVE),
+    // Nuvio Clean Legacy: os selos que o app poe no pôster (lancamento digital; o dono, 21/12/2026)
+    ROT("Selos"),
+      OPC(AJ_SELO_LANCAMENTO), OPC(AJ_LANC_BP),
     ROT("Trailers"),
       OPC(AJ_HERO_TRAILER), OPC(AJ_FOCO_TRAILER), OPC(AJ_DET_TRAILER_AUTO),
       OPC(AJ_DET_TRAILER),

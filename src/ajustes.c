@@ -1888,8 +1888,8 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Achar cenas com IA nesta TV", V_IA_TV, 3),    // local: iaTvLocal (so Android); 2 = Modo editor
   ACAO("Chave de editor"),                           // editorclean.txt (dados), mascarada
   ESC("Enviar registro sozinho (editores)", V_LIGA, 2), // local: logEditorLocal; so com a chave de editor
-  ESC("Faixa de lançamento nos pôsteres", V_LIGA, 2),   // local: seloLancamentoLocal
-  ESC("Nos pôsteres do BetterPosters", V_LANC_BP, 3),   // local: lancamentoBpLocal
+  ESC("Selos nos pôsteres", V_LIGA, 2),                 // local: seloLancamentoLocal (a faixa de lancamento)
+  ESC("Selos no BetterPosters", V_LANC_BP, 3),          // local: lancamentoBpLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -7825,7 +7825,7 @@ static const char *ajudaOpcaoBase(int op) {
     if (op == AJ_LOG_EDITOR)
       return "Só para editores: coloque a chave de editor primeiro.";
     if (op == AJ_LANC_BP)
-      return "Ligue a Faixa de lançamento nos pôsteres para escolher.";
+      return "Ligue Selos nos pôsteres para escolher.";
     if (op == AJ_AMPLIAR_UI && !ampliarUiVale())
       return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)
