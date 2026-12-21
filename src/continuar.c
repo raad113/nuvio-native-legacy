@@ -1,4 +1,5 @@
 #include "continuar.h"
+#include "agenda.h"   // Nuvio Clean Legacy: a data do proximo episodio (TMDB)
 #include "ajustes.h"
 #include "idioma.h"
 #include "layout.h"
@@ -103,7 +104,22 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
     // futuro e a decisao unica da montagem (cwo_e_futuro), a mesma que o poe
     // em "Proximos episodios".
     char quando[32];
-    if (ci->progresso == 0 && cwo_e_futuro(ci->imdb) &&
+    // NUVIO CLEAN LEGACY: a data que a Agenda ja tem do TMDB (o dono, 21/12/2026: series ainda nao
+    // exibidas diziam "A seguir" porque o Cinemeta nao tinha a data do episodio, "sem data de estreia
+    // (conta como exibido)"). Quando o episodio do cartao e o proximo da Agenda e a data e de hoje em
+    // diante: "Estreia em 3 dias" / "amanha" / a data, como na Agenda.
+    char quandoAg[64] = "";
+    if (ci->progresso == 0) {
+      char base[24]; int t = 0, e = 0;
+      snprintf(base, sizeof base, "%s", ci->imdb);
+      { char *c = strchr(base, ':'); if (c) { *c = 0; sscanf(c + 1, "%d:%d", &t, &e); } }
+      const AgItem *ag = agenda_registro(base);
+      if (ag && ag->dataProx[0] && agenda_dias(ag->dataProx) >= 0 && agenda_dias(ag->dataProx) != AG_SEM_DATA &&
+          (!t || (ag->temporada == t && ag->episodio == e)))
+        agenda_quando(ag->dataProx, quandoAg, sizeof quandoAg);
+    }
+    if (quandoAg[0]) snprintf(selo, sizeof selo, i18n("Estreia %s"), quandoAg);
+    else if (ci->progresso == 0 && cwo_e_futuro(ci->imdb) &&
         cwo_data_curta(cwo_estreia(ci->imdb), (long long)time(NULL) * 1000LL,
                        ajustes_idioma(), 0, quando, sizeof quando))
       snprintf(selo, sizeof selo, i18n("Estreia %s"), quando);
