@@ -135,7 +135,23 @@ void arranque_enviar(void) {
   free(r);
 }
 #else
+#ifdef NV_ANDROID
+// NUVIO CLEAN LEGACY: no Android a etapa fina (app_iniciar/home_iniciar/...) vai para o vigia do
+// arranque, que a mostra e manda no registro, e cada etapa que passou de 700 ms fica no log (o dono,
+// 21/12/2026: 13-17 s parado em "app_iniciar" sem dizer em que).
+#include "android.h"
+#include <stdio.h>
+#include <SDL2/SDL.h>
+void arranque_etapa(const char *nome) {
+  static const char *ant; static Uint32 desde;
+  Uint32 agora = SDL_GetTicks();
+  if (ant && desde && agora - desde > 700u) { printf("[arranque] etapa \"%s\" levou %u ms\n", ant, agora - desde); fflush(stdout); }
+  ant = nome; desde = agora;
+  android_etapa(nome);
+}
+#else
 void arranque_etapa(const char *nome) { (void)nome; }
+#endif
 void arranque_relatar(void) {}
 void arranque_enviar(void) {}
 void arranque_espelhar_queda(void) {}

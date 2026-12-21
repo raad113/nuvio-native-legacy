@@ -71,6 +71,14 @@ static void gravar(const char *nome, const char *data, char ids[][24], int n) {
   dados_gravar_leve(nome, buf);
 }
 
+// NUVIO CLEAN LEGACY: O QUE OS ARQUIVOS DIZEM, EM MEMORIA, POR DIA (o dono, 21/12/2026: o app parado
+// 13-17 s ao abrir). Cada publicacao do catalogo chamava isto para CADA fileira (96 na Home do dono) e
+// cada chamada lia dois arquivos, mais duas gravacoes no primeiro arranque do dia: centenas de idas
+// ao disco no fio principal. Agora cada fileira le os arquivos uma vez por dia.
+typedef struct { char chave[sizeof ((CatFileira *)0)->chave], dia[12], dAnt[12]; char lAnt[TD_ITENS][24]; int nAnt; } TdMem;
+#define TD_MEM 160
+static TdMem *tdMem; static int nTdMem;
+
 void tend_registrar(const CatFileira *f, const CatItem *itens) {
   char nomeHoje[64], nomeAnt[64], dia[12];
   char dHoje[12], dAnt[12];
@@ -92,16 +100,35 @@ void tend_registrar(const CatFileira *f, const CatItem *itens) {
     snprintf(fila.imdb[k], sizeof fila.imdb[k], "%s", itens[f->ini + k].imdb);
   fila.n = n;
 
-  nHoje = ler(nomeHoje, dHoje, sizeof dHoje, lHoje, TD_ITENS);
-  nAnt  = ler(nomeAnt,  dAnt,  sizeof dAnt,  lAnt,  TD_ITENS);
-  if (nHoje >= 0 && strcmp(dHoje, dia) != 0) {
-    // Dia novo: a lista de "hoje" passa a ser a anterior.
-    memcpy(lAnt, lHoje, sizeof lAnt); nAnt = nHoje;
-    snprintf(dAnt, sizeof dAnt, "%s", dHoje);
-    gravar(nomeAnt, dAnt, lAnt, nAnt);
-    nHoje = -1;
+  TdMem *m = NULL;
+  pthread_mutex_lock(&trava);
+  if (!tdMem) tdMem = calloc(TD_MEM, sizeof *tdMem);
+  for (k = 0; tdMem && k < nTdMem; k++) if (!strcmp(tdMem[k].chave, f->chave)) { m = &tdMem[k]; break; }
+  if (m && !strcmp(m->dia, dia)) {   // ja lido hoje: nada de disco
+    memcpy(lAnt, m->lAnt, sizeof lAnt); nAnt = m->nAnt; snprintf(dAnt, sizeof dAnt, "%s", m->dAnt);
+    pthread_mutex_unlock(&trava);
+  } else {
+    pthread_mutex_unlock(&trava);
+    nHoje = ler(nomeHoje, dHoje, sizeof dHoje, lHoje, TD_ITENS);
+    nAnt  = ler(nomeAnt,  dAnt,  sizeof dAnt,  lAnt,  TD_ITENS);
+    if (nHoje >= 0 && strcmp(dHoje, dia) != 0) {
+      // Dia novo: a lista de "hoje" passa a ser a anterior.
+      memcpy(lAnt, lHoje, sizeof lAnt); nAnt = nHoje;
+      snprintf(dAnt, sizeof dAnt, "%s", dHoje);
+      gravar(nomeAnt, dAnt, lAnt, nAnt);
+      nHoje = -1;
+    }
+    if (nHoje < 0) gravar(nomeHoje, dia, fila.imdb, n);
+    pthread_mutex_lock(&trava);
+    if (tdMem && !m) m = nTdMem < TD_MEM ? &tdMem[nTdMem++] : &tdMem[0];
+    if (m) {
+      snprintf(m->chave, sizeof m->chave, "%s", f->chave); snprintf(m->dia, sizeof m->dia, "%s", dia);
+      snprintf(m->dAnt, sizeof m->dAnt, "%s", nAnt > 0 ? dAnt : "");
+      if (nAnt > 0) memcpy(m->lAnt, lAnt, sizeof m->lAnt);
+      m->nAnt = nAnt > 0 ? nAnt : 0;
+    }
+    pthread_mutex_unlock(&trava);
   }
-  if (nHoje < 0) gravar(nomeHoje, dia, fila.imdb, n);
 
   if (nAnt > 0) {
     fila.temAnterior = 1;

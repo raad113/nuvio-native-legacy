@@ -182,8 +182,9 @@ class ArranqueVigia(private val act: NuvioActivity) {
         s.takeLast(20 * 1024)
     } catch (e: Exception) { "(logcat indisponivel: $e)" }
 
+    private var enviado = false   // ja chegou: apertar de novo nao manda outra copia (22 copias, 21/12/2026)
     private fun enviar(motivo: String, linha: String) {
-        if (enviando) return
+        if (enviando || enviado) return
         enviando = true
         texto?.text = mensagem(motivo, t("Enviando…", "Sending…"))
         val base = try { act.nativeRecUrl() } catch (_: Throwable) { "" }
@@ -222,16 +223,19 @@ class ArranqueVigia(private val act: NuvioActivity) {
                 t("Não foi possível enviar: ", "Couldn't send: ") + (e.message ?: e.javaClass.simpleName)
             }
             Log.w(TAG, "[vigia] envio: $st")
-            h.post { enviando = false; texto?.text = mensagem(motivo, st) }
+            val ok = st.startsWith("Sent") || st.startsWith("Enviado")
+            h.post { enviando = false; if (ok) enviado = true; texto?.text = mensagem(motivo, st) }
         }, "nuvio-vigia-envio").start()
     }
 
     // O registro para o servidor de pulos: sem enderecos (o servidor tira tambem), no maximo ~50 KB.
     private fun enviarAoServidor(clean: String, motivo: String, linha: String): String {
         val semEnd = Regex("https?://[^\\s\"')]+")
+        // O servidor guarda so os primeiros 20 000 caracteres: vai o FIM do registro (as linhas desta
+        // abertura), e nao o comeco (eram da sessao anterior; registro do dono, 21/12/2026)
         val texto = ("Nuvio Clean Legacy ${versao()} (android, start-up watchdog: $motivo)\n$linha\n" +
-            "--- nuvio.log ---\n${fimDoLog(36 * 1024)}\n--- logcat ---\n${logcat().takeLast(12 * 1024)}")
-            .replace(semEnd, "[address removed]")
+            "--- logcat ---\n${logcat().takeLast(3 * 1024)}\n--- nuvio.log (end) ---\n${fimDoLog(13 * 1024)}")
+            .replace(semEnd, "[address removed]").take(19_500)
         val corpo = JSONObject().put("kind", "crash").put("text", texto).toString().toByteArray(Charsets.UTF_8)
         val c = URL("$clean/api/reports").openConnection() as HttpURLConnection
         c.connectTimeout = 15_000; c.readTimeout = 20_000

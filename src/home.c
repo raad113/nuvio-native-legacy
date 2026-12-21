@@ -3,6 +3,7 @@
 // hero no topo, rail fixa à esquerda e fileiras horizontais de posters. A
 // infraestrutura nativa cuida de cache assíncrono, foco e transições.
 #include "home.h"
+#include "arranque.h"
 #include "memlog.h"
 #include "perfis.h"
 #include "botoes.h"
@@ -2505,20 +2506,27 @@ static void homeAtualizarReferenciasArte(void) {
 }
 
 int home_iniciar(const char *dirArte) {
+  arranque_etapa("home_iniciar/extras_carregar");
   extras_carregar(dirArte);
+  arranque_etapa("home_iniciar/col_carregar");
   col_carregar(dirArte);
+  arranque_etapa("home_iniciar/badges_carregar");
   badges_carregar(dirArte);
   selospacote_dir_embutidos(dirArte);   // pacotes de selos embutidos (padrao + colorido)
+  arranque_etapa("home_iniciar/cat_carregar");
   cat_carregar(dirArte);
+  arranque_etapa("home_iniciar/cat_ler_cache");
   // O cache da ULTIMA sessao entra por cima do catalogo do pacote, antes de
   // qualquer rede. Se nao existir (primeira execucao) ou for de outra build,
   // segue-se com o do pacote, como sempre foi.
   // E com o texto/arte localizados que a sessao anterior ja buscou (#213): o
   // Continuar gravado no cache podia ter saido antes da traducao.
   if (cat_ler_cache(dirArte)) {
+    arranque_etapa("home_iniciar/desc_localizar_catalogo_cache");
     desc_localizar_catalogo_cache();
     marco("catalogo do cache na tela");
   }
+  arranque_etapa("home_iniciar/carregaDir");
   carregaDir(dirArte, bd, &nBd, NULL);
   carregaDir(dirArte, pst, &nPst, "poster");
   if (!nBd) { printf("home: nenhum backdrop em %s\n", dirArte); return 0; }
