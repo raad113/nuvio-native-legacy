@@ -11,6 +11,10 @@ float badges_selo_visto(float px, float py, float w, float a);
 float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
                         float br, float bg, float bb, int letraEscura, int vistoAqui, float a);
 float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a);
+// Nos posteres do BetterPosters (selo deles no alto): onde o dono escolheu (ajustes_lancamento_bp).
+float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const char *tipo, float a);
+void  badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, float br, float bg, float bb, float a);
+int   badges_poster_betterposters(const char *url, const char *origem, const char *posterDoItem);
 // Check unico de todos os estilos (U4): disco no acento; `redondo` = a 45 graus
 // embaixo a direita, senao topo direito. Devolve a borda esquerda.
 void badges_check_disco(float cx, float cy, float d, float a);

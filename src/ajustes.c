@@ -735,6 +735,7 @@ typedef enum {
   AJ_EDITOR_CHAVE, // Nuvio Clean Legacy: editor key for the skip server (editorclean.txt, masked). Action, append-only.
   AJ_LOG_EDITOR,   // Nuvio Clean Legacy: editors' TVs send their log by themselves (after a film, going to the background, the start-up watchdog). Device-local, append-only; off.
   AJ_SELO_LANCAMENTO, // Nuvio Clean Legacy: the release band on film posters ("Digital · Jan 15" / "In cinemas"). Device-local, append-only; on.
+  AJ_LANC_BP,      // Nuvio Clean Legacy: where it goes on BetterPosters posters (0 under their tab, 1 band at the bottom, 2 above the genre). Device-local, append-only.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -789,6 +790,8 @@ static const char *V_LIGA_AUTO[] = { "Ligado", "Desligado", "Automático" };
 static const char *V_SOM_ABERTURA[] = { "Cintilar", "Sininho", "Desligado" };   // Nuvio Clean Legacy
 // Nuvio Clean Legacy: the AI's three choices. 0 and 1 keep V_LIGA's meaning (saved files stay right).
 static const char *V_IA_TV[] = { "Ligado", "Desligado", "Modo editor" };
+// Nuvio Clean Legacy: onde a faixa de lancamento vai nos posteres do BetterPosters (o selo deles fica no alto)
+static const char *V_LANC_BP[] = { "Embaixo do selo deles", "Faixa na base", "Acima do gênero" };
 // Estilo da fileira de formato do player; o indice e o PLR_FMT_* de ajustes.h
 // e o gravado em "plrFormatoLocal".
 static const char *V_PLR_FORMATO[] = { "Texto", "Pílula", "Marcas", "Selos", "Desligado" };
@@ -1886,6 +1889,7 @@ static const Opcao OPCOES[AJ_N] = {
   ACAO("Chave de editor"),                           // editorclean.txt (dados), mascarada
   ESC("Enviar registro sozinho (editores)", V_LIGA, 2), // local: logEditorLocal; so com a chave de editor
   ESC("Faixa de lançamento nos pôsteres", V_LIGA, 2),   // local: seloLancamentoLocal
+  ESC("Nos pôsteres do BetterPosters", V_LANC_BP, 3),   // local: lancamentoBpLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2229,6 +2233,7 @@ static const char *CHAVE[] = {
   "-editorCleanChave",
   "logEditorLocal",
   "seloLancamentoLocal",
+  "lancamentoBpLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3675,6 +3680,7 @@ int ajustes_ia_tv(void) { return valor[AJ_IA_TV] == 0 || valor[AJ_IA_TV] == 2; }
 int ajustes_ia_editor(void) { return valor[AJ_IA_TV] == 2; }
 int ajustes_log_editor(void) { return lig(AJ_LOG_EDITOR) && cleanstream_editor(); }
 int ajustes_selo_lancamento(void) { return lig(AJ_SELO_LANCAMENTO); }
+int ajustes_lancamento_bp(void) { int v = valor[AJ_LANC_BP]; return v < 0 || v > 2 ? 0 : v; }
 void ajustes_ia_tv_desligar(void) { if (ajustes_ia_tv()) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
@@ -6252,7 +6258,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_SUAVIZAR_DEGRADES: /* panel banding and grain preference, only this TV */
     case AJ_VIDRO_QUALIDADE: /* o custo do desfoque e da GPU desta TV */
     case AJ_SELO_VISTO:     /* o web nao tem a escolha */
-    case AJ_SELO_LANCAMENTO:
+    case AJ_SELO_LANCAMENTO: case AJ_LANC_BP:
     case AJ_OCULTAR_FILMES_VISTOS: /* por perfil desta TV; fora do blob da conta */
     case AJ_BIB_HOME:       /* #507: idem */
     case AJ_REACAO_CREDITOS: /* o web nao tem a pergunta */
@@ -7561,6 +7567,7 @@ static int inativa(int op) {
     case AJ_EXPANDIR_ATRASO: return !ajustes_expandir_poster();
     case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE: return !lig(AJ_SEEKR_LIGADO);
     case AJ_LOG_EDITOR: return !editorChave[0];   // Nuvio Clean Legacy: so editores
+    case AJ_LANC_BP: return !lig(AJ_SELO_LANCAMENTO);
     case AJ_FONTE_GRUPO_SESSOES: return !lig(AJ_FONTE_GRUPO);
     case AJ_LINK_PRAZO: return !lig(AJ_LINK_REUSAR);
     // Remover so vale para o pacote escolhido que foi posto nesta TV.
@@ -7817,6 +7824,8 @@ static const char *ajudaOpcaoBase(int op) {
       return "Ative Miniaturas na barra de tempo para ajustar as miniaturas.";
     if (op == AJ_LOG_EDITOR)
       return "Só para editores: coloque a chave de editor primeiro.";
+    if (op == AJ_LANC_BP)
+      return "Ligue a Faixa de lançamento nos pôsteres para escolher.";
     if (op == AJ_AMPLIAR_UI && !ampliarUiVale())
       return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)
@@ -7999,6 +8008,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_DESCOBRIR: return "Onde fica a tela Descobrir: junto da Busca, como item próprio na barra lateral, ou em lugar nenhum.";
     case AJ_BIB_HOME: return "Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.";
     case AJ_SELO_VISTO: return "Marca no pôster dos títulos que você já assistiu: um ícone de check ou a palavra Assistido.";
+    case AJ_LANC_BP: return "Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.";
     case AJ_SELO_LANCAMENTO: return "Uma faixa no alto do pôster dos filmes que ainda não saíram em digital: roxa com a data (Digital · 15 jan) ou vermelha (Nos cinemas). Some quando o filme sai.";
     case AJ_OCULTAR_FILMES_VISTOS: return "Oculta filmes já assistidos nas fileiras de descoberta. Busca e Biblioteca continuam mostrando todos. Vale para este perfil neste aparelho.";
     case AJ_ROTULOS: return "Escreve o nome do título abaixo do cartaz. A maior parte da arte já traz o nome impresso.";
@@ -10926,7 +10936,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_HERO_SINOPSE: case AJ_HERO_NOTAS: case AJ_HERO_ANO: case AJ_HERO_DURACAO:
     case AJ_PS_FUNDO: case AJ_PS_CONTINUAR: case AJ_DESCOBRIR: case AJ_ROTULOS:
     case AJ_NOME_ADDON: case AJ_SUFIXO_TIPO: case AJ_OCULTAR_NLANC: case AJ_MURAL_TITULOS:
-    case AJ_NOTAS_HOME: case AJ_GRAD_CLASSICO: case AJ_SELO_VISTO: case AJ_SELO_LANCAMENTO: case AJ_OCULTAR_FILMES_VISTOS: case AJ_BIB_HOME: case AJ_TITULO_FIL:
+    case AJ_NOTAS_HOME: case AJ_GRAD_CLASSICO: case AJ_SELO_VISTO: case AJ_SELO_LANCAMENTO: case AJ_LANC_BP: case AJ_OCULTAR_FILMES_VISTOS: case AJ_BIB_HOME: case AJ_TITULO_FIL:
       return AJPV_HOME;
     case AJ_CW_LIGADO: case AJ_CW_OK: case AJ_CW_FONTE:
     case AJ_CW_ESTILO: case AJ_CW_THUMB: case AJ_CW_BLUR_PROX:

@@ -580,3 +580,43 @@ float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imd
     return badges_faixa_topo(r, raio, yOff, i18n("Nos cinemas"), 200 / 255.0f, 60 / 255.0f, 60 / 255.0f, 0, vistoAqui, a);
   return 0.0f;
 }
+
+// NUVIO CLEAN LEGACY: nos posteres do BetterPosters o selo deles fica no alto (#1 hoje, indicado ao
+// Oscar); a informacao de lancamento vai onde o dono escolher (ajustes_lancamento_bp, 21/12/2026):
+// 0 uma pilula embaixo do selo deles, 1 uma faixa na base, 2 uma pilula acima do genero.
+static void pilula(float cx, float y, const char *rot, float br, float bg, float bb, float maxW, float a) {
+  TxtLinha lt = txt_linha_corta(TXT_MINI, rot, 255, 255, 255, 255, maxW - 24.0f);
+  float w = (float)lt.w + 24.0f, h = (float)lt.h + 10.0f;
+  gfx_cor((GfxRect){ cx - w * 0.5f, y, w, h }, 0.5f, br, bg, bb, 0.95f * a);
+  txt_desenhar_alpha(lt, cx - (float)lt.w * 0.5f, y + 5.0f, a);
+}
+void badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, float br, float bg, float bb, float a) {
+  if (!rot || !rot[0]) return;
+  if (onde == 1) {   // faixa na base, cantos de baixo iguais aos do cartaz
+    TxtLinha lt = txt_linha_corta(TXT_MINI, rot, 255, 255, 255, 255, r.w - 16.0f);
+    float fh = (float)lt.h + 12.0f, y = r.y + r.h - fh, rp = raio * r.h, alto = fh + rp * 2.0f;
+    gfx_recorte(r.x, y, r.w, fh);
+    gfx_cor((GfxRect){ r.x, y - rp * 2.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+    gfx_sem_recorte();
+    txt_desenhar_alpha(lt, r.x + (r.w - (float)lt.w) * 0.5f, y + 6.0f, a);
+  } else if (onde == 2) pilula(r.x + r.w * 0.5f, r.y + r.h * 0.80f - 30.0f, rot, br, bg, bb, r.w, a);
+  else pilula(r.x + r.w * 0.5f, r.y + r.h * 0.105f, rot, br, bg, bb, r.w, a);
+}
+float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const char *tipo, float a) {
+  char data[32], rot[64];
+  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
+  int k = selodigital_para(imdb, data, sizeof data);
+  if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
+    badges_lancamento_em(r, raio, ajustes_lancamento_bp(), rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, a); return 1.0f; }
+  if (k == SD_CINEMA) { badges_lancamento_em(r, raio, ajustes_lancamento_bp(), i18n("Nos cinemas"), 200 / 255.0f, 60 / 255.0f, 60 / 255.0f, a); return 1.0f; }
+  return 0.0f;
+}
+// O poster deste cartao e do BetterPosters? (a arte do proprio addon, que traz o selo dele no alto)
+static int temBp(const char *s) {   // "betterposter" sem diferenca de maiusculas
+  for (; s && *s; s++) if (!strncasecmp(s, "betterposter", 12)) return 1;
+  return 0;
+}
+int badges_poster_betterposters(const char *url, const char *origem, const char *posterDoItem) {
+  if (temBp(url)) return 1;
+  return temBp(origem) && url && posterDoItem && !strcmp(url, posterDoItem);
+}

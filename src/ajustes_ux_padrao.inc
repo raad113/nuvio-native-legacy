@@ -362,3 +362,4 @@
   0, /* Nuvio Clean Legacy: editor key: action (the key lives in editorclean.txt) */
   1, /* Nuvio Clean Legacy: editors' automatic log: Off (V_LIGA 1) */
   0, /* Nuvio Clean Legacy: release band on film posters: On (V_LIGA 0) */
+  0, /* Nuvio Clean Legacy: release band on BetterPosters posters: under their tab */

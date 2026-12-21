@@ -424,6 +424,37 @@ static void ajcHSelo(int op) {
   ajc_icone("aj_eye", 320, 282, 22, 0.5f + 0.5f * k);
   ajcChaveCanto(k);
 }
+// NUVIO CLEAN LEGACY: a faixa de lancamento (21/12/2026). A esquerda um poster comum (faixa no alto);
+// a direita um poster do BetterPosters, com o selo deles no alto e o genero embaixo, e a nossa
+// informacao onde o ajuste AJ_LANC_BP manda: muda na hora, enquanto a pessoa escolhe.
+static void ajcHLancTag(float cx, float y, const char *t, float a) {
+  float w = ajcLargura(t, 11, 1) + 16;
+  ajc_ret(cx - w * 0.5f, y, w, 20, 10, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, a);
+  ajcTexto(t, 11, 1, cx - w * 0.5f + 8, y + 4, a);
+}
+static void ajcHLancamento(int op) {
+  int onde = op == AJ_LANC_BP ? (int)(ajcValor(AJ_LANC_BP) + 0.5f) : 0;
+  float k = op == AJ_LANC_BP ? 1.0f : ajcLig(op);
+  const char *t = "Digital \xc2\xb7 Jan 15";
+  ajcHTela(60, 24, 520, 280, 1);
+  // poster comum
+  ajcHBloco(110, 46, 150, 225, 4, 1);
+  { float w = 150; ajc_ret(110, 46, w, 24, 6, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, k);
+    ajcTexto(t, 11, 1, 110 + (w - ajcLargura(t, 11, 1)) * 0.5f, 51, k); }
+  // poster do BetterPosters: selo deles no alto, genero embaixo
+  { float x = 360, y = 46, w = 150, h = 225;
+    ajcHBloco(x, y, w, h, 1, 1);
+    ajc_ret(x + 30, y, w - 60, 22, 6, 0.10f, 0.11f, 0.14f, 0.92f);
+    ajcTexto("#1 Today", 11, 1, x + (w - ajcLargura("#1 Today", 11, 1)) * 0.5f, y + 4, 1);
+    ajcTexto("Sci-Fi", 13, 1, x + (w - ajcLargura("Sci-Fi", 13, 1)) * 0.5f, y + h - 34, 0.9f);
+    if (onde == 1) {
+      ajc_ret(x, y + h - 22, w, 22, 6, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, k);
+      ajcTexto(t, 11, 1, x + (w - ajcLargura(t, 11, 1)) * 0.5f, y + h - 18, k);
+    } else ajcHLancTag(x + w * 0.5f, onde == 2 ? y + h - 62 : y + 28, t, k);
+    ajc_icone("aj_calendar", x + w * 0.5f, 290, 18, 0.6f); }
+  ajc_icone("aj_calendar", 185, 290, 18, 0.6f);
+  if (op != AJ_LANC_BP) ajcChaveCanto(k);
+}
 // Ocultar filmes assistidos: o cartaz marcado sai da descoberta e fecha o vao.
 static void ajcHOcultarVistos(int op) {
   float k = ajcLig(op), p = k * ajc_onda(3.0f);
@@ -864,6 +895,7 @@ static int ajcNovaHome(int sec, int op) {
     case AJ_OCULTAR_NLANC: ajcHNaoLancados(op); return 1;
     case AJ_NOTAS_HOME: ajcHNotas(op); return 1;
     case AJ_SELO_VISTO: ajcHSelo(op); return 1;
+    case AJ_SELO_LANCAMENTO: case AJ_LANC_BP: ajcHLancamento(op); return 1;
     case AJ_OCULTAR_FILMES_VISTOS: ajcHOcultarVistos(op); return 1;
     case AJ_ROTULOS: ajcHRotulos(op); return 1;
     case AJ_NOME_ADDON: case AJ_SUFIXO_TIPO: ajcHTituloFileira(op); return 1;
