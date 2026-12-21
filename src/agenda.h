@@ -181,6 +181,9 @@ int agenda_dias(const char *iso);
 // the episode that would come next. 1 = TMDB announced the next one: *pt/*pe and its day (*ms, ms
 // since 1970); 2 = still running, nothing announced yet; 0 = not in the Schedule, ended or cancelled.
 int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long *ms);
+// Continue Watching tells the Schedule about each show it builds; one the Schedule doesn't have (or
+// has older than 12 h) is fetched at once in the background, and Continue Watching rebuilds when it comes.
+void agenda_seguir(const char *imdb);
 
 // "hoje", "amanhã", "em 6 dias", "18 de setembro de 2026" — a forma curta
 // quando esta perto, a data por extenso (desc_data_extenso, a mesma do resto

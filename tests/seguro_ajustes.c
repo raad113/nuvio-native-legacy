@@ -14,6 +14,7 @@ static void sobe_ate_fileiras(int alvo) { while (riscoAtual(AJ_FIL_LIMITE) < alv
 int main(int argc, char **argv) {
   const char *dir;
   if (argc < 3) return 2;
+  seguro_gravar_em_fio(0);   // cada fase sai com _exit logo depois da batida
   dir = argv[1]; fase = argv[2];
   setenv("NUVIO_DADOS", dir, 1);
   dados_iniciar(dir);

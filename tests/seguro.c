@@ -35,6 +35,7 @@ static void muda_fileiras(int novo, unsigned t) { int ant = fileiras; fileiras =
 
 int main(void) {
   const SegDecisao *d;
+  seguro_gravar_em_fio(0);   // grava na hora: o teste le o arquivo logo depois
 
   // 1. mudou -> caiu -> proximo arranque desfaz.
   reinicia_disco();

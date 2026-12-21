@@ -766,7 +766,7 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
         // NUVIO CLEAN LEGACY: a lista de episodios ainda nao tem o proximo (episodio que nao foi ao ar
         // costuma faltar). A Agenda (TMDB) decide, como no Trakt acima.
         int at = 0, ae = 0, ag = agenda_seguinte(serie, d->temporada, d->episodio, &at, &ae, NULL);
-        if (!ag) { free(corpo); free(corpoCine); return 0; }
+        if (!ag) { agenda_seguir(serie); free(corpo); free(corpoCine); return 0; }
         if (ag == 1 && (at != d->temporada || ae != d->episodio)) {
           char velho[sizeof d->imdb];
           snprintf(velho, sizeof velho, "%s", d->imdb);
@@ -1937,6 +1937,7 @@ int trakt_continuar(CatItem *saida, int max) {
           int at = 0, ae = 0, ag = agenda_seguinte(ultLocal[u].imdb, ultLocal[u].temporada,
                                                   ultLocal[u].episodio + 1, &at, &ae, NULL);
           if (!ag) {
+            agenda_seguir(ultLocal[u].imdb);   // sem a data ainda: a Agenda busca, e o Continuar se refaz
             printf("[trakt] a seguir: %s sem proximo no Trakt (ultimo visto T%dE%d); fora\n",
                    ultLocal[u].imdb, ultLocal[u].temporada, ultLocal[u].episodio);
             acabou++;

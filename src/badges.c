@@ -548,6 +548,21 @@ float badges_selo_visto(float px, float py, float w, float a) {
 // cartazes; o dono escolheu a faixa no alto, 19 e 21/12/2026). `yOff` desce a faixa (a segunda fica
 // embaixo da primeira); `raio` e o do cartaz (fracao da altura), e so a faixa do topo herda os cantos.
 // Com o selo "visto" no canto, o texto fica a esquerda dele. Devolve a altura da faixa.
+// A FAIXA NA BORDA DO CARTAZ, SEM RECORTE (foto do dono, 21/12/2026: ainda uma tira do poster acima da
+// faixa). O recorte (glScissor) caia alguns pixels fora na fileira da Home, desenhada numa camada
+// propria. Duas formas: um retangulo com os cantos do cartaz (`rp` px), 1 px alem da borda para a
+// borda suavizada ficar fora do poster, e um reto por cima que deixa quadrados os cantos de dentro.
+void badges_faixa_forma(float x, float y, float w, float fh, float rp, int emCima,
+                        float br, float bg, float bb, float a) {
+  float h1 = fh + 1.0f;
+  if (rp > fh * 0.5f) rp = fh * 0.5f;
+  if (rp < 0.0f) rp = 0.0f;
+  gfx_cor((GfxRect){ x, emCima ? y - 1.0f : y, w, h1 }, h1 > 0.0f ? rp / h1 : 0.0f, br, bg, bb, a);
+  if (rp > 0.0f) {
+    if (emCima) gfx_cor((GfxRect){ x, y + rp, w, fh - rp }, 0.0f, br, bg, bb, a);
+    else        gfx_cor((GfxRect){ x, y, w, fh - rp }, 0.0f, br, bg, bb, a);
+  }
+}
 float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
                         float br, float bg, float bb, int letraEscura, int vistoAqui, float a) {
   int c = letraEscura ? 35 : 255;
@@ -561,12 +576,8 @@ float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
   // A borda de cima do retangulo arredondado e suavizada (1-2 px meio transparentes): comecando 3 px
   // acima e cortando no alto do cartaz, essa borda fica fora e a primeira linha do poster nao aparece
   // (a linha fina que o dono fotografou, 21/12/2026). Opaca: o poster nao transparece.
-  if (yOff <= 0.0f) {
-    float rp = raio * r.h, alto = fh + 3.0f + rp * 2.0f;
-    gfx_recorte(r.x, y, r.w, fh);
-    gfx_cor((GfxRect){ r.x, y - 3.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, a);
-    gfx_sem_recorte();
-  } else gfx_cor((GfxRect){ r.x, y, r.w, fh }, 0.0f, br, bg, bb, a);
+  if (yOff <= 0.0f) badges_faixa_forma(r.x, y, r.w, fh, raio * r.h, 1, br, bg, bb, a);
+  else gfx_cor((GfxRect){ r.x, y, r.w, fh }, 0.0f, br, bg, bb, a);
   { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
     if (tx < r.x + 8.0f) tx = r.x + 8.0f;
     txt_desenhar_alpha(lt, tx, y + 6.0f, a); }
@@ -606,11 +617,8 @@ void badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, floa
   if (!rot || !rot[0]) return;
   if (onde == 1) {   // faixa na base, cantos de baixo iguais aos do cartaz
     TxtLinha lt = txt_linha_corta(TXT_MINI, rot, 255, 255, 255, 255, r.w - 16.0f);
-    float fh = (float)lt.h + 12.0f, y = r.y + r.h - fh, rp = raio * r.h, alto = fh + rp * 2.0f;
-    alto += 3.0f;   // idem: a borda suavizada de baixo fica fora do corte
-    gfx_recorte(r.x, y, r.w, fh);
-    gfx_cor((GfxRect){ r.x, y - rp * 2.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, a);
-    gfx_sem_recorte();
+    float fh = (float)lt.h + 12.0f, y = r.y + r.h - fh;
+    badges_faixa_forma(r.x, y, r.w, fh, raio * r.h, 0, br, bg, bb, a);
     txt_desenhar_alpha(lt, r.x + (r.w - (float)lt.w) * 0.5f, y + 6.0f, a);
   } else if (onde == 2) pilula(r.x + r.w * 0.5f, r.y + r.h * 0.80f - 30.0f, rot, br, bg, bb, r.w, a);
   else pilula(r.x + r.w * 0.5f, r.y + r.h * 0.105f, rot, br, bg, bb, r.w, a);

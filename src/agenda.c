@@ -1025,6 +1025,17 @@ static void poe(const char *imdb, const char *titulo, const char *poster) {
   it->lembrete = agenda_lembrete(id);
 }
 
+// NUVIO CLEAN LEGACY: AS SERIES DO CONTINUAR ASSISTINDO (o dono, 21/12/2026: Dept. Q e Nocturne
+// esperando episodio novo sumiam ou ficavam no episodio visto; com a Agenda sem elas, o Continuar nao
+// tinha quem dissesse a data). O Continuar avisa cada serie que monta (e as que o Trakt da sem
+// proximo); as que a Agenda nao tem ou tem velhas (12 h) sao buscadas JA, num fio proprio e antes do
+// resto, e o Continuar se refaz quando elas chegam (segundos, nao o minuto da lista inteira). Uma
+// tentativa por serie a cada 10 min. Tambem entram na lista da tela Agenda (sao series que a pessoa ve).
+#define AG_CW_MAX 60
+static struct { char id[24]; time_t tentou; int pendente; } cwSeg[AG_CW_MAX];
+static int nCwSeg, cwFioVivo;
+static pthread_mutex_t cwSegTrava = PTHREAD_MUTEX_INITIALIZER;
+
 int agenda_montar(void) {
   int i, n;
   nLista = 0;
@@ -1051,6 +1062,14 @@ int agenda_montar(void) {
       ci = idc >= 0 ? cat_item(idc) : NULL;
       poe(regs[k].contentId, ci ? ci->titulo : NULL, ci ? ci->poster : NULL);
     } }
+
+  // 2b. As series do Continuar assistindo (agenda_seguir).
+  { char ids[AG_CW_MAX][24];
+    int k, q = 0;
+    pthread_mutex_lock(&cwSegTrava);
+    for (k = 0; k < nCwSeg; k++) snprintf(ids[q++], sizeof ids[0], "%s", cwSeg[k].id);
+    pthread_mutex_unlock(&cwSegTrava);
+    for (k = 0; k < q && nLista < AG_MAX; k++) poe(ids[k], NULL, NULL); }
 
   // 3. Series que so o CACHE conhece (o catalogo ainda nao publicou, ou o
   //    titulo saiu da lista mas o lembrete continua). Um lembrete que some da
@@ -1599,6 +1618,57 @@ static void *fioAgenda(void *arg) {
   // episodios e o Trakt nao tem (agenda_seguinte). Datas novas chegaram: ele se refaz uma vez.
   if (nFila > 0 && desc_refazer_continuar) desc_refazer_continuar();
   return NULL;
+}
+
+static void *fioCwSeg(void *arg) {
+  const char *chave = desc_chave_tmdb_reserva();
+  int achou = 0;
+  char hoje[16];
+  (void)arg;
+  snprintf(hoje, sizeof hoje, "%s", agenda_hoje());
+  for (;;) {
+    char id[24] = "";
+    pthread_mutex_lock(&cwSegTrava);
+    for (int i = 0; i < nCwSeg && !id[0]; i++)
+      if (cwSeg[i].pendente) { cwSeg[i].pendente = 0; snprintf(id, sizeof id, "%s", cwSeg[i].id); }
+    if (!id[0]) cwFioVivo = 0;
+    pthread_mutex_unlock(&cwSegTrava);
+    if (!id[0]) break;
+    if (!precisaBuscar(id)) continue;
+    buscarSerie(id, NULL, NULL, 0, chave, hoje);
+    if (!precisaBuscar(id)) achou++;
+  }
+  printf("[agenda] series do Continuar assistindo: %d com data nova do TMDB\n", achou);
+  fflush(stdout);
+  if (achou && desc_refazer_continuar) desc_refazer_continuar();
+  return NULL;
+}
+
+void agenda_seguir(const char *imdb) {
+  char id[24];
+  int i, iniciar = 0;
+  if (!imdb || strncmp(imdb, "tt", 2)) return;
+  serieDe(id, sizeof id, imdb);
+  if (!id[0]) return;
+  pthread_mutex_lock(&cwSegTrava);
+  for (i = 0; i < nCwSeg && strcmp(cwSeg[i].id, id); i++) {}
+  if (i == nCwSeg) {
+    if (nCwSeg < AG_CW_MAX) nCwSeg++;
+    else i = (int)(time(NULL) % AG_CW_MAX);   // cheia: troca uma qualquer
+    memset(&cwSeg[i], 0, sizeof cwSeg[i]);
+    snprintf(cwSeg[i].id, sizeof cwSeg[i].id, "%s", id);
+  }
+  if (!cwSeg[i].pendente && time(NULL) - cwSeg[i].tentou >= 600 && precisaBuscar(id)) {
+    cwSeg[i].pendente = 1;
+    cwSeg[i].tentou = time(NULL);
+    if (!cwFioVivo) { cwFioVivo = 1; iniciar = 1; }
+  }
+  pthread_mutex_unlock(&cwSegTrava);
+  if (iniciar) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, fioCwSeg, NULL) == 0) pthread_detach(t);
+    else { pthread_mutex_lock(&cwSegTrava); cwFioVivo = 0; pthread_mutex_unlock(&cwSegTrava); }
+  }
 }
 
 void agenda_atualizar_seguidas(void) {

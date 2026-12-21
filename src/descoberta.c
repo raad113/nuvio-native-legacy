@@ -3446,7 +3446,8 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
     x.aSeguir = 1;
     x.estreiaMs = cwo_estreia(lote[i].imdb);
     if (!ajustes_cw_mostrar_nao_exibidos() &&
-        cwo_futuro(&x, (long long)time(NULL) * 1000LL)) continue;
+        cwo_futuro(&x, (long long)time(NULL) * 1000LL) &&
+        x.estreiaMs - (long long)time(NULL) * 1000LL > 7LL * 86400000LL) continue;
     if (n < max) alvo = n++;
     else {
       int vel = -1;
@@ -3628,7 +3629,24 @@ static int montarContinuar(CatItem *saida, int max) {
   // escreve no Trakt.
   { int w = 0, ocultos = 0;
     for (i = 0; i < nJ; i++) {
-      if (prog_oculto_vence(juntos[i].item->imdb, juntos[i].ms)) { ocultos++; continue; }
+      if (prog_oculto_vence(juntos[i].item->imdb, juntos[i].ms)) {
+        // NUVIO CLEAN LEGACY: "volta quando ha episodio novo" tambem pela Agenda (o dono, 21/12/2026:
+        // Nocturne, episodio em 3 dias, continuava escondida): o proximo sai em ate 7 dias, ou saiu
+        // nos ultimos 7, e a serie volta.
+        AgItem agO; int perto = 0;
+        if (!strcmp(juntos[i].item->tipo, "series")) agenda_seguir(juntos[i].item->imdb);
+        if (!strcmp(juntos[i].item->tipo, "series") && agenda_registro_em(juntos[i].item->imdb, &agO)) {
+          int dp = agO.dataProx[0] ? agenda_dias(agO.dataProx) : AG_SEM_DATA;
+          int du = agO.dataUlt[0] ? agenda_dias(agO.dataUlt) : AG_SEM_DATA;
+          perto = (dp != AG_SEM_DATA && dp >= 0 && dp <= 7) || (du != AG_SEM_DATA && du <= 0 && du >= -7);
+        }
+        if (!perto) {
+          if (ocultos < 20) printf("[desc] continuar assistindo: oculto pela pessoa: %s\n", juntos[i].item->imdb);
+          ocultos++;
+          continue;
+        }
+        printf("[desc] continuar assistindo: %s volta (episodio novo perto, pela Agenda)\n", juntos[i].item->imdb);
+      }
       if (prog_oculto_soltar(juntos[i].item->imdb, juntos[i].ms)) {
         printf("[desc] continuar assistindo: %s voltou (episodio novo)\n", juntos[i].item->imdb);
       }
@@ -3670,6 +3688,8 @@ static int montarContinuar(CatItem *saida, int max) {
     long long agora = (long long)time(NULL) * 1000LL;
     int modo = ajustes_cw_ordem(), naoExibidos = ajustes_cw_mostrar_nao_exibidos();
     int proxFora = 0, escondidos = 0, semData = 0, principal, nFut = 0, mp, mf, w = 0;
+    for (i = 0; i < nJ; i++)   // a Agenda busca ja a data das series que ela ainda nao tem
+      if (juntos[i].item && !strcmp(juntos[i].item->tipo, "series")) agenda_seguir(juntos[i].item->imdb);
     for (i = 0; i < nJ; i++) {
       const CatItem *c = juntos[i].item;
       CwoItem x;
@@ -3720,7 +3740,9 @@ static int montarContinuar(CatItem *saida, int max) {
         printf("[desc] continuar assistindo: a seguir %s sem data de estreia (conta como exibido)\n",
                c->imdb);
       }
-      if (!naoExibidos && cwo_futuro(&x, agora)) {
+      // NUVIO CLEAN LEGACY: "nao exibidos" desligado nao esconde o episodio desta semana (o dono,
+      // 21/12/2026: Nocturne, episodio em 3 dias, sumia do Continuar). So o que esta a mais de 7 dias.
+      if (!naoExibidos && cwo_futuro(&x, agora) && x.estreiaMs - agora > 7LL * 86400000LL) {
         escondidos++;
         printf("[desc] continuar assistindo: a seguir %s ainda nao foi ao ar; escondido "
                "(nao exibidos desligado)\n", c->imdb);

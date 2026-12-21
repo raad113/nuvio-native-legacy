@@ -112,4 +112,6 @@ int  seguro_n_provisorias(void);
 
 #define SEG_ARQ "seguro.txt"
 
+// Nuvio Clean Legacy: the 3-second heartbeat saves on a background thread (1, the default); tests pass 0.
+void seguro_gravar_em_fio(int sim);
 #endif

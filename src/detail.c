@@ -6497,9 +6497,7 @@ static float faixaPremio(GfxRect r, float raio, const char *nome, int venceu, in
   if (telefoneui_ativo()) gfx_cor((GfxRect){ r.x, r.y, r.w, fh }, 0.0f, br, bg, bb, a);
   else
 #endif
-  { gfx_recorte(r.x, r.y, r.w, fh);
-    gfx_cor((GfxRect){ r.x, r.y - 3.0f, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, a);
-    gfx_sem_recorte(); }
+  { (void)alto; badges_faixa_forma(r.x, r.y, r.w, fh, rp, 1, br, bg, bb, a); }
   { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
     if (tx < r.x + 8.0f) tx = r.x + 8.0f;
     txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }

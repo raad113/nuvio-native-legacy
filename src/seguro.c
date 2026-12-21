@@ -25,7 +25,52 @@ static SegDecisao dec;
 static int iniciado;
 static unsigned ultimaBatida;
 
-static void salvar(int leve) {
+// NUVIO CLEAN LEGACY: a gravacao sai do fio da tela (3.0.94, TV do dono: seguro_batida levava 0,5-1,5 s
+// a cada batida, esperando a trava de disco que os fios de arte seguram). Um fio grava a ultima
+// versao pedida; seguro_encerrar ainda grava na hora.
+#include <pthread.h>
+static pthread_mutex_t gravTrava = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t gravSinal = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t escritaTrava = PTHREAD_MUTEX_INITIALIZER;   // uma gravacao do arquivo por vez
+static char *gravPend; static int gravLeve, gravFio;
+static void *gravador(void *u) {
+  (void)u;
+  for (;;) {
+    pthread_mutex_lock(&gravTrava);
+    while (!gravPend) pthread_cond_wait(&gravSinal, &gravTrava);
+    char *b = gravPend; int leve = gravLeve;
+    gravPend = NULL;
+    pthread_mutex_lock(&escritaTrava);
+    pthread_mutex_unlock(&gravTrava);
+    if (leve) dados_gravar_leve(SEG_ARQ, b);
+    else      dados_gravar(SEG_ARQ, b);
+    pthread_mutex_unlock(&escritaTrava);
+    free(b);
+  }
+  return NULL;
+}
+static int gravarDepois(const char *buf, int leve) {
+  char *c = strdup(buf);
+  if (!c) return 0;
+  pthread_mutex_lock(&gravTrava);
+  if (!gravFio) {
+    pthread_t t;
+    if (pthread_create(&t, NULL, gravador, NULL) != 0) { pthread_mutex_unlock(&gravTrava); free(c); return 0; }
+    pthread_detach(t);
+    gravFio = 1;
+  }
+  if (gravPend) { free(gravPend); leve = leve && gravLeve; }   // a duravel pendente continua duravel
+  gravPend = c; gravLeve = leve;
+  pthread_cond_signal(&gravSinal);
+  pthread_mutex_unlock(&gravTrava);
+  return 1;
+}
+
+static void salvarJa(int leve, int agora);
+static int seguroEmFio = 1;
+void seguro_gravar_em_fio(int sim) { seguroEmFio = sim; }   // os testes gravam na hora
+static void salvar(int leve) { salvarJa(leve, 1); }
+static void salvarJa(int leve, int agora) {
   char buf[SEG_MAX_MUD * 96 + 128];
   size_t u = 0;
   int i;
@@ -37,8 +82,15 @@ static void salvar(int leve) {
     u += (size_t)snprintf(buf + u, sizeof buf - u, "m %d %ld %d %d %d %u %s\n",
                           mud[i].sessao, mud[i].quando, mud[i].estado,
                           mud[i].ant, mud[i].novo, mud[i].desde, mud[i].chave);
+  if (!agora && gravarDepois(buf, leve)) return;
+  // Na hora: a versao pendente (mais velha) sai da fila e uma gravacao em curso termina antes
+  pthread_mutex_lock(&gravTrava);
+  free(gravPend); gravPend = NULL;
+  pthread_mutex_unlock(&gravTrava);
+  pthread_mutex_lock(&escritaTrava);
   if (leve) dados_gravar_leve(SEG_ARQ, buf);
   else      dados_gravar(SEG_ARQ, buf);
+  pthread_mutex_unlock(&escritaTrava);
 }
 
 static void carregar(void) {
@@ -209,8 +261,9 @@ void seguro_batida(unsigned uptimeS) {
              mud[i].chave, mud[i].novo, uptimeS - mud[i].desde);
       fflush(stdout);
     }
-  if (duravel) { salvar(0); ultimaBatida = uptimeS; }
-  else if (uptimeS >= ultimaBatida + 30) { salvar(1); ultimaBatida = uptimeS; }
+  // A batida e chamada pelo relato de 3 s da tela: grava no fio (gravarDepois)
+  if (duravel) { salvarJa(0, !seguroEmFio); ultimaBatida = uptimeS; }
+  else if (uptimeS >= ultimaBatida + 30) { salvarJa(1, !seguroEmFio); ultimaBatida = uptimeS; }
 }
 
 void seguro_encerrar(void) {
@@ -218,7 +271,7 @@ void seguro_encerrar(void) {
   confirmarProvisorias();
   S.aberta = 0;
   S.rapidas = 0;
-  salvar(0);
+  salvarJa(0, 1);   // na saida, na hora (o fio pode nao ter tempo)
   iniciado = 0;
 }
 
