@@ -360,3 +360,4 @@
   1, /* Nuvio Clean Legacy: mute swear words on adults' profiles: Off (V_LIGA 1); children always mute */
   1, /* Nuvio Clean Legacy: AI on this TV (Android only): Off (0 On, 1 Off, 2 Editor mode) */
   0, /* Nuvio Clean Legacy: editor key: action (the key lives in editorclean.txt) */
+  1, /* Nuvio Clean Legacy: editors' automatic log: Off (V_LIGA 1) */

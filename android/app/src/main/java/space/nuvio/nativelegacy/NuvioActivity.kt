@@ -180,6 +180,7 @@ class NuvioActivity : SDLActivity() {
     external fun nativeQuadros(): Long
     external fun nativeRecUrl(): String
     external fun nativeCleanBase(): String
+    external fun nativeLogEditor(): Boolean
     fun estadoSdl() = "thread=${if (mSDLThread != null) "sim" else "nao"} foco=$mHasFocus " +
         "retomada=$mIsResumedCalled superficie=${mSurface?.mIsSurfaceReady == true}"
 

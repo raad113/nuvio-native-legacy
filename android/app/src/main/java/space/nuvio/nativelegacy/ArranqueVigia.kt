@@ -144,6 +144,8 @@ class ArranqueVigia(private val act: NuvioActivity) {
         }
         dialogo = d
         try { d.show() } catch (e: Exception) { Log.w(TAG, "vigia: dialogo falhou: $e"); dialogo = null }
+        // NUVIO CLEAN LEGACY: editores com "Enviar registro sozinho" ligado: vai sem apertar nada
+        if (try { act.nativeLogEditor() } catch (_: Throwable) { false }) enviar(motivo, linha)
     }
 
     private fun mensagem(motivo: String, status: String?): String {

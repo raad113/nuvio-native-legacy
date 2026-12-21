@@ -1,6 +1,7 @@
 // Ponte do nucleo com o Android. Ver android.h.
 #ifdef NV_ANDROID
 #include "android.h"
+#include "ajustes.h"   // Nuvio Clean Legacy: ajustes_log_editor (vigia do arranque)
 #include "queda.h"
 #include <SDL2/SDL.h>
 #include <android/log.h>
@@ -665,6 +666,12 @@ Java_space_nuvio_nativelegacy_NuvioActivity_nativeRecUrl(JNIEnv *env, jobject ac
 #ifndef NV_CLEANSTREAM_URL
 #define NV_CLEANSTREAM_URL ""
 #endif
+// O vigia do arranque manda sozinho o registro quando o editor ligou "Enviar registro sozinho"
+JNIEXPORT jboolean JNICALL
+Java_space_nuvio_nativelegacy_NuvioActivity_nativeLogEditor(JNIEnv *env, jobject act) {
+  (void)env; (void)act;
+  return ajustes_log_editor() ? JNI_TRUE : JNI_FALSE;
+}
 JNIEXPORT jstring JNICALL
 Java_space_nuvio_nativelegacy_NuvioActivity_nativeCleanBase(JNIEnv *env, jobject act) {
   (void)act;

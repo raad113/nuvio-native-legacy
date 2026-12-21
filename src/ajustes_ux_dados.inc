@@ -242,6 +242,7 @@ static const char *uxSinonimos(int op) {
     case AJ_PULAR_ABERTURA: case AJ_PULAR_RESUMO: return "pular abertura resumo intro recap anteriormente automatico sozinho creditos skip auto";
     case AJ_IA_TV: return "ia inteligencia artificial cenas beijo nudez sexo cobrir tela modo editor ai artificial intelligence scenes cover blur editor mode";
     case AJ_EDITOR_CHAVE: return "chave de editor editores marcar cenas editor key mark scenes";
+    case AJ_LOG_EDITOR: return "enviar registro sozinho automatico log editores send log automatically editors";
     case AJ_LEGENDA_MUDO: return "silenciar palavroes legenda mudo xingamento ingles arabe mute swear words subtitle profanity language";
     case AJ_NUVIO_CLEAN: return "nuvio clean pular cenas silenciar palavroes familia filtro skip scenes mute swear words family filter";
     case AJ_PULAR_CREDITOS: return "pular creditos automatico sozinho final encerramento skip credits auto ending";

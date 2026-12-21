@@ -556,7 +556,8 @@ static void *enviarRegistro(void *u) {
       if (k < 0 || k >= (int)sizeof alinh) k = 0;
       k += cleanrelato_anotacoes(alinh + k, sizeof alinh - (size_t)k);
       if (k < (int)sizeof alinh - 2) cleanstream_relato(alinh + k, sizeof alinh - (size_t)k); }   // o ultimo alinhamento das cenas, sempre inteiro
-    corpo = cleanrelato_corpo(manual || u == &AUTO_ATUAL ? "error" : "crash", NV_VERSAO, plat, alinh, texto ? texto : "");
+    // AUTO_ATUAL: o registro que o editor manda sozinho (avisos_log_editor_*), kind "log" no servidor
+    corpo = cleanrelato_corpo(u == &AUTO_ATUAL ? "log" : manual ? "error" : "crash", NV_VERSAO, plat, alinh, texto ? texto : "");
     cab[0] = "Content-Type: application/json"; cab[1] = NULL;
     if (!corpo) { free(texto); envioEstado = 3; return NULL; } }
   { long linhas = 0; size_t k;
@@ -1875,6 +1876,34 @@ void avisos_envio_auto_passo(Uint32 agora) {
   // cada poucos minutos: o log da sessao que acabou e o que sobe, uma vez, no
   // proximo arranque (acima) — fim limpo, queda e TV desligada caem todos nesse
   // caminho. "Enviar registro" (Ajustes) e o recibo de queda continuam.
+}
+
+// NUVIO CLEAN LEGACY: O REGISTRO DOS EDITORES SOZINHO (Ajustes > Nuvio Clean, "Enviar registro sozinho
+// (editores)", so com a chave de editor; o dono, 21/12/2026). Sai ao fechar um filme visto por 2 min ou
+// mais e quando o app vai para o fundo (este no maximo a cada 30 min); nunca dois em menos de 10 min.
+// No servidor e kind "log": cota propria e no maximo 25 guardados, para nao empurrar as quedas.
+static Uint32 logEditorEm;
+static void logEditorEnviar(const char *porque) {
+  Uint32 agora = SDL_GetTicks();
+  if (!ajustes_log_editor() || !RELATO_BASE[0] || envioEstado == 1) return;
+  if (logEditorEm && agora - logEditorEm < 600000u) return;
+  logEditorEm = agora ? agora : 1;
+  printf("[avisos] editor log sent by itself (%s)\n", porque);
+  fflush(stdout);
+  envioEstado = 1;
+  if (pthread_create(&fioEnvio, NULL, enviarRegistro, (void *)&AUTO_ATUAL) == 0) pthread_detach(fioEnvio);
+  else envioEstado = 0;
+}
+void avisos_log_editor_passo(int playerAberto) {
+  static int estava; static Uint32 abriuEm;
+  Uint32 agora = SDL_GetTicks();
+  if (playerAberto && !estava) abriuEm = agora;
+  if (!playerAberto && estava && agora - abriuEm >= 120000u) logEditorEnviar("after a film");
+  estava = playerAberto;
+}
+void avisos_log_editor_fundo(void) {
+  if (logEditorEm && SDL_GetTicks() - logEditorEm < 1800000u) return;
+  logEditorEnviar("app went to the background");
 }
 
 void avisos_enviar_registro_atual(void) {

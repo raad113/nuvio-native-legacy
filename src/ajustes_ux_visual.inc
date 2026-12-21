@@ -191,6 +191,7 @@ static const char *ajVisualIcone(int op) {
     case AJ_LEGENDA_MUDO: return "aj_audio-lines";
     case AJ_IA_TV: return "aj_eye";
     case AJ_EDITOR_CHAVE: return "aj_key-round";
+    case AJ_LOG_EDITOR: return "aj_send";
     case AJ_REACAO_CREDITOS: return "aj_circle-play";
     case AJ_CW_CONCLUIDO: return "aj_circle-play";
     case AJ_CW_MINIMO: return "aj_circle-play";

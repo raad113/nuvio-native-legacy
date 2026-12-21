@@ -86,6 +86,10 @@ int  avisos_pediu(void);
 // Ajustes. Mesmo destino e mesmo teto (200 KB) do cartao de crash; o estado
 // e o mesmo contador: 0 nada, 1 enviando, 2 enviado, 3 falhou.
 void avisos_enviar_registro_atual(void);
+// Nuvio Clean Legacy: editors' automatic log (ajustes_log_editor): a cada quadro com o estado do player,
+// e ao ir para o fundo.
+void avisos_log_editor_passo(int playerAberto);
+void avisos_log_editor_fundo(void);
 // Envia somente o relatorio estruturado de uma sessao de diagnostico. O
 // sucesso exige HTTP 2xx e um identificador de registro retornado pelo
 // servidor; o log geral nao e capturado nem misturado a esta operacao.

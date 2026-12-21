@@ -733,6 +733,7 @@ typedef enum {
   AJ_LEGENDA_MUDO, // Nuvio Clean Legacy (stage 2b): mute swear words found in subtitles. Device-local, append-only; on.
   AJ_IA_TV,        // Nuvio Clean Legacy: find kissing/nudity/sex on screen with AI on this TV (Android only). 0 On, 1 Off, 2 Editor mode. Device-local, append-only; off.
   AJ_EDITOR_CHAVE, // Nuvio Clean Legacy: editor key for the skip server (editorclean.txt, masked). Action, append-only.
+  AJ_LOG_EDITOR,   // Nuvio Clean Legacy: editors' TVs send their log by themselves (after a film, going to the background, the start-up watchdog). Device-local, append-only; off.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1882,6 +1883,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Silenciar palavrões", V_LIGA, 2),             // local: legendaMudoLocal (perfis adultos)
   ESC("Achar cenas com IA nesta TV", V_IA_TV, 3),    // local: iaTvLocal (so Android); 2 = Modo editor
   ACAO("Chave de editor"),                           // editorclean.txt (dados), mascarada
+  ESC("Enviar registro sozinho (editores)", V_LIGA, 2), // local: logEditorLocal; so com a chave de editor
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2223,6 +2225,7 @@ static const char *CHAVE[] = {
   "iaTvLocal",
   // LOCAL e SEM o "-" no arquivo: a chave e credencial e mora em editorclean.txt (dados).
   "-editorCleanChave",
+  "logEditorLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3667,6 +3670,7 @@ int ajustes_legenda_mudo(void) { return lig(AJ_LEGENDA_MUDO); }
 // On or Editor mode: the AI runs. Editor mode: it runs but nothing is covered or skipped.
 int ajustes_ia_tv(void) { return valor[AJ_IA_TV] == 0 || valor[AJ_IA_TV] == 2; }
 int ajustes_ia_editor(void) { return valor[AJ_IA_TV] == 2; }
+int ajustes_log_editor(void) { return lig(AJ_LOG_EDITOR) && cleanstream_editor(); }
 void ajustes_ia_tv_desligar(void) { if (ajustes_ia_tv()) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
 int ajustes_hero_cheio(void)          { return lig(AJ_HERO_CHEIO); }
@@ -6131,6 +6135,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_HERO_TAMANHO:
     case AJ_HERO_PASTA_DETALHES:
     case AJ_NUVIO_CLEAN:    /* Nuvio Clean Legacy: local desta TV */
+    case AJ_LOG_EDITOR:
     case AJ_LEGENDA_MUDO:
     case AJ_IA_TV:
     case AJ_HERO_ARTE_DIF:
@@ -7550,6 +7555,7 @@ static int inativa(int op) {
     case AJ_CW_BLUR_PROX: return !ajustes_cw_ligado() || !ajustes_cw_thumb_episodio();
     case AJ_EXPANDIR_ATRASO: return !ajustes_expandir_poster();
     case AJ_SEEKR_FITA: case AJ_SEEKR_AJUSTE: return !lig(AJ_SEEKR_LIGADO);
+    case AJ_LOG_EDITOR: return !editorChave[0];   // Nuvio Clean Legacy: so editores
     case AJ_FONTE_GRUPO_SESSOES: return !lig(AJ_FONTE_GRUPO);
     case AJ_LINK_PRAZO: return !lig(AJ_LINK_REUSAR);
     // Remover so vale para o pacote escolhido que foi posto nesta TV.
@@ -7804,6 +7810,8 @@ static const char *ajudaOpcaoBase(int op) {
     // com elas ("Espera pelos add-ons" mandava ligar o Efeito de profundidade).
     if (op == AJ_SEEKR_FITA || op == AJ_SEEKR_AJUSTE)
       return "Ative Miniaturas na barra de tempo para ajustar as miniaturas.";
+    if (op == AJ_LOG_EDITOR)
+      return "Só para editores: coloque a chave de editor primeiro.";
     if (op == AJ_AMPLIAR_UI && !ampliarUiVale())
       return "Na resolução Automática ou 4K quem amplia a interface é a TV. A escolha fica guardada e volta a valer em 1080p ou 720p.";
     if (op == AJ_SELOS_PACOTE_REM)
@@ -7845,6 +7853,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_SOM_ABERTURA: return "O som que toca com a abertura do Nuvio Clean. Só no Android por enquanto.";
     case AJ_LEGENDA_MUDO: return "Perfis adultos: silencia os palavrões marcados e os das legendas (inglês e árabe). Desligado de fábrica; o botão do player liga só para um filme. Perfis infantis silenciam sempre.";
     case AJ_IA_TV: return "A IA olha a imagem do filme nesta TV e cobre beijo, nudez e sexo que ninguém marcou ainda. Ligada pela primeira vez, baixa a IA (52 MB). Nenhuma imagem sai da TV. Desligada de fábrica. Modo editor: nada é coberto nem pulado; quando a IA acha uma cena, um cartão pergunta se ela vale, e OK a envia como cena para todos.";
+    case AJ_LOG_EDITOR: return "Editores: o registro vai sozinho para o servidor do Nuvio Clean ao sair de um filme, quando o app vai para o fundo e quando o app não termina de abrir. No máximo um a cada 10 minutos. Sem senhas nem chaves.";
     case AJ_EDITOR_CHAVE: return editorSalvarFalhou ? "Não foi possível salvar a chave. A chave anterior foi mantida." : "A chave de editor criada na página de administração do servidor. Com ela, suas marcas e respostas valem para todos na hora. Fica só nesta TV e aparece mascarada.";
     case AJ_NUVIO_CLEAN: return cleanstream_tem_servidor() ? "Pula cenas marcadas e silencia palavrões, com os dados do servidor do Nuvio Clean." : "Indisponível nesta versão";
     case AJ_PULAR_ABERTURA: return "Pula a abertura sozinho quando o episódio tem o trecho marcado, e avisa na tela. Sem marcador, nada é pulado. O botão Pular abertura continua valendo.";
@@ -10974,7 +10983,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_ADDONS: case AJ_PLUGINS: case AJ_STALKER_PORTAL: case AJ_STALKER_MAC:
     case AJ_STALKER_LIMPAR: case AJ_XTREAM_SERVIDOR: case AJ_XTREAM_USUARIO:
     case AJ_XTREAM_SENHA: case AJ_XTREAM_LIMPAR: case AJ_FANART_CHAVE:
-    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_EDITOR_CHAVE:
+    case AJ_SEEKR_CHAVE: case AJ_SEEKR_TESTAR: case AJ_EDITOR_CHAVE: case AJ_LOG_EDITOR:
     case AJ_SELOS_PACOTE_ADD: case AJ_SELOS_PACOTE_REM:
     case AJ_URL_LISTA: case AJ_URL_M3U_ADD: case AJ_URL_XMLTV_ADD: case AJ_URL_REM:
     case AJ_XTREAM_CONEXOES: case AJ_XTREAM_CONTA: case AJ_GUIA_RECARREGAR: case AJ_M3U_URL: case AJ_M3U_EPG: case AJ_M3U_LIMPAR:

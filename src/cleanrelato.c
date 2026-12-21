@@ -138,7 +138,7 @@ static void lentos(const char *t, char *dst, size_t cap) {
 
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto) {
-  const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync")) ? kind : "error";
+  const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync") || !strcmp(kind, "log")) ? kind : "error";
   char cab[4300 + CLEANRELATO_CHAVE + CLEANRELATO_NC + CLEANRELATO_LENTO + 128], nota[96] = "";
   char *chaves = malloc(CLEANRELATO_CHAVE);
   char nc[CLEANRELATO_NC];

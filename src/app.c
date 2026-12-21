@@ -4237,6 +4237,7 @@ static int relogioPedidoPagina(void) {
 }
 
 void app_evento(const SDL_Event *e) {
+  if (e->type == SDL_APP_WILLENTERBACKGROUND) avisos_log_editor_fundo();   // Nuvio Clean Legacy
   if (musicaui_aberta()) {
     if (e->type == SDL_APP_WILLENTERBACKGROUND || e->type == SDL_APP_TERMINATING || e->type == SDL_QUIT)
       musicaui_fechar();
@@ -5095,6 +5096,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // terminado ele nao faz nada.
   sync_passo((unsigned)agora); PERF_AQUI();
   agenda_filmes_atualizar(); PERF_AQUI();
+  avisos_log_editor_passo(player_aberto());   // Nuvio Clean Legacy: o registro dos editores
   // SERVIDOR DA CONTA FORA DO AR (#215): um aviso discreto na ilha, uma vez
   // por queda, e retirado quando ele volta. Sem isto a pessoa via a home sem
   // addons (ou com os de ontem) e concluia que o app quebrou — e saia da conta
