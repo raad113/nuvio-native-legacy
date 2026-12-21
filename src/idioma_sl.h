@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Drugi profili tega računa uporabljajo dodatke glavnega profila. Izklopljeno: vsak profil uporablja svoje, razen če račun že določa uporabo dodatkov glavnega."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Javni profili vseh, v Družabno › Poišči ljudi."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Vtičniki, ki jih samodejno predvajanje uporabi najprej. Nič označeno = vsi vklopljeni vtičniki."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Rezultati iz vaših dodatkov se prikažejo tukaj."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Obrazi tvojih prijateljev s tem, kar kdo gleda in je priporočil, v vrstici domačega zaslona."),

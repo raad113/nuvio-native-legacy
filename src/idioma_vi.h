@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Các hồ sơ khác của tài khoản này dùng add-on của hồ sơ chính. Tắt: mỗi hồ sơ dùng add-on riêng, trừ khi tài khoản đã đặt dùng của hồ sơ chính."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Hồ sơ công khai của mọi người, trong Xã hội › Tìm người."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Các plugin tự động phát dùng trước. Không chọn = mọi plugin đang bật."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Kết quả từ các tiện ích của bạn hiện ở đây."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Gương mặt bạn bè cùng những gì mỗi người đang xem và đề xuất, trong một hàng ở Trang chủ."),

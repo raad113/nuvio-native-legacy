@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Bu hesaptaki diğer profiller ana profilin eklentilerini kullanır. Kapalıyken her profil kendi eklentilerini kullanır; hesap zaten ana profilinkini kullan demiyorsa."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Herkesin herkese açık profilleri, Sosyal › Kişi bul bölümünde."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Otomatik oynatmanın önce kullandığı pluginler. Hiçbiri seçili değil = tüm açık pluginler."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Eklentilerinden gelen sonuçlar burada görünür."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Arkadaşlarının yüzleri, her birinin izlediği ve önerdiğiyle birlikte, ana ekranda bir satırda."),

@@ -611,8 +611,10 @@ float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const 
   return 0.0f;   // nos cinemas sem data digital: nada (ver badges_faixa_lancamento)
 }
 // O poster deste cartao e do BetterPosters? (a arte do proprio addon, que traz o selo dele no alto)
-static int temBp(const char *s) {   // "betterposter" sem diferenca de maiusculas
-  for (; s && *s; s++) if (!strncasecmp(s, "betterposter", 12)) return 1;
+// Add-ons que desenham o proprio selo no alto do poster: BetterPosters (#1 hoje, indicado ao Oscar) e
+// ElCinema ("في السينما"; foto do dono, 21/12/2026). Sem diferenca de maiusculas.
+static int temBp(const char *s) {
+  for (; s && *s; s++) if (!strncasecmp(s, "betterposter", 12) || !strncasecmp(s, "elcinema", 8)) return 1;
   return 0;
 }
 int badges_poster_betterposters(const char *url, const char *origem, const char *posterDoItem) {

@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Profil lain di akun ini memakai add-on profil utama. Mati: tiap profil memakai miliknya sendiri, kecuali akun sudah menyatakan memakai milik profil utama."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Profil publik semua orang, di Sosial › Temukan orang."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Plugin yang dipakai lebih dulu oleh putar otomatis. Tidak ada yang dicentang = semua plugin aktif."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Hasil dari addon-mu muncul di sini."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Wajah teman-teman Anda dengan apa yang ditonton dan direkomendasikan masing-masing, di baris Beranda."),

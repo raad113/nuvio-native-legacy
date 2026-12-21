@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "此帳戶的其他個人檔案使用主個人檔案的外掛。關閉後每個個人檔案使用自己的外掛，除非帳戶已設定使用主個人檔案的。"),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "所有人的公開資料，在 社群 › 尋找使用者。"),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "自動播放優先使用的外掛。未選 = 所有已啟用的外掛。"),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "附加元件的結果會顯示在這裡。"),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "在首頁的一行中顯示好友的頭像，以及每個人正在看和推薦的內容。"),

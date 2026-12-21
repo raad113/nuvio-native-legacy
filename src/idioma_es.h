@@ -4064,6 +4064,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Los demás perfiles de esta cuenta usan los addons del perfil principal. Desactivado, cada perfil usa los suyos, salvo que la cuenta ya indique usar los del principal."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Los perfiles públicos de todos, en Social › Encontrar personas."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Los plugins que la reproducción automática usa primero. Ninguno marcado = todos los plugins activados."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Los resultados de los addons aparecen aquí."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Las caras de tus amigos con lo que cada uno está viendo y recomendó, en una fila del Inicio."),

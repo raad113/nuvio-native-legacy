@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "このアカウントの他のプロフィールはメインプロフィールのアドオンを使います。オフにすると各プロフィールは自分のアドオンを使います（アカウントがすでにメインを使うよう指定している場合を除く）。"),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "全員の公開プロフィール。ソーシャル › ユーザーを探す。"),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "自動再生が最初に使うプラグイン。未選択 = 有効なすべてのプラグイン。"),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "アドオンの結果がここに表示されます。"),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "友達の顔と、それぞれが見ているものやおすすめを、ホームの列に表示します。"),

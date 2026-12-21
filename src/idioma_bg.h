@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "Другите профили в този акаунт използват добавките на основния профил. Изключено: всеки профил използва своите, освен ако акаунтът вече не казва да се ползват тези на основния."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Публичните профили на всички, в Социално › Намери хора."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Плъгините, които автоматиката ползва първо. Нищо отбелязано = всички включени плъгини."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Тук се показват резултатите от вашите добавки."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Лицата на приятелите ви с това, което всеки гледа и препоръчва, в ред на Началото."),

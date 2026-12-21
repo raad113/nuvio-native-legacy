@@ -4065,6 +4065,7 @@
   T("Os outros perfis desta conta usam os addons do perfil principal. Desligado, cada perfil usa os seus — a não ser que a conta já diga para usar os do principal.", "De andra profilerna på kontot använder huvudprofilens tillägg. Av: varje profil använder sina egna, om inte kontot redan säger att huvudprofilens ska användas."),
   T("Os perfis públicos de todo mundo, em Social › Encontrar pessoas.", "Allas offentliga profiler, i Socialt › Hitta personer."),
   T("Os plugins que o automático usa primeiro. Nenhum marcado = todos os plugins ligados.", "Plugin som autouppspelning använder först. Inga markerade = alla aktiva plugin."),
+  T("Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os pôsteres do BetterPosters já têm um selo no alto (#1 hoje, indicado ao Oscar). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.", ""),
   T("Os resultados dos addons aparecem aqui.", "Resultat från dina add-ons visas här."),
   T("Os rostos dos seus amigos com o que cada um está vendo e recomendou, numa fileira da Home.", "Dina vänners ansikten med vad var och en tittar på och rekommenderat, i en rad på Hem."),
