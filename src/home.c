@@ -1435,8 +1435,8 @@ static const char *arte_card_retomada(const CatItem *item) {
     // Match continuar_desenhar: a completed card advertises the next episode.
     if (item->progresso >= ajustes_cw_concluido()) {
       int idx = cat_indice_titulo(item->imdb, cat_indice_por_imdb(item->imdb));
-      if (idx >= 0 && prox_seguinte(item, cat_episodio(idx, 0), cat_n_episodios(idx),
-                                  ajustes_cw_concluido(), (long long)time(NULL) * 1000LL, &prox)) {
+      if (idx >= 0 && prox_seguinte_anunciado(item, cat_episodio(idx, 0), cat_n_episodios(idx),
+                                  ajustes_cw_concluido(), (long long)time(NULL) * 1000LL, &prox, NULL)) {
         copia.temporada = prox.temporada;
         copia.episodio = prox.episodio;
       }

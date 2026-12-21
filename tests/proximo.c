@@ -161,6 +161,14 @@ int main(void) {
     // O seguinte ainda nao foi ao ar: nada muda.
     c = serie(1, 2, 100);
     assert(!prox_seguinte(&c, v, 3, 90, AGORA, &s));
+    // O cartao (prox_seguinte_anunciado) mostra mesmo assim, marcado como futuro.
+    { int fut = 0;
+      assert(prox_seguinte_anunciado(&c, v, 3, 90, AGORA, &s, &fut) && s.episodio == 3 && fut);
+      c = serie(1, 1, 100);
+      assert(prox_seguinte_anunciado(&c, v, 3, 90, AGORA, &s, &fut) && s.episodio == 2 && !fut);
+      c = serie(1, 3, 100);
+      assert(!prox_seguinte_anunciado(&c, v, 3, 90, AGORA, &s, &fut) && !fut);
+      c = serie(1, 2, 100); }
     // Sem data legivel: a lista do addon diz que existe, entao oferece.
     c = serie(1, 1, 100);
     assert(prox_seguinte(&c, w, 2, 90, AGORA, &s) && s.episodio == 2);

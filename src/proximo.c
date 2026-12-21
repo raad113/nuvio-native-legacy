@@ -150,8 +150,8 @@ int prox_para_item(const CatItem *ci, const CatEp *eps, int n,
   return 0;
 }
 
-int prox_seguinte(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
-                  long long agoraMs, ProxSugestao *saida) {
+static int seguinteDe(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
+                      long long agoraMs, ProxSugestao *saida, int *futuro) {
   int ancora, i;
   if (!ci || !saida) return 0;
   if (strcmp(ci->tipo, "series")) return 0;
@@ -164,7 +164,10 @@ int prox_seguinte(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
     long long quando;
     if (!valido(&eps[i]) && !(ci->temporada == 0 && eps[i].temporada == 0 && eps[i].episodio > 0)) continue;
     quando = prox_episodio_data_ms(&eps[i]);
-    if (quando != PROX_SEM_DATA && quando > agoraMs) return 0;   // nao foi ao ar
+    if (quando != PROX_SEM_DATA && quando > agoraMs) {           // nao foi ao ar
+      if (!futuro) return 0;
+      *futuro = 1;
+    }
     saida->temporada = eps[i].temporada;
     saida->episodio  = eps[i].episodio;
     snprintf(saida->nome, sizeof saida->nome, "%s", eps[i].nome);
@@ -172,6 +175,18 @@ int prox_seguinte(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
     return 1;
   }
   return 0;
+}
+
+int prox_seguinte(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
+                  long long agoraMs, ProxSugestao *saida) {
+  return seguinteDe(ci, eps, n, limiarPct, agoraMs, saida, NULL);
+}
+
+int prox_seguinte_anunciado(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
+                            long long agoraMs, ProxSugestao *saida, int *futuro) {
+  int f = 0, r = seguinteDe(ci, eps, n, limiarPct, agoraMs, saida, &f);
+  if (futuro) *futuro = r ? f : 0;
+  return r;
 }
 
 int prox_indice_seguinte(const CatEp *eps, int n, int t, int e) {

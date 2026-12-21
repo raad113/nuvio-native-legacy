@@ -140,6 +140,12 @@ int prox_para_item(const CatItem *ci, const CatEp *eps, int n,
 int prox_seguinte(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
                   long long agoraMs, ProxSugestao *saida);
 
+// NUVIO CLEAN LEGACY: o mesmo, para o que o CARTAO MOSTRA (o dono, 21/12/2026: "o episodio visto nao
+// precisa ficar no Continuar, o proximo sim"). O proximo que ainda nao foi ao ar tambem vale e
+// `*futuro` vira 1 (o cartao diz "Estreia em 3 dias"); tocar continua com prox_seguinte.
+int prox_seguinte_anunciado(const CatItem *ci, const CatEp *eps, int n, int limiarPct,
+                            long long agoraMs, ProxSugestao *saida, int *futuro);
+
 // O EPISODIO SEGUINTE a (temporada, episodio) que esta tocando: o menor par
 // ESTRITAMENTE maior, nao "o indice seguinte" (2.0.3). Indice em `eps` ou -1.
 //   - fim da temporada cai no primeiro episodio da seguinte que exista;

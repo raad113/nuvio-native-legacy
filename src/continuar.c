@@ -52,7 +52,7 @@ static void pedirEpisodios(int idx, const char *imdb) {
 void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   CatItem copia;
   ProxSugestao prox;
-  int idx;
+  int idx, trocado = 0, semProx = 0, futuro = 0;
   if (!ci) return;
   // Episodio ja terminado (ajuste Percentual assistido): o card passa a
   // anunciar o PROXIMO (prox_seguinte, proximo.h). A decisao mora aqui, e nao
@@ -65,9 +65,9 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   if (idx >= 0 && !strcmp(ci->tipo, "series") && ci->temporada > 0 &&
       ci->episodio > 0 && ci->progresso >= ajustes_cw_concluido()) {
     if (cat_n_episodios(idx) <= 0) pedirEpisodios(idx, ci->imdb);
-    else if (prox_seguinte(ci, cat_episodio(idx, 0), cat_n_episodios(idx),
-                           ajustes_cw_concluido(),
-                           (long long)time(NULL) * 1000LL, &prox)) {
+    else if (prox_seguinte_anunciado(ci, cat_episodio(idx, 0), cat_n_episodios(idx),
+                                     ajustes_cw_concluido(),
+                                     (long long)time(NULL) * 1000LL, &prox, &futuro)) {
       copia = *ci;
       copia.temporada = prox.temporada;
       copia.episodio  = prox.episodio;
@@ -77,6 +77,34 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       copia.restanteMin = 0;
       copia.progresso = 0;
       ci = &copia;
+      trocado = 1;
+    } else {
+      // NUVIO CLEAN LEGACY: A LISTA ACABOU NO EPISODIO VISTO (o dono, 21/12/2026: o visto nao fica no
+      // Continuar, o proximo sim). A Agenda (TMDB) sabe do proximo ja anunciado: esse. Nada anunciado:
+      // o cartao fica so com a serie e "Nova temporada sem data", sem o episodio visto.
+      AgItem ag;
+      char base[24];
+      snprintf(base, sizeof base, "%s", ci->imdb);
+      { char *c = strchr(base, ':'); if (c) *c = 0; }
+      if (agenda_registro_em(base, &ag)) {
+        int depois = ag.temporada > ci->temporada ||
+                     (ag.temporada == ci->temporada && ag.episodio > ci->episodio);
+        copia = *ci;
+        copia.restanteMin = 0;
+        copia.progresso = 0;
+        if (ag.dataProx[0] && depois) {
+          copia.temporada = ag.temporada;
+          copia.episodio  = ag.episodio;
+          snprintf(copia.nomeEpisodio, sizeof copia.nomeEpisodio, "%s", ag.nomeEp);
+          ci = &copia;
+          trocado = futuro = 1;
+        } else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0) {
+          copia.episodio = 0;              // sem a linha do episodio visto
+          copia.nomeEpisodio[0] = 0;
+          ci = &copia;
+          trocado = semProx = 1;
+        }
+      }
     }
   }
 
@@ -93,7 +121,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   gfx_veu_base(r, raio, NV_CW_VEU_F, NV_CW_VEU_A);
 
   // Um retangulo compacto, nao uma pilula. Nunca inventar status de estreia.
-  if (ci->restanteMin > 0 || (ci->progresso == 0 && (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)))) {
+  if (ci->restanteMin > 0 || trocado || (ci->progresso == 0 && (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)))) {
     char selo[48];
     int h = ci->restanteMin / 60, m = ci->restanteMin % 60;
     // "A SEGUIR" e nao "53min Restantes": o item de progresso 0 e o proximo
@@ -113,6 +141,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       char base[24]; int t = 0, e = 0;
       snprintf(base, sizeof base, "%s", ci->imdb);
       { char *c = strchr(base, ':'); if (c) { *c = 0; sscanf(c + 1, "%d:%d", &t, &e); } }
+      if (ci->temporada > 0 && ci->episodio > 0) { t = ci->temporada; e = ci->episodio; }
       static AgItem agc; const AgItem *ag = agenda_registro_em(base, &agc) ? &agc : NULL;
       if (ag && ag->dataProx[0] && agenda_dias(ag->dataProx) >= 0 && agenda_dias(ag->dataProx) != AG_SEM_DATA &&
           (!t || (ag->temporada == t && ag->episodio == e)))
@@ -123,14 +152,15 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
                cwo_estreia(ci->imdb) == CWO_SEM_DATA)
         snprintf(quandoAg, sizeof quandoAg, "-");
     }
+    if (semProx) snprintf(quandoAg, sizeof quandoAg, "-");
     if (!strcmp(quandoAg, "-")) snprintf(selo, sizeof selo, "%s", i18n("Nova temporada sem data"));
     else if (quandoAg[0]) snprintf(selo, sizeof selo, i18n("Estreia %s"), quandoAg);
     else if (ci->progresso == 0 && cwo_e_futuro(ci->imdb) &&
         cwo_data_curta(cwo_estreia(ci->imdb), (long long)time(NULL) * 1000LL,
                        ajustes_idioma(), 0, quando, sizeof quando))
       snprintf(selo, sizeof selo, i18n("Estreia %s"), quando);
-    else if (ci->progresso == 0 && (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)))
-      snprintf(selo, sizeof selo, "%s", i18n("A seguir"));
+    else if (ci->progresso == 0 && (trocado || trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb)))
+      snprintf(selo, sizeof selo, "%s", i18n(futuro ? "Em breve" : "A seguir"));
     else if (h && m) snprintf(selo, sizeof selo, i18n("%dh %dmin Restantes"), h, m);
     else if (h) snprintf(selo, sizeof selo, i18n("%dh Restantes"), h);
     else snprintf(selo, sizeof selo, i18n("%dmin Restantes"), m);
