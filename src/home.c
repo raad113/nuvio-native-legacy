@@ -7664,6 +7664,11 @@ static void pintarCartao(const CartaoFoco *k, float raio) {
           // ganhava o selo. Leitura O(1) por cartaz (hash em catalogo.c),
           // sem pedido de rede: o mapa ja veio no ciclo da descoberta.
           float limiteSelo = px + w;
+          // NUVIO CLEAN LEGACY: filme ainda fora do digital: a faixa no alto ("Digital · 15 jan" /
+          // "Nos cinemas"; o dono, 21/12/2026), por baixo do selo de visto
+          if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO)
+            badges_faixa_lancamento((GfxRect){ px, py, w, h }, raio, 0.0f, cItem->imdb, cItem->tipo,
+                                    ajustes_selo_visto() && cat_visto(cItem), 1.0f);
           if (cItem && tipo != FILEIRA_CONTINUE && tipo != FILEIRA_RETORNO &&
               ajustes_selo_visto() && cat_visto(cItem)) {
             limiteSelo = badges_selo_visto(px, py, w, 1.0f);

@@ -543,3 +543,40 @@ void badges_progresso(GfxRect card, float frac, float a) {
 float badges_selo_visto(float px, float py, float w, float a) {
   return badges_check_cartao((GfxRect){ px, py, w, w * 1.5f }, 0, a);
 }
+
+// NUVIO CLEAN LEGACY: UMA FAIXA NO ALTO DO CARTAZ (premios na filmografia, lancamento digital nos
+// cartazes; o dono escolheu a faixa no alto, 19 e 21/12/2026). `yOff` desce a faixa (a segunda fica
+// embaixo da primeira); `raio` e o do cartaz (fracao da altura), e so a faixa do topo herda os cantos.
+// Com o selo "visto" no canto, o texto fica a esquerda dele. Devolve a altura da faixa.
+float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
+                        float br, float bg, float bb, int letraEscura, int vistoAqui, float a) {
+  int c = letraEscura ? 35 : 255;
+  float selo = 0.0f;
+  if (!rot || !rot[0]) return 0.0f;
+  if (vistoAqui) { float dd = r.w * 0.13f, mm = r.w * 0.06f;
+    dd = dd < 26.0f ? 26.0f : dd > 40.0f ? 40.0f : dd; mm = mm < 8.0f ? 8.0f : mm > 14.0f ? 14.0f : mm;
+    selo = dd + mm + 6.0f; }
+  TxtLinha lt = txt_linha_corta(TXT_MINI, rot, c, letraEscura ? 28 : 255, letraEscura ? 10 : 255, 255, r.w - 16.0f - selo);
+  float fh = (float)lt.h + 12.0f, y = r.y + yOff;
+  if (yOff <= 0.0f) {
+    float rp = raio * r.h, alto = fh + rp * 2.0f;
+    gfx_recorte(r.x, y, r.w, fh);
+    gfx_cor((GfxRect){ r.x, y, r.w, alto }, alto > 0.0f ? rp / alto : 0.0f, br, bg, bb, 0.95f * a);
+    gfx_sem_recorte();
+  } else gfx_cor((GfxRect){ r.x, y, r.w, fh }, 0.0f, br, bg, bb, 0.95f * a);
+  { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
+    if (tx < r.x + 8.0f) tx = r.x + 8.0f;
+    txt_desenhar_alpha(lt, tx, y + 6.0f, a); }
+  return fh;
+}
+#include "selodigital.h"
+float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
+  char data[32], rot[64];
+  if (!tipo || strcmp(tipo, "movie")) return 0.0f;
+  int k = selodigital_para(imdb, data, sizeof data);
+  if (k == SD_DATA) { snprintf(rot, sizeof rot, i18n("Digital \xc2\xb7 %s"), data);
+    return badges_faixa_topo(r, raio, yOff, rot, 150 / 255.0f, 70 / 255.0f, 200 / 255.0f, 0, vistoAqui, a); }
+  if (k == SD_CINEMA)
+    return badges_faixa_topo(r, raio, yOff, i18n("Nos cinemas"), 200 / 255.0f, 60 / 255.0f, 60 / 255.0f, 0, vistoAqui, a);
+  return 0.0f;
+}

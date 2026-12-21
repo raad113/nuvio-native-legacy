@@ -5,6 +5,12 @@
 #include "gfx.h"
 // Selo "Assistido" do cartaz (Home e Biblioteca). Devolve a borda esquerda dele.
 float badges_selo_visto(float px, float py, float w, float a);
+// Nuvio Clean Legacy: a faixa no alto do cartaz (texto centrado; cor; letra escura ou branca) e a de
+// lancamento de um filme ainda fora do digital ("Digital · 15 jan" roxa, "Nos cinemas" vermelha;
+// selodigital.h). Devolvem a altura (0 = nada desenhado).
+float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
+                        float br, float bg, float bb, int letraEscura, int vistoAqui, float a);
+float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a);
 // Check unico de todos os estilos (U4): disco no acento; `redondo` = a 45 graus
 // embaixo a direita, senao topo direito. Devolve a borda esquerda.
 void badges_check_disco(float cx, float cy, float d, float a);

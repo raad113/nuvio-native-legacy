@@ -6480,7 +6480,7 @@ static int relIndice(void) {
 // dourada com letra escura = venceu, verde-azulada com letra branca = indicado; "+N" outros premios.
 // `raio` e o do cartaz (fracao da altura, como raioCartaz). Com o selo "visto", o texto fica a esquerda
 // dele. Filmografia e Recomendacoes.
-static void faixaPremio(GfxRect r, float raio, const char *nome, int venceu, int outros, int vistoAqui, float a) {
+static float faixaPremio(GfxRect r, float raio, const char *nome, int venceu, int outros, int vistoAqui, float a) {
   char rot[64], base[48]; snprintf(base, sizeof base, i18n(venceu ? "%s · vencedor" : "%s · indicado"), nome);
   if (outros > 0) snprintf(rot, sizeof rot, "%s +%d", base, outros); else snprintf(rot, sizeof rot, "%s", base);
   int cr = venceu ? 35 : 255, cg = venceu ? 28 : 255, cb = venceu ? 10 : 255;
@@ -6502,6 +6502,7 @@ static void faixaPremio(GfxRect r, float raio, const char *nome, int venceu, int
   { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
     if (tx < r.x + 8.0f) tx = r.x + 8.0f;
     txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }
+  return fh;
 }
 
 static void desenhaRelacionados(float x, float y, float a, int primeiro, int limite) {
@@ -6568,7 +6569,9 @@ static void desenhaRelacionados(float x, float y, float a, int primeiro, int lim
       }
       // E a faixa de premio (o dono, 20/12/2026: "also doesn't show the winners or nominees")
       char nome[32]; int venceu = 0, outros = 0;
-      if (premiosrel_selo(id, ehSerie(), nome, sizeof nome, &venceu, &outros)) faixaPremio(r, raio, nome, venceu, outros, visto, a);
+      float hp = 0.0f;
+      if (premiosrel_selo(id, ehSerie(), nome, sizeof nome, &venceu, &outros)) hp = faixaPremio(r, raio, nome, venceu, outros, visto, a);
+      if (im[0]) badges_faixa_lancamento(r, raio, hp, im, ehSerie() ? "series" : "movie", visto && hp <= 0.0f, a);
       if (visto) badges_selo_visto(r.x, r.y, r.w, a); }
     if (ajustes_vidro()) {   // B2: caption inside the poster, on a bottom scrim
       float w = r.w - 30.0f;
@@ -7888,9 +7891,12 @@ static void desenhaPessoa(float a) {
         const CatItem *ci = idx >= 0 ? cat_item(idx) : NULL;
         vistoAqui = ci && (strcmp(ci->tipo, "movie") != 0) == !strcmp(tp, "series") ? cat_visto(ci) : cat_historico_estado_id(im, tp) == 1;
       }
-      { char nome[32]; int venceu = 0, outros = 0;
+      { char nome[32]; int venceu = 0, outros = 0; float hp = 0.0f;
         if (pessoa_premios_selo(i, nome, sizeof nome, &venceu, &outros))
-          faixaPremio(r, raioCartaz(PES_CARD_W, PES_CARD_H), nome, venceu, outros, vistoAqui, a); }
+          hp = faixaPremio(r, raioCartaz(PES_CARD_W, PES_CARD_H), nome, venceu, outros, vistoAqui, a);
+        // e o lancamento digital, embaixo do premio quando ha os dois
+        badges_faixa_lancamento(r, raioCartaz(PES_CARD_W, PES_CARD_H), hp, pessoa_credito_imdb(i),
+                                !strcmp(pessoa_credito_tipo(i), "tv") ? "series" : "movie", vistoAqui && hp <= 0.0f, a); }
       // NUVIO CLEAN LEGACY: o selo "visto" tambem na filmografia (o mesmo dos cartazes da Home)
       if (vistoAqui) badges_selo_visto(r.x, r.y, r.w, a);
       { TxtLinha lc = txt_linha_corta(TXT_DET_META2, pessoa_credito_titulo(i),

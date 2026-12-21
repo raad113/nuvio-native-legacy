@@ -1,0 +1,19 @@
+#ifndef SELODIGITAL_H
+#define SELODIGITAL_H
+#include <stddef.h>
+// Nuvio Clean Legacy: the band at the top of a film's poster while it is not out digitally yet (the
+// owner's choice, 21/12/2026, style A at the top): purple "Digital · Jan 15" when the date is known,
+// red "In cinemas" when it is in cinemas with no digital date. Nothing once it is out, nothing for shows.
+// The status comes from the skip server (GET /api/badges?ids=..., 40 at most), kept 12 h per film.
+enum { SD_NADA = 0, SD_DATA = 1, SD_CINEMA = 2 };
+
+// Pure (tested): the band for a server status ("digital"/"upcoming"/"cinema"/"unknown") and its date
+// ("YYYY-MM-DD" or ""), with today's date "YYYY-MM-DD". For SD_DATA dst gets the date, "Jan 15"
+// ("Jan 15, 2027" when not this year); the caller writes i18n("Digital · %s") or i18n("Nos cinemas").
+int selodigital_regra(const char *status, const char *data, const char *hoje, char *dst, size_t n);
+// Pure (tested): reads one /api/badges answer and calls fn(id, status, date, u) for each id.
+int selodigital_ler(const char *json, void (*fn)(const char *id, const char *status, const char *data, void *u), void *u);
+
+// The band for this film now (SD_*), asking the server in the background when not known yet.
+int selodigital_para(const char *imdb, char *dst, size_t n);
+#endif
