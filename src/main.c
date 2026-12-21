@@ -2402,9 +2402,13 @@ int main(int argc, char **argv) {
     quadros++;
 
     if (agora - ultRelato >= 3000) {
+      // NUVIO CLEAN LEGACY: o proprio relatorio de 3 s, medido em partes (o dono, 21/12/2026: pausas de
+      // ~0,5 s fora de todas as fases); so vai ao log quando passa de 80 ms
+      Uint64 tRel0 = NV_T0(); double rMem = 0, rCache = 0, rPrint = 0;
       int itens, pend, quentes; long bytes, bytesQ;
       char memoria[96];
       memlog_amostra(memoria, sizeof memoria);
+      rMem = NV_DT(tRel0);
       // webOS has no Android trim callback: use the existing /proc threshold.
       if (player_retido() && memlog_pouca_memoria()) player_ciclo_evento(SDL_APP_LOWMEMORY);
 #ifndef NV_ANDROID
@@ -2413,8 +2417,10 @@ int main(int argc, char **argv) {
       NvCacheArteStats cacheArteStats;
       tex_estatisticas(&itens, &pend, &bytes, &quentes, &bytesQ);
       memset(&cacheArteStats, 0, sizeof cacheArteStats);
+      { Uint64 tc = NV_T0();
       cachearte_estatisticas_pedir();
       cachearte_estatisticas(&cacheArteStats);
+      rCache = NV_DT(tc); }
       // `idbfs=N/X.Xms` e a descarga para o IndexedDB: quantas e o custo SINCRONO
       // da pior. Sem estes dois numeros nao ha como distinguir "o pico sumiu" de
       // "o pico mudou de fase" — foi essa descarga que produziu os 100 ms.
@@ -2436,6 +2442,7 @@ int main(int argc, char **argv) {
       { double sMed, sPior; int sN = swapint_colher(&swapInt, &sMed, &sPior);
         if (sN > 0) printf("[swap] periodo=%.2fms med=%.2fms pior=%.1fms n=%d limite-jank=%.1fms\n",
                            swapint_periodo(&swapInt), sMed, sPior, sN, swapint_limite_jank(&swapInt)); }
+      Uint64 tPr = NV_T0();
       printf("FPS=%.1f pior=%.1fms janks=%d | pior-quadro: texto %.1fms em %d linhas"
              " | gpu-cache=%d %.1fMB tela=%d/%.1fMB fila-tex=%d tex-despejos=%d(q=%d) disco-direto=%d neg-arte=%d"
              " | despejos=%d | cache-arte=%ld/%ldB hit=%ld miss=%ld grav=%ld err=%ld essenciais=%ld/%ld"
@@ -2462,6 +2469,7 @@ int main(int argc, char **argv) {
              rssMB(),
              memoria,
              dados_persistente() ? "" : "  <<< SEM PERSISTENCIA");
+      rPrint = NV_DT(tPr);
       // O medidor de desempenho na tela (desempenho.h) le os mesmos numeros.
       desempenho_amostra((float)(quadros * 1000.0 / (double)(agora - ultRelato)), (float)pior, janks,
                          quentes, (float)(bytesQ / 1048576.0), pend, tex_despejos, tex_despejos_quentes,
@@ -2693,6 +2701,9 @@ int main(int argc, char **argv) {
                   txt_despejos);
           fclose(fp);
         } }
+      { double rTot = NV_DT(tRel0);
+        if (rTot > 80.0) printf("[relato-3s] %.0f ms (memoria %.0f, cache de arte %.0f, linha FPS %.0f, resto %.0f)\n",
+                                rTot, rMem, rCache, rPrint, rTot - rMem - rCache - rPrint); }
       quadros = 0; ultRelato = agora; pior = 0; janks = 0; piorTxtMs = 0; piorTxtN = 0;
       txt_despejos = 0;
       tex_despejos = 0; tex_despejos_quentes = 0;

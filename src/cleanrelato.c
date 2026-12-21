@@ -41,7 +41,7 @@ static int medicao(const char *l) {
 // novas: o comeco da sessao e as linhas do catalogo/Trakt as empurravam para fora (log do dono, 19/12/2026)
 #define CLEANRELATO_NC 3000
 static int linhaNc(const char *l) {
-  static const char *const P[] = { "[nuvioclean]", "[ia]", "[pessoa]", "[congelou]", NULL };
+  static const char *const P[] = { "[nuvioclean]", "[ia]", "[pessoa]", "[congelou]", "[relato-3s]", "[video] 30 s", "[arranque] etapa", NULL };
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }
