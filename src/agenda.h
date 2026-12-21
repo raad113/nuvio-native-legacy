@@ -135,6 +135,7 @@ void agenda_registrar_fundo(const char *imdb, const char *url);
 // Registro guardado, ou NULL. O ponteiro vale ate a proxima escrita — copie
 // se for atravessar um quadro.
 const AgItem *agenda_registro(const char *imdb);
+int agenda_registro_em(const char *imdb, AgItem *dst);   // the same, copied into dst (safe from any thread); 0 = not followed
 
 // UMA LINHA para a pagina de titulo, ja traduzida e pronta para desenhar.
 // Devolve 0 e escreve "" quando nao ha nada honesto a dizer (serie sem

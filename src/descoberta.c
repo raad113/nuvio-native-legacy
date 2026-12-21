@@ -1,6 +1,7 @@
 #include "arteurl.h"
 #include "descoberta.h"
 #include "ordempadrao.h"
+#include "agenda.h"
 #include "colfixas.h"
 #include "dados.h"
 #include "idioma.h"
@@ -3682,6 +3683,25 @@ static int montarContinuar(CatItem *saida, int max) {
         continue;
       }
       x.estreiaMs = x.aSeguir ? cwo_estreia(c->imdb) : CWO_SEM_DATA;
+      // NUVIO CLEAN LEGACY: SEM DATA NO CINEMETA, A AGENDA (TMDB) DECIDE (o dono, 21/12/2026: a temporada
+      // acabou, a proxima so em um ou dois anos, e a serie ficava na frente do Continuar). O proximo
+      // episodio da Agenda e este, com data de hoje em diante: essa data. A Agenda nao tem proximo
+      // episodio nenhum (a temporada acabou, nada anunciado): vai para o fim, depois dos que tem data.
+      if (x.aSeguir && x.estreiaMs == CWO_SEM_DATA) {
+        AgItem ag; char base[24]; int t = 0, e = 0;
+        snprintf(base, sizeof base, "%s", c->imdb);
+        { char *cc = strchr(base, ':'); if (cc) { *cc = 0; sscanf(cc + 1, "%d:%d", &t, &e); } }
+        if (agenda_registro_em(base, &ag)) {
+          int d = ag.dataProx[0] ? agenda_dias(ag.dataProx) : AG_SEM_DATA;
+          if (d != AG_SEM_DATA && d >= 0 && ag.temporada == t && ag.episodio == e)
+            x.estreiaMs = agora + (long long)d * 86400000LL + 1;
+          else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0)
+            x.estreiaMs = agora + 3650LL * 86400000LL;   // sem proximo anunciado: o fim da fila
+          if (x.estreiaMs != CWO_SEM_DATA)
+            printf("[desc] continuar assistindo: a seguir %s sem data no Cinemeta; pela Agenda: %s\n",
+                   c->imdb, ag.dataProx[0] ? ag.dataProx : "nada anunciado (vai para o fim)");
+        }
+      }
       // POR ITEM, para o log de campo dizer POR QUE um "a seguir" nao virou
       // futuro: sem data ele conta como exibido (como o `hasAired !== false`
       // do web) e a Ordenacao nao o move.
@@ -3703,6 +3723,29 @@ static int montarContinuar(CatItem *saida, int max) {
     if (proxFora)
       printf("[desc] continuar assistindo: %d proximo(s) fora (Proximo episodio no Continuar desligado)\n", proxFora);
     principal = cwo_ordenar(cwo, nJ, modo, agora, perm);
+    // NUVIO CLEAN LEGACY: NA ORDEM PADRAO, A SERIE QUE SO VOLTA DAQUI A MUITO VAI PARA O FIM (o dono,
+    // 21/12/2026: "nao remover, mover para o fim da lista"). Proximo episodio a 90 dias ou mais, ou
+    // nada anunciado (a Agenda poe +10 anos), sai da frente; a ordem entre os demais nao muda.
+    if (modo == CWO_PADRAO) {
+      static int tmp[CONT_MAX * 3];
+      int k = 0, j, longe = 0;
+      const long long LONGE = 90LL * 86400000LL;
+      for (j = 0; j < nJ; j++) {
+        const CwoItem *y = &cwo[perm[j]];
+        if (!(y->aSeguir && y->estreiaMs != CWO_SEM_DATA && y->estreiaMs - agora >= LONGE))
+          tmp[k++] = perm[j];
+      }
+      for (j = 0; j < nJ; j++) {
+        const CwoItem *y = &cwo[perm[j]];
+        if (y->aSeguir && y->estreiaMs != CWO_SEM_DATA && y->estreiaMs - agora >= LONGE) {
+          tmp[k++] = perm[j];
+          longe++;
+        }
+      }
+      memcpy(perm, tmp, sizeof(int) * (size_t)nJ);
+      if (longe)
+        printf("[desc] continuar assistindo: %d serie(s) sem episodio por 90+ dias no fim da fileira\n", longe);
+    }
     for (i = 0; i < nJ; i++) ordenados[i] = juntos[perm[i]];
     // O CORTE DE `max` COM RESERVA PARA OS FUTUROS (cwo_corte, cwordem.h).
     // Antes era um slice de [exibidos..., futuros...]: com a fileira cheia —

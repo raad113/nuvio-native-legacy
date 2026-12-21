@@ -113,12 +113,18 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       char base[24]; int t = 0, e = 0;
       snprintf(base, sizeof base, "%s", ci->imdb);
       { char *c = strchr(base, ':'); if (c) { *c = 0; sscanf(c + 1, "%d:%d", &t, &e); } }
-      const AgItem *ag = agenda_registro(base);
+      static AgItem agc; const AgItem *ag = agenda_registro_em(base, &agc) ? &agc : NULL;
       if (ag && ag->dataProx[0] && agenda_dias(ag->dataProx) >= 0 && agenda_dias(ag->dataProx) != AG_SEM_DATA &&
           (!t || (ag->temporada == t && ag->episodio == e)))
         agenda_quando(ag->dataProx, quandoAg, sizeof quandoAg);
+      // Nada anunciado (a temporada acabou, a proxima sem data) e o Cinemeta tambem sem data: diz isso
+      // (ela vai para o fim da fileira, descoberta.c), e nao "A seguir"
+      else if (ag && !ag->dataProx[0] && ag->dataUlt[0] && agenda_dias(ag->dataUlt) < 0 &&
+               cwo_estreia(ci->imdb) == CWO_SEM_DATA)
+        snprintf(quandoAg, sizeof quandoAg, "-");
     }
-    if (quandoAg[0]) snprintf(selo, sizeof selo, i18n("Estreia %s"), quandoAg);
+    if (!strcmp(quandoAg, "-")) snprintf(selo, sizeof selo, "%s", i18n("Nova temporada sem data"));
+    else if (quandoAg[0]) snprintf(selo, sizeof selo, i18n("Estreia %s"), quandoAg);
     else if (ci->progresso == 0 && cwo_e_futuro(ci->imdb) &&
         cwo_data_curta(cwo_estreia(ci->imdb), (long long)time(NULL) * 1000LL,
                        ajustes_idioma(), 0, quando, sizeof quando))

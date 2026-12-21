@@ -631,14 +631,15 @@ void agenda_registrar_fundo(const char *imdb, const char *url) {
   pthread_mutex_unlock(&trava);
 }
 
-const AgItem *agenda_registro(const char *imdb) {
-  static AgItem it;
+// A copia num AgItem de quem chama: segura entre fios (o static de agenda_registro nao e).
+int agenda_registro_em(const char *imdb, AgItem *dst) {
+  AgItem it;
   char id[24];
   AgReg *r;
   serieDe(id, sizeof id, imdb);
   pthread_mutex_lock(&trava);
   r = acharTrancado(id);
-  if (!r) { pthread_mutex_unlock(&trava); return NULL; }
+  if (!r) { pthread_mutex_unlock(&trava); return 0; }
   memset(&it, 0, sizeof it);
   snprintf(it.imdb, sizeof it.imdb, "%s", r->imdb);
   snprintf(it.titulo, sizeof it.titulo, "%s", r->titulo);
@@ -656,7 +657,12 @@ const AgItem *agenda_registro(const char *imdb) {
   it.duracao = r->duracao; it.temporadas = r->temporadas;
   pthread_mutex_unlock(&trava);
   it.lembrete = agenda_lembrete(id);
-  return &it;
+  if (dst) *dst = it;
+  return 1;
+}
+const AgItem *agenda_registro(const char *imdb) {
+  static AgItem it;
+  return agenda_registro_em(imdb, &it) ? &it : NULL;
 }
 
 // ---------------------------------------------------------------------------
