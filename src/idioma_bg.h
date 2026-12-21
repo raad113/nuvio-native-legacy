@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Вертикалното разстояние между един ред на началния екран и следващия. По-малко – на екрана се побират повече редове, повече – началният екран става по-въздушен."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Коефициентът се прилага върху собствената мярка на типа, така че картата запазва пропорциите си."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Лентата на приятелите използва картата, която показва кой е гледал."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Филмът може да остане в острова на часовника, за да се върнете по-късно."),
   T("O fio de %s", "По следите на %s"),
   T("O fio entre elas: %s.", "Нишката помежду им: %s."),

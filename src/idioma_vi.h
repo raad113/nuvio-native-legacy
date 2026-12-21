@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Khoảng cách dọc giữa một hàng của Trang chủ và hàng tiếp theo. Nhỏ hơn thì màn hình chứa được nhiều hàng hơn, lớn hơn thì Trang chủ thoáng hơn."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Hệ số áp dụng cho số đo riêng của từng loại, nên thẻ giữ nguyên tỷ lệ."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Bảng tin bạn bè dùng thẻ hiển thị ai đã xem."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Phim có thể chờ ở đảo đồng hồ để bạn quay lại sau."),
   T("O fio de %s", "Theo dấu %s"),
   T("O fio entre elas: %s.", "Sợi dây nối giữa họ: %s."),

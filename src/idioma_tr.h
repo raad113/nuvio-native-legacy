@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Ana ekrandaki bir satır ile sonraki arasındaki dikey boşluk. Daha azıyla ekrana daha fazla satır sığar, daha fazlasıyla ana ekran ferahlar."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Katsayı türün kendi ölçüsüne uygulanır, böylece kart oranlarını korur."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Arkadaş akışı kimin izlediğini gösteren kartı kullanır."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Film saat adasında kalabilir, sonra dönersiniz."),
   T("O fio de %s", "%s izinden"),
   T("O fio entre elas: %s.", "Aralarındaki bağ: %s."),

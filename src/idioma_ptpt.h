@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "O espaço vertical entre uma fila do início e a seguinte. Com menos cabem mais filas no ecrã, com mais o início fica mais arejado."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "O fator aplica-se à medida do próprio tipo, por isso a proporção do cartão não muda."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "O feed dos amigos usa o cartão que mostra quem viu."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "O filme pode ficar na ilha do relógio para voltar depois."),
   T("O fio de %s", "O fio de %s"),
   T("O fio entre elas: %s.", "O fio entre elas: %s."),

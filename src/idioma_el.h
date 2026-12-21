@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Η κατακόρυφη απόσταση μεταξύ μιας γραμμής της αρχικής οθόνης και της επόμενης. Με λιγότερη χωράνε περισσότερες γραμμές στην οθόνη, με περισσότερη η αρχική οθόνη αναπνέει."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Ο συντελεστής ισχύει για το δικό του μέτρο κάθε τύπου, ώστε η κάρτα να κρατά τις αναλογίες της."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Η ροή φίλων χρησιμοποιεί την κάρτα που δείχνει ποιος το είδε."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Η ταινία μπορεί να μείνει στο νησί του ρολογιού για να επιστρέψετε αργότερα."),
   T("O fio de %s", "Το νήμα του %s"),
   T("O fio entre elas: %s.", "Το νήμα ανάμεσά τους: %s."),

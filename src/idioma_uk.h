@@ -3641,6 +3641,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Вертикальний проміжок між рядами головного екрана. Менше — на екрані вміщується більше рядів, більше — головний екран стає просторішим."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Коефіцієнт застосовується до міри самого типу, тож пропорції картки не змінюються."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Стрічка друзів використовує картку, що показує, хто дивився."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Фільм може лишитися в острові годинника, щоб повернутися пізніше."),
   T("O fio de %s", "Нитка: %s"),
   T("O fio entre elas: %s.", "Нитка між ними: %s."),

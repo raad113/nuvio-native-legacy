@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Okomiti razmak između jednog reda početnog ekrana i sljedećeg. Manje znači više redova na ekranu, više čini početni ekran prozračnijim."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Faktor se primjenjuje na vlastitu mjeru tipa, pa kartica zadržava proporcije."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Feed prijatelja koristi karticu koja prikazuje ko je gledao."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Film može ostati na ostrvu sata da se vratiš kasnije."),
   T("O fio de %s", "Nit: %s"),
   T("O fio entre elas: %s.", "Nit između njih: %s."),

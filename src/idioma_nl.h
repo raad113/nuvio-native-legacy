@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "De verticale ruimte tussen een rij op het startscherm en de volgende. Minder past meer rijen op het scherm, meer maakt het startscherm luchtiger."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "De factor geldt voor de eigen maat van het type, zodat de kaart zijn verhoudingen behoudt."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "De vriendenfeed gebruikt de kaart die toont wie heeft gekeken."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "De film kan in het klokeiland blijven, zodat je later verder kunt."),
   T("O fio de %s", "De draad van %s"),
   T("O fio entre elas: %s.", "De draad tussen hen: %s."),

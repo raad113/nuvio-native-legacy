@@ -3641,6 +3641,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "L'espace vertical entre une rangée de l'accueil et la suivante. Moins, plus de rangées tiennent à l'écran ; plus, l'accueil est plus aéré."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Le facteur s'applique à la mesure propre du type, donc les proportions de la carte ne changent pas."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Le fil des amis utilise la carte qui affiche qui a regardé."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Le film peut rester dans l’îlot de l’horloge pour y revenir plus tard."),
   T("O fio de %s", "Le fil de %s"),
   T("O fio entre elas: %s.", "Le fil entre eux: %s."),

@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Vertikalus tarpas tarp vienos pagrindinio ekrano eilutės ir kitos. Mažiau – ekrane telpa daugiau eilučių, daugiau – pagrindinis ekranas oresnis."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Koeficientas taikomas paties tipo matmeniui, todėl kortelė išlaiko proporcijas."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Draugų srautas naudoja kortelę, kuri rodo, kas žiūrėjo."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Filmas gali likti laikrodžio saloje, kad grįžtumėte vėliau."),
   T("O fio de %s", "%s gija"),
   T("O fio entre elas: %s.", "Gija tarp jų: %s."),

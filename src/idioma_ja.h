@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "ホームの行と次の行の縦の間隔です。小さくすると画面に多くの行が入り、大きくするとホームがゆったりします。"),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "倍率はそのタイプ本来の寸法に対して適用されるため、カードの縦横比は変わりません。"),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "フレンドのフィードでは、誰が観たかを表示するカードを使います。"),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "映画を時計のアイランドに残し、あとで戻れます。"),
   T("O fio de %s", "%sの系譜"),
   T("O fio entre elas: %s.", "2 つをつなぐもの: %s。"),

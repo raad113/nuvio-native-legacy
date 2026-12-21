@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Den loddrette avstanden mellom en rad på startsiden og den neste. Mindre gir plass til flere rader på skjermen, mer gjør startsiden luftigere."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Faktoren gjelder typens eget mål, så kortets proporsjoner endres ikke."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Vennenes feed bruker kortet som viser hvem som har sett det."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Filmen kan vente i klokkeøya så du kan komme tilbake senere."),
   T("O fio de %s", "Tråden fra %s"),
   T("O fio entre elas: %s.", "Tråden mellom dem: %s."),

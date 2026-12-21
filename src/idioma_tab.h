@@ -3641,6 +3641,7 @@
   { "O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "The vertical space between one Home row and the next. With less, more rows fit on screen; with more, the Home is airier." },
   { "O fator vale sobre a medida do tipo, então a proporção do card não muda.", "The factor applies to the type’s own measure, so the card keeps its proportions." },
   { "O feed dos amigos usa o card com o nome de quem assistiu.", "The friends feed uses the card that shows who watched." },
+  { "O filme estava engasgando: a IA parou neste filme.", "The film was stuttering, so the AI stopped for this film." },
   { "O filme pode ficar na ilha do relógio para você voltar depois.", "The movie can wait in the clock island so you can come back later." },
   { "O fio de %s", "Follow %s" },
   { "O fio entre elas: %s.", "The thread between them: %s." },

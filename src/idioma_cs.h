@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Svislá mezera mezi jednou řadou domovské obrazovky a další. Méně se na obrazovku vejde více řad, více je domovská obrazovka vzdušnější."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Faktor se použije na vlastní míru typu, takže karta zachová své proporce."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Kanál přátel používá kartu, která ukazuje, kdo se díval."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Film může zůstat v ostrově hodin, abyste se k němu vrátili."),
   T("O fio de %s", "Po stopách: %s"),
   T("O fio entre elas: %s.", "Vlákno mezi nimi: %s."),

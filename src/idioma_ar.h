@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "المسافة العمودية بين صف في الرئيسية والصف التالي. بمسافة أقل، تتسع الشاشة لصفوف أكثر؛ وبمسافة أكبر، تكون الرئيسية أرحب."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "يُطبَّق المعامل على المقاس الخاص بالنوع، فتحتفظ البطاقة بأبعادها."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "يستخدم موجز الأصدقاء البطاقة التي تُظهر من شاهد."),
+  T("O filme estava engasgando: a IA parou neste filme.", "كان الفيلم يتقطّع، فتوقّف الذكاء الاصطناعي لهذا الفيلم."),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "يمكن للفيلم أن ينتظر في جزيرة الساعة لتعود إليه لاحقًا."),
   T("O fio de %s", "متابعة %s"),
   T("O fio entre elas: %s.", "الخيط بينهما: %s."),

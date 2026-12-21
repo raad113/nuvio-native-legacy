@@ -5958,10 +5958,36 @@ static void iaParar(void) {
   if (iaLigada) { iaDicasMandar(); iatv_ligar(0, ""); printf("[ia] off\n"); fflush(stdout); }
   iaLigada = 0; iaZerarEstado();
 }
+// NUVIO CLEAN LEGACY: QUADROS PERDIDOS NA REPRODUCAO (o dono, 21/12/2026: "pequenos engasgos aqui e
+// ali"). A cada 30 s de filme o registro diz quantos quadros o player perdeu e se a IA estava ligada. Com
+// a IA ligada, 20 quadros perdidos em 30 s param a IA neste filme (o que ela achou fica), como no Nuvio
+// Clean: o filme vem primeiro.
+static int iaParadaEngasgo;   // por titulo: cleanIniciar zera
+static void plrEngasgos(void) {
+  static Uint32 ult; static long long baseP = -1, baseQ = -1; static Uint32 janelaEm;
+  Uint32 agora = SDL_GetTicks();
+  if (!comVideo || !tocando || agora - ult < 1000u) return;
+  ult = agora;
+  VideoStats vs; video_estatisticas(&vs);
+  if (vs.quadrosPerdidos < 0 || vs.quadros < 0) return;
+  if (baseP < 0 || vs.quadrosPerdidos < baseP || vs.quadros < baseQ) { baseP = vs.quadrosPerdidos; baseQ = vs.quadros; janelaEm = agora; return; }
+  long long perd = vs.quadrosPerdidos - baseP;
+  if (iaLigada && !iaParadaEngasgo && perd >= 20) {
+    iaParadaEngasgo = 1;
+    printf("[ia] stopped for this film: %lld dropped frames in %u s while the AI was on\n", perd, (agora - janelaEm) / 1000u); fflush(stdout);
+    iaParar();
+    player_toast(i18n("O filme estava engasgando: a IA parou neste filme."), 4500u);
+  }
+  if (agora - janelaEm >= 30000u) {
+    if (perd > 0) { printf("[video] 30 s: %lld dropped of %lld frames (AI %s)\n", perd, vs.quadros - baseQ, iaLigada ? "on" : "off"); fflush(stdout); }
+    baseP = vs.quadrosPerdidos; baseQ = vs.quadros; janelaEm = agora;
+  }
+}
 // Uma vez por segundo: o estado da IA, o que cobrir, o registro e as dicas
 static void iaQuadro(void) {
+  plrEngasgos();
 #ifdef NV_ANDROID
-  if (!iaLigada && ajustes_ia_tv() && iaChave[0]) iaComecar(iaChave);   // ligada no meio do filme
+  if (!iaLigada && !iaParadaEngasgo && ajustes_ia_tv() && iaChave[0]) iaComecar(iaChave);   // ligada no meio do filme
 #endif
   if (iaLigada && !ajustes_ia_tv()) { iaParar(); return; }   // desligada no meio: a cobertura sai ja
   if (!iaLigada || SDL_GetTicks() - iaLidoEm < 1000u) return;
@@ -6054,7 +6080,7 @@ static void cleanIniciar(const char *imdb, int t, int e) {
   char chave[96];
   snprintf(chave, sizeof chave, "%s:%d:%d", imdb ? imdb : "", t, e);
   if (!strcmp(chave, cleanChave)) return;
-  iaParar(); iaChave[0] = 0;   // antes do titulo novo: as dicas vao para o titulo certo
+  iaParar(); iaChave[0] = 0; iaParadaEngasgo = 0;   // antes do titulo novo: as dicas vao para o titulo certo
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
   cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1; cleanCobreFilme = -1;
@@ -6212,7 +6238,7 @@ static void cleanLeituraPasso(double folga, int sensivel) {
         char copia[24]; cleanChaveCopia(copia, sizeof copia, cleanChave, u);
         // A IA desta TV, por copia (as dicas da copia anterior saem antes, com as falas dela)
         { char k[160]; snprintf(k, sizeof k, "%s|%s", cleanChave, copia);
-          if (ajustes_ia_tv()) iaComecar(k); else { iaParar(); snprintf(iaChave, sizeof iaChave, "%s", k); } }
+          if (ajustes_ia_tv() && !iaParadaEngasgo) iaComecar(k); else { iaParar(); snprintf(iaChave, sizeof iaChave, "%s", k); } }
         cleanstream_nova_copia(copia);
         if (cleanLeitor) legref_cancelar(cleanLeitor);
         cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;

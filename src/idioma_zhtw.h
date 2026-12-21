@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "主畫面一列與下一列之間的垂直間距。調小可在螢幕上顯示更多列，調大則主畫面更寬鬆。"),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "該係數作用於該類型自身的尺寸，因此卡片的比例保持不變。"),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "好友動態使用會顯示觀看者是誰的卡片。"),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "影片可以留在時鐘島，稍後再回來看。"),
   T("O fio de %s", "沿著 %s"),
   T("O fio entre elas: %s.", "兩者之間的聯繫：%s。"),

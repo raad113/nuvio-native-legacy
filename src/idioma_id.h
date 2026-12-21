@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Jarak vertikal antara satu baris Beranda dan baris berikutnya. Lebih kecil memuat lebih banyak baris di layar, lebih besar membuat Beranda lebih lega."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Faktor berlaku pada ukuran tiap tipe, sehingga kartu mempertahankan proporsinya."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Feed teman memakai kartu yang menunjukkan siapa yang menonton."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Film bisa tetap di pulau jam agar Anda kembali nanti."),
   T("O fio de %s", "Jejak %s"),
   T("O fio entre elas: %s.", "Benang merah di antara mereka: %s."),

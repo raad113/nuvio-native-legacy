@@ -3642,6 +3642,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "A kezdőképernyő egyik sora és a következő közti függőleges hely. Kevesebbel több sor fér a képernyőre, többel levegősebb a kezdőképernyő."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "A tényező a típus saját méretére vonatkozik, így a kártya megtartja arányait."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Az ismerősök hírcsatornája azt a kártyát használja, amely megmutatja, ki nézte."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "A film az óra-szigeten maradhat, hogy később folytasd."),
   T("O fio de %s", "%s nyomán"),
   T("O fio entre elas: %s.", "A köztük lévő szál: %s."),

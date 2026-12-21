@@ -3641,6 +3641,7 @@
   T("O espaço vertical entre uma fileira da Home e a seguinte. Com menos cabem mais fileiras na tela, com mais a Home fica mais arejada.", "Spațiul vertical dintre un rând din Acasă și următorul. Mai puțin încape mai multe rânduri pe ecran, mai mult face Acasă mai aerisită."),
   T("O fator vale sobre a medida do tipo, então a proporção do card não muda.", "Factorul se aplică peste măsura tipului, deci proporția cardului nu se schimbă."),
   T("O feed dos amigos usa o card com o nome de quem assistiu.", "Fluxul prietenilor folosește cardul care arată cine s-a uitat."),
+  T("O filme estava engasgando: a IA parou neste filme.", ""),
   T("O filme pode ficar na ilha do relógio para você voltar depois.", "Filmul poate rămâne în insula ceasului ca să revii mai târziu."),
   T("O fio de %s", "Firul lui %s"),
   T("O fio entre elas: %s.", "Firul dintre ele: %s."),
