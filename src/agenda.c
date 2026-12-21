@@ -632,6 +632,22 @@ void agenda_registrar_fundo(const char *imdb, const char *url) {
 }
 
 // A copia num AgItem de quem chama: segura entre fios (o static de agenda_registro nao e).
+int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long *ms) {
+  AgItem ag;
+  if (!agenda_registro_em(imdb, &ag)) return 0;
+  if (ag.dataProx[0]) {
+    int d = agenda_dias(ag.dataProx);
+    if (d == AG_SEM_DATA || ag.temporada <= 0 || ag.episodio <= 0) return 0;
+    if (!(ag.temporada > t || (ag.temporada == t && ag.episodio >= e))) return 0;
+    if (pt) *pt = ag.temporada;
+    if (pe) *pe = ag.episodio;
+    if (ms) *ms = (long long)time(NULL) * 1000LL + (long long)d * 86400000LL + 1;
+    return 1;
+  }
+  if (ag.situacao == AG_ENCERRADA || ag.situacao == AG_CANCELADA || !ag.dataUlt[0]) return 0;
+  return 2;
+}
+
 int agenda_registro_em(const char *imdb, AgItem *dst) {
   AgItem it;
   char id[24];
@@ -1562,6 +1578,7 @@ static int  nFila;
 static char filaHoje[12];
 static int  versaoFio;
 
+void desc_refazer_continuar(void) __attribute__((weak));   // descoberta.c (fora dos testes)
 static void *fioAgenda(void *arg) {
   int i;
   // A AGENDA USA A CHAVE DO TMDB MESMO COM O AJUSTE "TMDB" DESLIGADO (decisao
@@ -1578,6 +1595,9 @@ static void *fioAgenda(void *arg) {
   fioVivo = 0;
   versaoFio++;
   pthread_mutex_unlock(&trava);
+  // NUVIO CLEAN LEGACY: o Continuar assistindo pergunta a Agenda pelo proximo episodio que a lista de
+  // episodios e o Trakt nao tem (agenda_seguinte). Datas novas chegaram: ele se refaz uma vez.
+  if (nFila > 0 && desc_refazer_continuar) desc_refazer_continuar();
   return NULL;
 }
 

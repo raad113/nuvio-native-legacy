@@ -3771,6 +3771,9 @@ static int montarContinuar(CatItem *saida, int max) {
         }
         }
       memcpy(perm, tmp, sizeof(int) * (size_t)nJ);
+      // Os futuros tambem tem lugar garantido no corte (cwo_corte reserva um terco): com 12 ou mais
+      // titulos prontos, a serie com episodio em dois dias nao saia da fileira.
+      principal = nJ - nFuturos;
       if (nFuturos)
         printf("[desc] continuar assistindo: %d serie(s) ainda sem o proximo episodio, pela estreia, no fim\n",
                nFuturos);

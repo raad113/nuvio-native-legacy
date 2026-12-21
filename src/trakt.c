@@ -1,4 +1,5 @@
 #include "trakt.h"
+#include "agenda.h"
 #include "perfisessao.h"
 #include "vistoep.h"
 #include "ajustes.h"
@@ -636,7 +637,7 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
   char url[300], *corpo;
   char serie[24];
   const char *dp;
-  int precisaCinemeta, proximo, confirmado, daConta, virou = 0, provFicha = -1;
+  int precisaCinemeta, proximo, confirmado, daConta, virou = 0, agendaGuardou = 0, provFicha = -1;
   const char *epc;   // de onde saem o nome e a data do episodio "a seguir"
   char *corpoCine = NULL;
   // Arte PRIMEIRO, sem rede: mesma URL que trakt_lista ja monta. Antes cada
@@ -761,7 +762,24 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
           cwo_conta_trocar(velho, d->imdb); nv_perfil_sessao_destravar();
         }
         virou = 1;
-      } else { free(corpo); free(corpoCine); return 0; }
+      } else {
+        // NUVIO CLEAN LEGACY: a lista de episodios ainda nao tem o proximo (episodio que nao foi ao ar
+        // costuma faltar). A Agenda (TMDB) decide, como no Trakt acima.
+        int at = 0, ae = 0, ag = agenda_seguinte(serie, d->temporada, d->episodio, &at, &ae, NULL);
+        if (!ag) { free(corpo); free(corpoCine); return 0; }
+        if (ag == 1 && (at != d->temporada || ae != d->episodio)) {
+          char velho[sizeof d->imdb];
+          snprintf(velho, sizeof velho, "%s", d->imdb);
+          d->temporada = at; d->episodio = ae;
+          snprintf(d->imdb, sizeof d->imdb, "%s:%d:%d", serie, at, ae);
+          if (daConta && nv_perfil_sessao_travar(sessao)) {
+            cwo_conta_trocar(velho, d->imdb); nv_perfil_sessao_destravar();
+          }
+        }
+        printf("[trakt] a seguir %s fora da lista de episodios; pela Agenda: %s\n", d->imdb,
+               ag == 1 ? "anunciado" : "sem data (fica no fim)");
+        agendaGuardou = 1;
+      }
     }
     metaep_nome(epc, d->temporada, d->episodio, d->nomeEpisodio, sizeof d->nomeEpisodio);
   }
@@ -785,7 +803,7 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
       // TEMPORADA NOVA DA CONTA: so com data, e ate 7 dias a frente
       // (cwo_virada_aceita). Serie terminada com a temporada seguinte so
       // anunciada nao vira "a seguir".
-      if (daConta && virou &&
+      if (daConta && virou && !agenda_seguinte(serie, d->temporada, d->episodio, NULL, NULL, NULL) &&
           !cwo_virada_aceita(ms > 0 ? ms : CWO_SEM_DATA, (long long)time(NULL) * 1000LL)) {
         printf("[trakt] a seguir da conta %s: temporada nova sem data ou a mais de 7 dias; fora\n",
                d->imdb);
@@ -794,7 +812,8 @@ static int enfeitar(CatItem *d, const char *tipo, uint64_t sessao) {
       }
     } else {
       printf("[trakt] estreia: %s fora do videos[] do Cinemeta; sem data\n", d->imdb);
-      if (daConta && virou) { free(corpo); free(corpoCine); return 0; }
+      if (daConta && virou && !agendaGuardou &&
+          !agenda_seguinte(serie, d->temporada, d->episodio, NULL, NULL, NULL)) { free(corpo); free(corpoCine); return 0; }
     }
   }
   // So completa buracos: nao trocar metahub por vazio se o Cinemeta omitir.
@@ -1901,7 +1920,7 @@ int trakt_continuar(CatItem *saida, int max) {
     consultarProximos(tar, nTar, ultLocal, cab, pedido);
     for (u = 0; ajustes_cw_proximo() && u < nUltLocal; u++) {
       int k, ja = 0, alvo, proxT = ultLocal[u].temporada, proxE = ultLocal[u].episodio + 1;
-      int proxTvdb = 0;
+      int proxTvdb = 0, pelaAgenda = 0;
       size_t L = strlen(ultLocal[u].imdb);
       if (ultLocal[u].temporada == 0 || ultLocal[u].episodio <= 0) continue;
       for (k = 0; k < n; k++)
@@ -1911,12 +1930,22 @@ int trakt_continuar(CatItem *saida, int max) {
       if (tarDe[u] >= 0) {
         TarefaProx *r = &tar[tarDe[u]];
         if (r->estado == 0) {
-          // O Trakt diz que nao ha proximo: a serie acabou (ou tudo o que foi
-          // ao ar ja foi visto). Nao e "continuar".
-          printf("[trakt] a seguir: %s sem proximo no Trakt (ultimo visto T%dE%d); fora\n",
-                 ultLocal[u].imdb, ultLocal[u].temporada, ultLocal[u].episodio);
-          acabou++;
-          continue;
+          // O Trakt diz que nao ha proximo: tudo o que foi ao ar ja foi visto. NUVIO CLEAN LEGACY (o
+          // dono, 21/12/2026: series com episodio novo em dois dias sumiam do Continuar): a Agenda
+          // (TMDB) decide. Proximo anunciado: ele, com a data; serie no ar sem nada anunciado: fica
+          // (no fim da fileira, "Nova temporada sem data"); acabou, cancelada ou fora da Agenda: fora.
+          int at = 0, ae = 0, ag = agenda_seguinte(ultLocal[u].imdb, ultLocal[u].temporada,
+                                                  ultLocal[u].episodio + 1, &at, &ae, NULL);
+          if (!ag) {
+            printf("[trakt] a seguir: %s sem proximo no Trakt (ultimo visto T%dE%d); fora\n",
+                   ultLocal[u].imdb, ultLocal[u].temporada, ultLocal[u].episodio);
+            acabou++;
+            continue;
+          }
+          if (ag == 1) { proxT = at; proxE = ae; }
+          pelaAgenda = 1;
+          printf("[trakt] a seguir: %s sem proximo no Trakt; pela Agenda: %s T%dE%d\n",
+                 ultLocal[u].imdb, ag == 1 ? "anunciado" : "sem data", proxT, proxE);
         }
         if (r->estado == 1) { proxT = r->t; proxE = r->e; proxTvdb = r->tvdbEp; }
       }
@@ -1945,7 +1974,7 @@ int trakt_continuar(CatItem *saida, int max) {
         if (nProxLocal < TK_ULT_MAX) {
           TkProximo *p = &proxIdsLocal[nProxLocal++];
           snprintf(p->id, sizeof p->id, "%s", d->imdb);
-          p->confirmado = tarDe[u] >= 0 && tar[tarDe[u]].estado == 1;
+          p->confirmado = pelaAgenda || (tarDe[u] >= 0 && tar[tarDe[u]].estado == 1);
         }
         printf("[trakt] a seguir: %s (ultimo visto T%dE%d, %lld)\n", d->imdb, ultLocal[u].temporada, ultLocal[u].episodio, ultLocal[u].quandoMs);
       }

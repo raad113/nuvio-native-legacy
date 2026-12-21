@@ -86,6 +86,7 @@
 #include "explorar.h"
 #include "agendaui.h"
 #include "agenda.h"
+#include "cwordem.h"
 #include "agendaviso.h"
 #include "perfil.h"
 #include "salvos.h"
@@ -5725,6 +5726,26 @@ void app_atualizar(float dt, Uint32 agora) {
         if (cw && !strcmp(cw->tipo, "series")) {
           cwTocarT = cw->temporada; cwTocarE = cw->episodio;
           if (cw->episodio <= 0) tocar = 0;
+          // NUVIO CLEAN LEGACY: o "a seguir" que ainda nao foi ao ar (ou que a Agenda diz sem data) so
+          // abre a pagina: nao ha o que tocar.
+          if (tocar && cw->progresso == 0) {
+            long long est = cwo_estreia(cw->imdb), agoraMs = (long long)time(NULL) * 1000LL;
+            AgItem agc;
+            int futuro = est != CWO_SEM_DATA && est > agoraMs;
+            if (!futuro && agenda_registro_em(cw->imdb, &agc)) {
+              int d = agc.dataProx[0] ? agenda_dias(agc.dataProx) : AG_SEM_DATA;
+              futuro = (d != AG_SEM_DATA && d > 0 && agc.temporada == cw->temporada &&
+                        agc.episodio == cw->episodio) ||
+                       (!agc.dataProx[0] && est == CWO_SEM_DATA &&
+                        !cat_episodio_existe_final(cat_indice_titulo(cw->imdb, it.indice), cw->imdb,
+                                                   cw->temporada, cw->episodio) &&
+                        agenda_seguinte(cw->imdb, cw->temporada, cw->episodio, NULL, NULL, NULL) == 2);
+            }
+            if (futuro) {
+              tocar = 0;
+              printf("[cw] %s ainda nao foi ao ar: abrindo so a pagina\n", cw->imdb);
+            }
+          }
           // EPISODIO TERMINADO NUNCA TOCA DE NOVO DO COMECO. O card ja anuncia
           // o proximo quando a lista existe; sem lista (a copia do card nao
           // tem), a pagina abre e o toque espera a lista (cwEsperarProximo).

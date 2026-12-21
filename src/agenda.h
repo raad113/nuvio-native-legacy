@@ -176,6 +176,11 @@ const char *agenda_hoje(void);
 // Dias de hoje ate `iso`. 0 = hoje, 1 = amanha, negativo = ja passou.
 // AG_SEM_DATA quando a entrada nao e uma data ISO.
 int agenda_dias(const char *iso);
+// NUVIO CLEAN LEGACY: Continue Watching's last word on a show whose next episode the episode list or
+// Trakt doesn't know (the owner, 21/12/2026: shows airing in a couple of days were missing). (t, e) is
+// the episode that would come next. 1 = TMDB announced the next one: *pt/*pe and its day (*ms, ms
+// since 1970); 2 = still running, nothing announced yet; 0 = not in the Schedule, ended or cancelled.
+int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long *ms);
 
 // "hoje", "amanhã", "em 6 dias", "18 de setembro de 2026" — a forma curta
 // quando esta perto, a data por extenso (desc_data_extenso, a mesma do resto

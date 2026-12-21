@@ -149,8 +149,10 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       // Nada anunciado (a temporada acabou, a proxima sem data) e o Cinemeta tambem sem data: diz isso
       // (ela vai para o fim da fileira, descoberta.c), e nao "A seguir"
       else if (ag && !ag->dataProx[0] && ag->dataUlt[0] && agenda_dias(ag->dataUlt) < 0 &&
-               cwo_estreia(ci->imdb) == CWO_SEM_DATA)
+               cwo_estreia(ci->imdb) == CWO_SEM_DATA) {
         snprintf(quandoAg, sizeof quandoAg, "-");
+        semProx = 1;   // o episodio do cartao e um palpite: sem a linha dele
+      }
     }
     if (semProx) snprintf(quandoAg, sizeof quandoAg, "-");
     if (!strcmp(quandoAg, "-")) snprintf(selo, sizeof selo, "%s", i18n("Nova temporada sem data"));
@@ -186,7 +188,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   if (livre < 40.0f) livre = 40.0f;   // texto sempre ganha um minimo de pista
 
   float base = r.y + r.h - 30*esc;
-  int serie = !strcmp(ci->tipo, "series") && ci->temporada > 0 && ci->episodio > 0;
+  int serie = !semProx && !strcmp(ci->tipo, "series") && ci->temporada > 0 && ci->episodio > 0;
   if (serie && ci->nomeEpisodio[0]) {
     TxtLinha ep = txt_linha_corta(TXT_CW_META, ci->nomeEpisodio, 230, 232, 238, 255, livre);
     base -= ep.h;
