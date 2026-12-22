@@ -98,7 +98,7 @@ static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch, cha
 // "mudar de fileira tem lag"). As linhas [quadro]/[t] sao medicoes e ficam fora do texto; aqui vao
 // os LENTO_N piores quadros (com a linha [quadro-des]/[quadro-clr] de cada um), na ordem em que
 // aconteceram, e os primeiros passos [t] da sessao.
-#define CLEANRELATO_LENTO 5200
+#define CLEANRELATO_LENTO 9000
 #define LENTO_N 16
 static void lentos(const char *t, char *dst, size_t cap) {
   struct { double pior; const char *ini; size_t k; } top[LENTO_N]; int nt = 0;
@@ -126,7 +126,7 @@ static void lentos(const char *t, char *dst, size_t cap) {
   for (int i = 1; i < nt; i++) for (int j = i; j > 0 && top[j].ini < top[j - 1].ini; j--) { __typeof__(top[0]) x = top[j]; top[j] = top[j - 1]; top[j - 1] = x; }
   if (nt) k += (size_t)snprintf(dst + k, cap - k, "Slow frames (worst %d, in order):\n", nt);
   for (int i = 0; i < nt && k + 2 < cap; i++) {
-    size_t m = top[i].k; if (m > 600) m = 600;
+    size_t m = top[i].k; if (m > 1200) m = 1200;
     if (k + m + 2 >= cap) break;
     memcpy(dst + k, top[i].ini, m); k += m;
     if (dst[k - 1] != '\n') dst[k++] = '\n';

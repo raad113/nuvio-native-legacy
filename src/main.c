@@ -54,6 +54,7 @@
 #include "estatvivoui.h"
 #include "gputempo.h"
 #include "fioprio.h"
+#include "amostra.h"
 #include "text.h"
 #include "marco.h"
 #include "memlog.h"
@@ -2144,7 +2145,8 @@ int main(int argc, char **argv) {
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
                          pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans;
                          pUpdNome = perfupd_pior(&pUpdParte); pPre = fPre;
-                         tex_envio_do_quadro(&pTxPx, &pTxMip, &pTxWarm); pCpu = fCpu; pFila = fFila; }
+                         tex_envio_do_quadro(&pTxPx, &pTxMip, &pTxWarm); pCpu = fCpu; pFila = fFila;
+                         amostra_guardar(); }
       if (dtms > swapint_limite_jank(&swapInt)) janks++;
     }
     // Automatic glass belongs to the shared FPS ladder (gpunivel.h).
@@ -2209,6 +2211,9 @@ int main(int argc, char **argv) {
     fPre = NV_DT(tPre);
     Uint64 t0 = NV_T0();
     tex_upl_n = 0; tex_upl_bytes = 0;
+    // Not over a playing film: only the menus are being looked at.
+    amostra_ligar(ajustes_log_editor() && !player_aberto());
+    amostra_quadro();
     gputempo_quadro_inicio();   // the GPU clock brackets uploads + draw
     NV_ETAPA("laco: texturas");
     tex_envio_zerar(); tex_bombear(3);
@@ -2329,6 +2334,7 @@ int main(int argc, char **argv) {
     gpun_ampliacao(ajustes_ampliacao_algo(), ajustes_ampliacao_nitidez());
     gpun_quadro_fim();
     fDes = NV_DT(t0);
+    amostra_parar();
     fGfxMs = gfx_ms_rect; fTexMs = tex_ms_busca;
     fNRect = gfx_n_rect; fNProg = gfx_n_prog; fNBind = gfx_n_bind; fNBusca = tex_n_busca;
     fOutMs = gfx_ms_outros; fNOut = gfx_n_outros;
@@ -2616,6 +2622,8 @@ int main(int argc, char **argv) {
         // -DNV_PERF_FINO; as contagens e o `out` existem sempre)
         printf("[quadro-des] rects=%d(p%d,b%d) out=%.1fms/%d fill=%.2fx cheias=%d texto=%.1fms/%d tela=%s trans=%s\n",
                pNRect, pNProg, pNBind, pOutMs, pNOut, pFill, pNCheio, piorTxtMs, piorTxtN, pTela, pTrans);
+        // What was running in it (amostra.h): code addresses only. Kept with the line above in the log.
+        { char am[620]; if (amostra_texto(am, sizeof am)) printf("[quadro-des] %s\n", am); }
       }
       // Instrumento de campo (gfx.h, gfx_modos_desligados): a lista em
       // /tmp/nuvio-gfx-off desliga modos de desenho; e o preenchimento do

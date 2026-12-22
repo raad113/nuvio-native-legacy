@@ -124,7 +124,8 @@ if(ANDROID_ABI STREQUAL "arm64-v8a" OR ANDROID_ABI STREQUAL "x86_64")
     target_link_options(${t} PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
   endforeach()
 endif()
-target_compile_options(main PRIVATE -O2 -Wno-unused-result)
+# Function names and lines for the build's own symbols (tools/amostra.py); the APK is stripped.
+target_compile_options(main PRIVATE -O2 -gline-tables-only -Wno-unused-result)
 
 # Chaves (-D) do tools/env.sh. Sem o arquivo, ou com chave vazia, o build sai
 # com strings vazias, como o tools/build-local.sh.
