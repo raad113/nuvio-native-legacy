@@ -101,8 +101,9 @@ static void lerDisco(void) {   // under the lock
   if (lido) return;
   lido = 1;
   char *t = dados_ler("arabe.txt"), *p = t;
-  int ar = 0;
-  if (t && !strncmp(t, "ARABE1\n", 7)) for (p += 7; *p;) {
+  int ar = 0, semHist = 0;
+  int velho = t && !strncmp(t, "ARABE1\n", 7);
+  if (velho || (t && !strncmp(t, "ARABE2\n", 7))) for (p += 7; *p;) {
     char *fim = strchr(p, '\n'), *c[8] = {0};
     if (fim) *fim = 0;
     char *q = p; int k = 0;
@@ -110,13 +111,14 @@ static void lerDisco(void) {   // under the lock
     if (k == 8 && c[0][0] && strlen(c[0]) < 28 && nTab < AR_MAX - 500 && !achar(c[0])) {
       ArItem *a = novo(c[0], atoi(c[2]));
       if (a) { a->st = (char)atoi(c[1]); a->ate = (time_t)atoll(c[3]);
-        if (a->st == AR_SIM) { ar++; trocar(&a->tit, c[4]); trocar(&a->sin, c[5]); trocar(&a->logo, c[6]); trocar(&a->gen, c[7]); } }
+        if (velho && a->st == AR_SIM && !c[5][0]) a->ate = 0;   // 3.1.2 looked at one country only: ask again
+        if (a->st == AR_SIM) { ar++; trocar(&a->tit, c[4]); trocar(&a->sin, c[5]); trocar(&a->logo, c[6]); trocar(&a->gen, c[7]); semHist += !c[5][0]; } }
     }
     if (!fim) break;
     p = fim + 1;
   }
   free(t);
-  if (nTab) { printf("[arabe] from the TV: %d title(s) known, %d in Arabic\n", nTab, ar); fflush(stdout); }
+  if (nTab) { printf("[arabe] from the TV: %d title(s) known, %d in Arabic (%d without an Arabic story on TMDB)\n", nTab, ar, semHist); fflush(stdout); }
 }
 static void gravarDisco(void) {
   pthread_mutex_lock(&trava);
@@ -125,7 +127,7 @@ static void gravarDisco(void) {
                                        (tab[i].logo ? strlen(tab[i].logo) : 0) + (tab[i].gen ? strlen(tab[i].gen) : 0);
   char *s = sujo ? malloc(cap) : NULL;
   if (s) {
-    o = (size_t)snprintf(s, cap, "ARABE1\n");
+    o = (size_t)snprintf(s, cap, "ARABE2\n");
     for (int i = 0; i < nTab; i++) if (tab[i].st != AR_PEDIR)
       o += (size_t)snprintf(s + o, cap - o, "%s\t%d\t%d\t%lld\t%s\t%s\t%s\t%s\n", tab[i].id, tab[i].st, tab[i].serie, (long long)tab[i].ate,
              tab[i].tit ? tab[i].tit : "", tab[i].sin ? tab[i].sin : "", tab[i].logo ? tab[i].logo : "", tab[i].gen ? tab[i].gen : "");
@@ -153,7 +155,7 @@ static int resolver(const char *id, int serie, int prazo) {
       free(c);
     }
     if (r == 1) {   // the full page in Arabic: genres, the Arabic logo, and the texts for a "tmdb:" title
-      snprintf(url, sizeof url, "https://api.themoviedb.org/3/%s/%ld?api_key=%s&language=ar&append_to_response=images&include_image_language=ar",
+      snprintf(url, sizeof url, "https://api.themoviedb.org/3/%s/%ld?api_key=%s&language=ar&append_to_response=images,translations&include_image_language=ar",
                serie ? "tv" : "movie", idT, chave);
       c = rede_baixar(url, prazo);
       if (!c) r = strncmp(id, "tmdb:", 5) ? 1 : -2;
@@ -165,6 +167,19 @@ static int resolver(const char *id, int serie, int prazo) {
         else {
           if (!tit[0]) nomeArabe(c, f, tit, sizeof tit);
           if (!sin[0] && js_texto_raiz_em(c, f, "overview", s2, sizeof s2) && arabe_tem_letra(s2)) snprintf(sin, sizeof sin, "%s", s2);
+          // TMDB keeps Arabic per country too (Egypt, the Emirates...): "ar" alone gives only one of them.
+          const char *tr = strstr(c, "\"translations\"");
+          tr = tr ? strchr(tr, '{') : NULL;
+          for (p = tr && (!sin[0] || !tit[0]) ? js_array(tr, js_fim(tr), "translations") : NULL; p && *p == '{'; p = js_prox(js_fim(p))) {
+            const char *pf = js_fim(p), *da = strstr(p, "\"data\"");
+            char iso[8] = "";
+            js_texto(p, pf, "iso_639_1", iso, sizeof iso);
+            da = !strcmp(iso, "ar") && da && da < pf ? strchr(da, '{') : NULL;
+            if (!da) continue;
+            if (!tit[0]) nomeArabe(da, js_fim(da), tit, sizeof tit);
+            if (!js_texto_raiz_em(da, js_fim(da), "overview", s2, sizeof s2) || !arabe_tem_letra(s2)) continue;
+            if (strlen(s2) > strlen(sin)) snprintf(sin, sizeof sin, "%s", s2);   // the fullest one
+          }
           int g = 0; size_t o = 0;
           for (p = js_array(c, f, "genres"); p && *p == '{' && g < 3; p = js_prox(js_fim(p))) {
             char nome[40] = "";
@@ -195,10 +210,15 @@ static int resolver(const char *id, int serie, int prazo) {
     if (r == -2) a->ate = t + 900;   // no answer: what was known stays, again in 15 minutes
     else {
       a->st = r == 1 && tit[0] ? AR_SIM : r < 0 ? AR_SEM : AR_NAO;
-      a->ate = t + (a->st == AR_SIM ? 14 : a->st == AR_SEM ? 3 : 120) * (time_t)AR_DIA;
+      a->ate = t + (a->st == AR_SIM ? (sin[0] ? 14 : 3) : a->st == AR_SEM ? 3 : 120) * (time_t)AR_DIA;
       if (a->st == AR_SIM) { trocar(&a->tit, tit); trocar(&a->sin, sin); trocar(&a->logo, logo); trocar(&a->gen, gen); }
       sujo = 1;
     }
+  }
+  static int ditos;   // the first ones are named in the log, for the "why is this one not in Arabic" question
+  if (a && r != -2 && ditos < 25 && (a->st == AR_SEM || (a->st == AR_SIM && !sin[0]))) {
+    ditos++;
+    printf("[arabe] %s: %s\n", id, a->st == AR_SEM ? "TMDB doesn't know it" : "no Arabic story on TMDB"); fflush(stdout);
   }
   int ar = a && a->st == AR_SIM && r == 1;
   pthread_mutex_unlock(&trava);

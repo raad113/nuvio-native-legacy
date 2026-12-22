@@ -16,7 +16,7 @@ char *teste_baixar(const char *u, int s) {
   if (strstr(u, "/find/tt003")) return strdup("{\"movie_results\":[],\"tv_results\":[{\"id\":9,\"name\":\"The Assassins\",\"original_name\":\"الحشاشين\",\"overview\":\"English only\",\"original_language\":\"ar\"}]}");
   if (strstr(u, "/find/")) return strdup("{\"movie_results\":[],\"tv_results\":[]}");
   if (strstr(u, "/movie/7?") || strstr(u, "/movie/55?")) return strdup("{\"id\":7,\"genres\":[{\"id\":1,\"name\":\"دراما\"},{\"id\":2,\"name\":\"حركة\"}],\"title\":\"كيرة والجن\",\"overview\":\"قصة مصرية\",\"original_language\":\"ar\",\"images\":{\"logos\":[{\"iso_639_1\":\"ar\",\"file_path\":\"/a.svg\"},{\"iso_639_1\":\"ar\",\"file_path\":\"/b.png\"}]}}");
-  if (strstr(u, "/tv/9?")) return strdup("{\"id\":9,\"genres\":[],\"name\":\"The Assassins\",\"original_name\":\"الحشاشين\",\"overview\":\"\",\"original_language\":\"ar\",\"images\":{\"logos\":[]}}");
+  if (strstr(u, "/tv/9?")) return strdup("{\"id\":9,\"genres\":[],\"name\":\"The Assassins\",\"original_name\":\"الحشاشين\",\"overview\":\"\",\"original_language\":\"ar\",\"images\":{\"logos\":[]},\"translations\":{\"translations\":[{\"iso_3166_1\":\"US\",\"iso_639_1\":\"en\",\"data\":{\"overview\":\"English\"}},{\"iso_3166_1\":\"SA\",\"iso_639_1\":\"ar\",\"data\":{\"name\":\"\",\"overview\":\"\"}},{\"iso_3166_1\":\"EG\",\"iso_639_1\":\"ar\",\"data\":{\"name\":\"\",\"overview\":\"قصة من مصر\"}}]}}");
   return NULL;
 }
 static CatItem *item(const char *id, const char *tipo) {
@@ -36,7 +36,7 @@ int main(void) {
   assert(arabe_logo(a) == 2 && !arabe_aplicar(a));                               // the second time nothing changes
   arabe_resolver(b->imdb, b->tipo); assert(pedidos == 3 && !arabe_aplicar(b) && !strcmp(b->titulo, "Old name") && !arabe_logo(b));
   arabe_resolver(b->imdb, b->tipo); assert(pedidos == 3);                        // "not Arabic" is remembered
-  arabe_resolver(c->imdb, c->tipo); assert(arabe_aplicar(c) && !strcmp(c->titulo, "الحشاشين") && !strcmp(c->sinopse, "Old story"));
+  arabe_resolver(c->imdb, c->tipo); assert(arabe_aplicar(c) && !strcmp(c->titulo, "الحشاشين") && !strcmp(c->sinopse, "قصة من مصر"));
   assert(!c->logo[0] && arabe_logo(c) == 1 && !strcmp(arabe_lingua("tt003", "series", "en-US"), "ar") && !strcmp(arabe_lingua("tt002", "movie", "en-US"), "en-US"));
   arabe_resolver(t->imdb, t->tipo); assert(arabe_aplicar(t) && !strcmp(t->titulo, "كيرة والجن"));
   { int p = pedidos; arabe_resolver(e->imdb, e->tipo); assert(p == pedidos && !arabe_aplicar(e)); }
