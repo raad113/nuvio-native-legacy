@@ -260,6 +260,7 @@ void  prog_marcar_removido(const char *i)  { (void)i; }
 int   prog_removido_vence(const char *i, long long ms) { (void)i; (void)ms; return 0; }
 int   cat_tirar_continuar(const char *i)   { (void)i; return 0; }
 int   trakt_continuar(CatItem *s, int m)   { (void)s; (void)m; return 0; }
+__attribute__((weak)) int trakt_continuar_parcial(void) { return 0; }
 int   trakt_continuar_falhou(void)        { return 0; }
 int   perfis_ativo(void)                  { return 1; }
 // Simkl (issue #110): sem vinculo nos testes de fileira, como o Trakt acima.

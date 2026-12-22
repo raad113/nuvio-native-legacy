@@ -1,5 +1,6 @@
 #include "trakt.h"
 #include "agenda.h"
+#include "dados.h"
 #include "perfisessao.h"
 #include "vistoep.h"
 #include "ajustes.h"
@@ -246,7 +247,6 @@ static int nUlt, nProxIds, nPlay;
 // trakt_playback_remover (fio do menu, tirarremoto) le e apaga. Trava FOLHA:
 // ninguem toma outra trava com ela na mao, e nunca atravessa uma chamada de rede.
 static pthread_mutex_t playTrava = PTHREAD_MUTEX_INITIALIZER;
-static void proxMemLimpar(void);   // memoria do "a seguir" (mais abaixo)
 static void escritasAbrirSessao(void);
 static void escritasEsquecerOperacoes(void);
 
@@ -256,7 +256,6 @@ void trakt_abrir_sessao(void) {
   filmesAtiv[0] = 0;
   nUlt = nProxIds = 0;
   pthread_mutex_lock(&playTrava); nPlay = 0; pthread_mutex_unlock(&playTrava);
-  proxMemLimpar();
   pthread_mutex_unlock(&travaCred);
   escritasAbrirSessao();
   estadoEscrever(&credRecusada, 0);
@@ -301,7 +300,6 @@ int trakt_definir(const char *tk, const char *cli) {
   int ativo = ligado;
   nUlt = nProxIds = 0;
   pthread_mutex_lock(&playTrava); nPlay = 0; pthread_mutex_unlock(&playTrava);
-  proxMemLimpar();
   escritasEsquecerOperacoes();
   pthread_mutex_unlock(&travaCred);
   // Token NOVO limpa a marca de recusa — e o mesmo caminho por onde a
@@ -472,6 +470,8 @@ static int ultCap;
 // Keep Trakt-confirmed episodes distinct from guesses that metadata must validate.
 typedef struct { char id[32]; int confirmado; } TkProximo;
 static TkProximo proxIds[TK_ULT_MAX];   // nProxIds: ver trakt_esquecer
+// 1 = a ultima trakt_continuar respondeu so em parte (historico, series vistas ou algum proximo).
+static _Atomic int continuarParcial;
 static int ehProximo(const char *id) {
   int i, achou = 0;
   pthread_mutex_lock(&travaCred);
@@ -536,7 +536,11 @@ static void marcarTentada(const char *imdb) {
 // nao mudam em minutos. Guarda o corpo por (tipo, id, idioma) por 15 min, no
 // maximo 24 fichas e so as de ate 256 KB (o videos[] de serie longa e grande).
 // Falha nunca e guardada: o proximo ciclo tenta a rede de novo.
+#ifdef NV_ANDROID
+#define TK_FICHA_MAX 96   // Trakt + Simkl passam de 60 obras: com 24 cada refazagem baixava tudo de novo
+#else
 #define TK_FICHA_MAX 24
+#endif
 #define TK_FICHA_TTL_S 900
 #define TK_FICHA_BYTES (256 * 1024)
 static struct { char chave[64]; char *corpo; time_t quando; } fichas[TK_FICHA_MAX];
@@ -928,7 +932,11 @@ static int itemPronto(const CatItem *d) {
 // Cada `enfeitar` so escreve no seu proprio CatItem e nao toca estado
 // compartilhado, entao a paralelizacao e direta. A ordem do historico e
 // preservada porque cada fio escreve na posicao que ja era dele.
+#ifdef NV_ANDROID
+#define TK_FIOS 6
+#else
 #define TK_FIOS 3
+#endif
 
 typedef struct { CatItem *d; char tipo[8]; int ok; } TarefaEnf;
 // A FILA DE CADA LOTE E DO LOTE (B2, arranque). Eram globais (enfTarefas/enfN/
@@ -1284,7 +1292,7 @@ static void carregarHistoricoReal(const char *const *cab, HistoricoPedido pedido
                                     TkUltimo *ultSaida, int *nUltSaida) {
   char *corpo = provedorBaixar("https://api.trakt.tv/sync/history?limit=100&extended=full", 25, cab);
   const char *p;
-  if (!corpo) return;
+  if (!corpo) { continuarParcial = 1; return; }
   if (!historicoPedidoAtual(pedido)) { free(corpo); return; }
   *nUltSaida = 0;
   p = strchr(corpo, '[');
@@ -1405,6 +1413,7 @@ fimSeries:
     free(acc);
     printf("[trakt] series vistas: falhou na pagina %d; lista anterior mantida\n", pagina);
     fflush(stdout);
+    continuarParcial = 1;
     return;
   }
   if (nAcc > INT_MAX - *nUlt) { free(acc); return; }
@@ -1441,25 +1450,55 @@ typedef struct {
 // sempre com a mesma resposta. O "proximo episodio" que o Trakt devolve e funcao
 // do que foi visto, e o que foi visto aparece no ultimo episodio do historico;
 // entao a chave (serie, temporada e episodio vistos) basta: assistiu mais um,
-// a chave muda e o GET sai de novo. Guarda so a resposta POSITIVA (estado 1):
-// "sem proximo" muda sozinho quando o episodio novo vai ao ar, e nao e guardado.
-#define TK_PROX_MEM 64
-static struct { char imdb[24]; int tv, ev, t, e, tvdbEp; } proxMem[TK_PROX_MEM];
-static int nProxMem, proxMemProx;
+// a chave muda e o GET sai de novo.
+//
+// NUVIO CLEAN LEGACY (o dono, 21/12/2026: 1-2 min para a fileira se acertar, e Nocturne
+// saia dela). Medido no registro: 166 series vistas, 90 "sem proximo" que nunca eram
+// guardadas e 76 com proximo para 64 lugares — cada refazagem repetia ~166 GETs, e
+// poucas seguidas passam do limite do Trakt. Agora:
+//   - 512 lugares, e o "sem proximo" tambem fica, com validade (proxVale);
+//   - vai para o disco (traktprox.txt), entao o primeiro ciclo do dia ja sabe;
+//   - a chave leva o INSTANTE do ultimo visto, que e o que separa uma conta de outra:
+//     trocar de perfil ou renovar o token nao joga fora o que ja se sabe;
+//   - sem resposta do Trakt, a guardada vale mesmo vencida.
+#define TK_PROX_MEM 512
+#define TK_PROX_ARQ "traktprox.txt"
+typedef struct { char imdb[24]; int tv, ev; long long ms; int t, e, tvdbEp, estado, visto; long long quando; } ProxMem;
+static ProxMem proxMem[TK_PROX_MEM];
+static int nProxMem, proxMemProx, proxMemLida, proxMemSuja;
 static pthread_mutex_t proxMemTrava = PTHREAD_MUTEX_INITIALIZER;
 
-static int proxMemBuscar(const char *imdb, int tv, int ev, int *t, int *e, int *tvdbEp) {
+static int proxMemBuscar(const char *imdb, int tv, int ev, long long ms, ProxMem *dst) {
   int i, r = 0;
   pthread_mutex_lock(&proxMemTrava);
   for (i = 0; i < nProxMem && !r; i++)
-    if (proxMem[i].tv == tv && proxMem[i].ev == ev && !strcmp(proxMem[i].imdb, imdb)) {
-      *t = proxMem[i].t; *e = proxMem[i].e; *tvdbEp = proxMem[i].tvdbEp; r = 1;
+    if (proxMem[i].tv == tv && proxMem[i].ev == ev && proxMem[i].ms == ms && !strcmp(proxMem[i].imdb, imdb)) {
+      *dst = proxMem[i]; r = 1;
     }
   pthread_mutex_unlock(&proxMemTrava);
   return r;
 }
-static void proxMemGuardar(const char *imdb, int tv, int ev, int t, int e, int tvdbEp,
-                           HistoricoPedido pedido) {
+// Ainda da para confiar sem perguntar? O proximo confirmado: 2 dias. "Sem proximo": 1 dia, mas so
+// 30 min quando a Agenda diz que um episodio saiu depois da resposta (ou e para sair hoje). Cada
+// serie vence num momento um pouco diferente, para nao sairem todas juntas.
+static int proxVale(const ProxMem *m) {
+  long long idade = (long long)time(NULL) - m->quando;
+  unsigned h = 0;
+  const char *c;
+  AgItem ag;
+  if (idade < 0) return 0;
+  for (c = m->imdb; *c; c++) h = h * 31u + (unsigned char)*c;
+  if (m->estado == 1) return idade < 2 * 86400 + (long long)(h % 43200);
+  if (idade >= 1800 && agenda_registro_em(m->imdb, &ag)) {
+    int desde = (int)(idade / 86400) + 1, dp, du;
+    dp = ag.dataProx[0] ? agenda_dias(ag.dataProx) : AG_SEM_DATA;
+    du = ag.dataUlt[0] ? agenda_dias(ag.dataUlt) : AG_SEM_DATA;
+    if ((dp != AG_SEM_DATA && dp <= 0) || (du != AG_SEM_DATA && du <= 0 && du >= -desde)) return 0;
+  }
+  return idade < 86400 + (long long)(h % 21600);
+}
+static void proxMemGuardar(const char *imdb, int tv, int ev, long long ms, int t, int e, int tvdbEp,
+                           int estado, int visto, HistoricoPedido pedido) {
   int i;
   if (!pedidoTravar(pedido)) return;
   pthread_mutex_lock(&proxMemTrava);
@@ -1470,26 +1509,65 @@ static void proxMemGuardar(const char *imdb, int tv, int ev, int t, int e, int t
     else { i = proxMemProx; proxMemProx = (proxMemProx + 1) % TK_PROX_MEM; }
   }
   snprintf(proxMem[i].imdb, sizeof proxMem[i].imdb, "%s", imdb);
-  proxMem[i].tv = tv; proxMem[i].ev = ev; proxMem[i].t = t; proxMem[i].e = e;
-  proxMem[i].tvdbEp = tvdbEp;
+  proxMem[i].tv = tv; proxMem[i].ev = ev; proxMem[i].ms = ms; proxMem[i].t = t; proxMem[i].e = e;
+  proxMem[i].tvdbEp = tvdbEp; proxMem[i].estado = estado; proxMem[i].visto = visto;
+  proxMem[i].quando = (long long)time(NULL);
+  proxMemSuja = 1;
   pthread_mutex_unlock(&proxMemTrava);
   pedidoDestravar();
 }
-// Esquecida quando a credencial muda (outra conta Trakt, outro historico).
-static void proxMemLimpar(void) {
+// As duas no fio da sincronizacao (consultarProximos), nunca no de desenho.
+static void proxMemLer(void) {
+  char *txt, *p, *fim;
   pthread_mutex_lock(&proxMemTrava);
-  nProxMem = 0; proxMemProx = 0;
+  if (proxMemLida) { pthread_mutex_unlock(&proxMemTrava); return; }
+  proxMemLida = 1;
+  txt = dados_ler(TK_PROX_ARQ);
+  for (p = txt; p && *p && nProxMem < TK_PROX_MEM; p = fim) {
+    ProxMem m;
+    fim = strchr(p, '\n');
+    if (fim) *fim++ = 0; else fim = p + strlen(p);
+    memset(&m, 0, sizeof m);
+    if (sscanf(p, "%23s %d %d %lld %d %d %d %d %d %lld", m.imdb, &m.tv, &m.ev, &m.ms, &m.t, &m.e,
+               &m.tvdbEp, &m.estado, &m.visto, &m.quando) == 10 &&
+        !strncmp(m.imdb, "tt", 2) && (m.estado == 0 || (m.estado == 1 && m.e > 0)))
+      proxMem[nProxMem++] = m;
+  }
+  free(txt);
   pthread_mutex_unlock(&proxMemTrava);
+}
+static void proxMemGravar(void) {
+  char *buf;
+  size_t w = 0, cap = (size_t)TK_PROX_MEM * 140 + 1;
+  int i;
+  if (!(buf = malloc(cap))) return;
+  buf[0] = 0;
+  pthread_mutex_lock(&proxMemTrava);
+  if (!proxMemSuja) { pthread_mutex_unlock(&proxMemTrava); free(buf); return; }
+  proxMemSuja = 0;
+  for (i = 0; i < nProxMem; i++) {
+    const ProxMem *m = &proxMem[i];
+    int k = snprintf(buf + w, cap - w, "%s %d %d %lld %d %d %d %d %d %lld\n", m->imdb, m->tv, m->ev, m->ms,
+                     m->t, m->e, m->tvdbEp, m->estado, m->visto, m->quando);
+    if (k < 0 || (size_t)k >= cap - w) { buf[w] = 0; break; }
+    w += (size_t)k;
+  }
+  pthread_mutex_unlock(&proxMemTrava);
+  dados_gravar_leve(TK_PROX_ARQ, buf);
+  free(buf);
 }
 
 // Os GETs de "a seguir" sao so espera de rede: mais fios que o enfeite.
 #define TK_FIOS_PROX 6
+static int proxPedidos;                 // GETs desta volta, para o registro
 
 static void *fioProximo(void *x) {
   FilaProx *fila = x;
   donoHttpDefinir(fila->pedido);
   for (;;) {
-    int meu, tv, ev;
+    int meu, tv, ev, visto = -1, guardada;
+    long long ms;
+    ProxMem m;
     char url[160], *corpo;
     const char *imdb;
     pthread_mutex_lock(&fila->trava);
@@ -1499,19 +1577,23 @@ static void *fioProximo(void *x) {
     if (!historicoPedidoAtual(fila->pedido)) return NULL;
     TarefaProx *tarefa = &fila->tarefas[meu];
     const TkUltimo *ultimo = &fila->ult[tarefa->u];
-    imdb = ultimo->imdb; tv = ultimo->temporada; ev = ultimo->episodio;
-    if (pedidoTravar(fila->pedido)) {
-      int achou = proxMemBuscar(imdb, tv, ev, &tarefa->t, &tarefa->e, &tarefa->tvdbEp);
-      pedidoDestravar();
-      if (achou) {
-        tarefa->estado = 1;
-        historicoDefinirPedido(imdb, "series", 0, fila->pedido);
-        continue;
-      }
-    } else return NULL;
+    imdb = ultimo->imdb; tv = ultimo->temporada; ev = ultimo->episodio; ms = ultimo->quandoMs;
+    guardada = proxMemBuscar(imdb, tv, ev, ms, &m);
+    if (guardada && proxVale(&m)) {
+    usar:
+      tarefa->estado = m.estado; tarefa->t = m.t; tarefa->e = m.e; tarefa->tvdbEp = m.tvdbEp;
+      if (m.estado == 1) historicoDefinirPedido(imdb, "series", 0, fila->pedido);
+      else if (m.visto >= 0) historicoDefinirPedido(imdb, "series", m.visto, fila->pedido);
+      continue;
+    }
     snprintf(url, sizeof url,
              "https://api.trakt.tv/shows/%s/progress/watched?hidden=false&specials=false", imdb);
     corpo = provedorBaixar(url, 8, fila->cab);
+    __atomic_add_fetch(&proxPedidos, 1, __ATOMIC_RELAXED);
+    if (!corpo) {
+      if (guardada) goto usar;   // o Trakt nao respondeu: a ultima resposta dele, mesmo vencida
+      continuarParcial = 1;
+    }
     tarefa->estado = tk_prog_proximo(corpo, &tarefa->t, &tarefa->e);
     if (tarefa->estado == 1 && corpo) {
       const char *p = strstr(corpo, "\"next_episode\"");
@@ -1525,10 +1607,10 @@ static void *fioProximo(void *x) {
       const char *fimCab = sz ? sz : corpo + strlen(corpo);
       int exib = (int)js_num(corpo, fimCab, "aired", 0.0);
       int vist = (int)js_num(corpo, fimCab, "completed", 0.0);
-      if (exib > 0) historicoDefinirPedido(imdb, "series", vist >= exib, fila->pedido);
+      if (exib > 0) { visto = vist >= exib; historicoDefinirPedido(imdb, "series", visto, fila->pedido); }
     }
-    if (tarefa->estado == 1)
-      proxMemGuardar(imdb, tv, ev, tarefa->t, tarefa->e, tarefa->tvdbEp, fila->pedido);
+    if (corpo && (tarefa->estado == 1 || tarefa->estado == 0))
+      proxMemGuardar(imdb, tv, ev, ms, tarefa->t, tarefa->e, tarefa->tvdbEp, tarefa->estado, visto, fila->pedido);
     free(corpo);
   }
 }
@@ -1538,6 +1620,8 @@ static void consultarProximos(TarefaProx *v, int n, const TkUltimo *ultimo,
   pthread_t fios[TK_FIOS_PROX];
   int q, criados = 0;
   if (n <= 0) return;
+  proxMemLer();
+  __atomic_store_n(&proxPedidos, 0, __ATOMIC_RELAXED);
   FilaProx fila = { .tarefas = v, .ult = ultimo, .n = n, .cab = cab, .pedido = pedido };
   pthread_mutex_init(&fila.trava, NULL);
   for (q = 0; q < TK_FIOS_PROX && q < n; q++)
@@ -1545,6 +1629,7 @@ static void consultarProximos(TarefaProx *v, int n, const TkUltimo *ultimo,
   if (!criados) fioProximo(&fila);
   for (q = 0; q < criados; q++) pthread_join(fios[q], NULL);
   pthread_mutex_destroy(&fila.trava);
+  proxMemGravar();
 }
 
 // TODOS OS FILMES VISTOS (#212). carregarHistoricoReal le as ultimas 100
@@ -1706,6 +1791,7 @@ static void carregarFilmesVistos(const char *const *cab, HistoricoPedido pedido)
 
 static _Atomic int continuarFalhou;
 int trakt_continuar_falhou(void) { return continuarFalhou; }
+int trakt_continuar_parcial(void) { return continuarParcial; }
 
 // UMA OBRA, UM CARD (#244). /sync/playback traz um registro por pausa: o mesmo
 // episodio pausado em cinco aparelhos eram cinco CatItem iguais. Fica o de
@@ -1778,7 +1864,7 @@ int trakt_continuar(CatItem *saida, int max) {
   TkProximo proxIdsLocal[TK_ULT_MAX] = {0}; int nProxLocal = 0;
   HistoricoPedido pedido = historicoPedido();
   if (!cabecalhosPedido(pedido, cab, aut, sizeof aut, chave, sizeof chave)) return 0;
-  if (pedidoTravar(pedido)) { continuarFalhou = 0; pedidoDestravar(); } else return 0;
+  if (pedidoTravar(pedido)) { continuarFalhou = continuarParcial = 0; pedidoDestravar(); } else return 0;
   if (!(ultLocal = calloc(TK_ULT_MAX, sizeof *ultLocal))) {
     if (pedidoTravar(pedido)) { continuarFalhou = 1; pedidoDestravar(); }
     return 0;
@@ -1981,7 +2067,8 @@ int trakt_continuar(CatItem *saida, int max) {
       }
     }
     if (nTar)
-      printf("[trakt] a seguir conferido no Trakt: %d serie(s), %d sem proximo\n", nTar, acabou);
+      printf("[trakt] a seguir conferido no Trakt: %d serie(s), %d sem proximo, %d pedido(s)\n", nTar, acabou,
+             __atomic_load_n(&proxPedidos, __ATOMIC_RELAXED));
     free(tar); free(tarDe);
   }
   // Last watched first, including next episodes after a completed episode.

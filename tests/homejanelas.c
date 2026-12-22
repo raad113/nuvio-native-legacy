@@ -236,6 +236,7 @@ int trakt_continuar(CatItem *s, int m) {
   }
   return i;
 }
+__attribute__((weak)) int trakt_continuar_parcial(void) { return 0; }
 int   trakt_continuar_falhou(void)        { return 0; }
 // O servico social proprio (recomenda.c) fica fora deste teste: sem amigos Nuvio, a uniao e o que o Trakt trouxe.
 int   recomenda_social_mesclar(CatItem *i, int nTrakt, int max) { (void)i; (void)max; return nTrakt; }

@@ -3,6 +3,7 @@
 #define NV_PROVEDORHTTP_H
 #include "rede.h"
 #include <pthread.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -71,6 +72,8 @@ static char *provedorGet(const char *url, int seconds, const char *const *header
     time_t until = time(NULL) + (retry > provedorRecuo ? retry : provedorRecuo);
     if (until > __atomic_load_n(&provedorAte, __ATOMIC_ACQUIRE))
       __atomic_store_n(&provedorAte, until, __ATOMIC_RELEASE);
+    printf("[desc] continuar assistindo: limite de pedidos (429), espera de %d s\n",
+           (int)(until - time(NULL)));
   } else if (st >= 200 && st < 300 && time(NULL) >= __atomic_load_n(&provedorAte, __ATOMIC_ACQUIRE)) provedorRecuo = 0;
   pthread_mutex_unlock(&provedorTrava);
 done:

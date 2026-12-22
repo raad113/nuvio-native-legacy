@@ -4,6 +4,7 @@
 #include "corviva.h"
 #include "dados.h"
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -860,12 +861,21 @@ void corviva_carregar(void) {
   fflush(stdout);
 }
 
+// NUVIO CLEAN LEGACY: no relato de 3 s a gravacao sai do fio da tela. Medido na TV do dono (3.0.95):
+// 0,7 a 2,1 s parado aqui, esperando a trava de disco que os fios de arte e de cache seguram.
+static _Atomic int gravando;
+static void *fioGravar(void *u) {
+  dados_gravar_leve("corviva.txt", (const char *)u);
+  free(u);
+  gravando = 0;
+  return NULL;
+}
 void corviva_gravar_se_preciso(int forcar) {
   static char buf[CV_TAB * 140 + 2 * CV_URL + 64];
   size_t w = 0;
   int i, k;
   if (!sujo) return;
-  if (!forcar && relogio - ultGravacao < 20000.0) return;
+  if (!forcar && (gravando || relogio - ultGravacao < 20000.0)) return;
   ultGravacao = relogio;
   w += (size_t)snprintf(buf + w, sizeof buf - w, "cena %08x %08x\n", cenaH, cenaLogoH);
   if (cenaUrl[0]) w += (size_t)snprintf(buf + w, sizeof buf - w, "url %s\n", cenaUrl);
@@ -891,6 +901,16 @@ void corviva_gravar_se_preciso(int forcar) {
   }
   sujo = 0;
   soltar();
+  if (!forcar) {
+    char *c = strdup(buf);
+    pthread_t t;
+    if (c) {
+      gravando = 1;
+      if (pthread_create(&t, NULL, fioGravar, c) == 0) { pthread_detach(t); return; }
+      gravando = 0;
+      free(c);
+    }
+  }
   dados_gravar_leve("corviva.txt", buf);
 }
 

@@ -266,6 +266,7 @@ int   trakt_enfeitar_lote(CatItem *s, int n) { (void)s; return n; }
 int   recomenda_social_mesclar(CatItem *i, int nTrakt, int max) { (void)i; (void)max; return nTrakt; }
 int   trakt_social(CatItem *s, int m)      { (void)s; (void)m; return 0; }
 int   trakt_continuar(CatItem *s, int m)   { (void)s; (void)m; return 0; }
+__attribute__((weak)) int trakt_continuar_parcial(void) { return 0; }
 int   trakt_continuar_falhou(void)        { return 0; }
 int   trakt_e_a_seguir(const char *id)     { (void)id; return 0; }
 int   trakt_progresso_ocultar(const char *i, int o) { (void)i; (void)o; return 0; }

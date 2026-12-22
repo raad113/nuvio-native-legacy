@@ -33,7 +33,7 @@
 //   lembretes-p<N>.txt  INTENCAO DO DONO. Nao e re-obtivel de lugar nenhum —
 //                       vai por dados_gravar, a atomica, como a sessao.
 // ---------------------------------------------------------------------------
-#define AG_CACHE_MAX 200
+#define AG_CACHE_MAX 320
 
 typedef struct {
   char imdb[24];
@@ -1031,7 +1031,7 @@ static void poe(const char *imdb, const char *titulo, const char *poster) {
 // proximo); as que a Agenda nao tem ou tem velhas (12 h) sao buscadas JA, num fio proprio e antes do
 // resto, e o Continuar se refaz quando elas chegam (segundos, nao o minuto da lista inteira). Uma
 // tentativa por serie a cada 10 min. Tambem entram na lista da tela Agenda (sao series que a pessoa ve).
-#define AG_CW_MAX 60
+#define AG_CW_MAX 200
 static struct { char id[24]; time_t tentou; int pendente; } cwSeg[AG_CW_MAX];
 static int nCwSeg, cwFioVivo;
 static pthread_mutex_t cwSegTrava = PTHREAD_MUTEX_INITIALIZER;
@@ -1562,12 +1562,14 @@ static void lerCorpoTv(const char *imdb, const char *titulo, const char *corpo) 
 }
 
 // Uma serie, pelas tres fontes, e o registro no cache.
+// `semTrakt`: o TMDB que respondeu basta (serie sem proximo anunciado nao e falha). Sem isto cada
+// serie parada do Continuar gastava dois GETs do Trakt, e o limite dele calava a fileira inteira.
 static void buscarSerie(const char *imdb, const char *titulo, const char *poster,
-                        long idT, const char *chave, const char *hoje) {
+                        long idT, const char *chave, const char *hoje, int semTrakt) {
   AgBusca b;
   memset(&b, 0, sizeof b);
   if (chave && chave[0]) tmdbBuscar(&b, imdb, idT, chave);
-  if (!b.prox || !b.ult) traktBuscar(&b, imdb);
+  if ((!b.prox || !b.ult) && !(semTrakt && b.status[0])) traktBuscar(&b, imdb);
   // O Cinemeta entra quando falta DATA, ou quando falta o que a tela desenha e
   // nem o catalogo nem a fonte anterior deram (nome, cartaz) ou o `status` que
   // autoriza apagar uma data velha. Com o TMDB respondendo, nada disso falta.
@@ -1609,7 +1611,7 @@ static void *fioAgenda(void *arg) {
   const char *chave = desc_chave_tmdb_reserva();
   (void)arg;
   for (i = 0; i < nFila; i++)
-    buscarSerie(filaImdb[i], filaTit[i], filaPoster[i], filaTmdb[i], chave, filaHoje);
+    buscarSerie(filaImdb[i], filaTit[i], filaPoster[i], filaTmdb[i], chave, filaHoje, 0);
   pthread_mutex_lock(&trava);
   fioVivo = 0;
   versaoFio++;
@@ -1635,7 +1637,7 @@ static void *fioCwSeg(void *arg) {
     pthread_mutex_unlock(&cwSegTrava);
     if (!id[0]) break;
     if (!precisaBuscar(id)) continue;
-    buscarSerie(id, NULL, NULL, 0, chave, hoje);
+    buscarSerie(id, NULL, NULL, 0, chave, hoje, 1);
     if (!precisaBuscar(id)) achou++;
   }
   printf("[agenda] series do Continuar assistindo: %d com data nova do TMDB\n", achou);

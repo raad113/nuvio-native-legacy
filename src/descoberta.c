@@ -41,6 +41,7 @@
 #include "descdebounce.h"
 #include "nlanc.h"
 #include <stdint.h>   /* uintptr_t: a geracao viaja no argumento do fio */
+#include <unistd.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -3482,15 +3483,17 @@ static int montarContinuar(CatItem *saida, int max) {
   // num fio so — a mesma razao do vetor de Decl mais abaixo.
   static CatItem doTrakt[CONT_MAX], daConta[CONT_MAX];
   // Tres fontes: conta, Trakt e Simkl, cada uma com ate CONT_MAX.
-  static Cand juntos[CONT_MAX * 3];
+  static Cand juntos[CONT_MAX * 4];
   // Os REMOTOS numa lista so (Trakt e Simkl), por ponteiro. E ela que a conta
   // enfrenta abaixo: para a regra "a mesma obra entra uma vez, a mais recente
   // ganha", Trakt e Simkl sao a mesma pergunta feita a dois servicos.
-  static CatItem *remotos[CONT_MAX * 2];
+  static CatItem *remotos[CONT_MAX * 3];
   // O lote do Simkl vai no HEAP e so quando e pedido: 12 CatItem sao ~190 KB,
   // e na Samsung (teto de 128 MiB do WebAssembly) nao se paga isso em BSS para
   // quem nunca vinculou o Simkl.
   CatItem *doSimkl = NULL;
+  CatItem *daTela = NULL;   // os cards publicados, quando o Trakt nao respondeu (abaixo)
+  time_t t0 = time(NULL), t1, t2;
   int nT, nS = 0, nR = 0, nL, nJ = 0, i, j, fora = 0, repetidos = 0;
 
   // FONTE ESCOLHIDA EM AJUSTES (AJ_CWF_*). 0 = todas, 1 = so a conta Nuvio,
@@ -3519,6 +3522,7 @@ static int montarContinuar(CatItem *saida, int max) {
   // O sync de vistos alimenta os cartazes mesmo quando outra fonte de CW foi escolhida.
   nT = trakt_ativo() ? trakt_continuar(doTrakt, CONT_MAX) : 0;
   if (!querTrakt) nT = 0;
+  t1 = time(NULL);
   // Os limites AGORA valem para todas as fontes. Sem isto, o /sync/playback
   // devolve o que qualquer cliente pausou uma vez — inclusive titulos em 0% e
   // titulos praticamente terminados, que e o "nunca assisti isso" do relato.
@@ -3557,6 +3561,26 @@ static int montarContinuar(CatItem *saida, int max) {
     if (candidatoVence(&doSimkl[i], remotos[achou]))
       remotos[achou] = &doSimkl[i];
   }
+  t2 = time(NULL);
+  // NUVIO CLEAN LEGACY: O TRAKT CALADO NAO TIRA NINGUEM DA FILEIRA (o dono, 21/12/2026: Nocturne
+  // aparecia e sumia; no registro, "40 do Trakt" e na refazagem seguinte "0 do Trakt"). Sem resposta,
+  // ou resposta pela metade, o que falta e "nao sei": as obras que ja estao na tela ficam, ate o Trakt
+  // voltar. O que a pessoa tirou sai logo abaixo, como sempre; filme terminado nao volta.
+  if (querTrakt && trakt_ativo() && (trakt_continuar_falhou() || trakt_continuar_parcial()) &&
+      (daTela = (CatItem *)malloc(sizeof(CatItem) * CONT_MAX))) {
+    int nTela = cat_copiar_fileira("continue_watching", daTela, CONT_MAX, NULL), mantidos = 0;
+    for (i = 0; i < nTela; i++) {
+      int k, ja = 0;
+      if (!daTela[i].imdb[0]) continue;
+      if (strcmp(daTela[i].tipo, "series") && !emAndamento(daTela[i].progresso)) continue;
+      for (k = 0; k < nR && !ja; k++) ja = mesmaObra(remotos[k], &daTela[i]);
+      if (ja) continue;
+      remotos[nR++] = &daTela[i];
+      mantidos++;
+    }
+    printf("[desc] continuar assistindo: Trakt %s; %d card(s) da tela mantido(s)\n",
+           trakt_continuar_falhou() ? "sem resposta" : "respondeu em parte", mantidos);
+  }
   nL = querConta ? continuarLocal(daConta, CONT_MAX) : 0;
   // Fonte "Conta" escolhida: a conta da o "a seguir" mesmo com Trakt/Simkl
   // vinculado (decisao do dono). Em "Ambas" ele continua sendo do vinculo.
@@ -3567,7 +3591,7 @@ static int montarContinuar(CatItem *saida, int max) {
 
   // Os "a seguir" que a desmarcacao moveu (Trakt/Simkl acima; a conta, que ja
   // foi montada em contaASeguir, entra pelo seu proprio registro e pelo id novo).
-  { const char *aj[CONT_MAX * 3];
+  { const char *aj[CONT_MAX * 4];
     int k;
     for (k = 0; k < nAjustados; k++) aj[k] = ajustadosIds[k];
     descCwoDefinir(cwo_ajustados_definir, aj, nAjustados); }
@@ -3680,11 +3704,11 @@ static int montarContinuar(CatItem *saida, int max) {
   // "Proximos episodios" com eles. `showUnairedNextUp` desligado os tira de vez
   // (shouldShowNextUpEpisodeForContinueWatching do web): antes esta preferencia
   // tambem nao era lida por ninguem.
-  { static CwoItem cwo[CONT_MAX * 3];
-    static Cand ordenados[CONT_MAX * 3];
-    static int perm[CONT_MAX * 3];
-    static const char *futIds[CONT_MAX * 3];
-    static unsigned char cwoNovo[CONT_MAX * 3];   // 1 = episodio saido nos ultimos 7 dias
+  { static CwoItem cwo[CONT_MAX * 4];
+    static Cand ordenados[CONT_MAX * 4];
+    static int perm[CONT_MAX * 4];
+    static const char *futIds[CONT_MAX * 4];
+    static unsigned char cwoNovo[CONT_MAX * 4];   // 1 = episodio saido nos ultimos 7 dias
     long long agora = (long long)time(NULL) * 1000LL;
     int modo = ajustes_cw_ordem(), naoExibidos = ajustes_cw_mostrar_nao_exibidos();
     int proxFora = 0, escondidos = 0, semData = 0, principal, nFut = 0, mp, mf, w = 0;
@@ -3771,7 +3795,7 @@ static int montarContinuar(CatItem *saida, int max) {
     // mais adiante, idem; nada anunciado (a Agenda poe +10 anos) fica por ultimo. Quando a estreia chega
     // perto a serie sobe sozinha, e quando o episodio sai ela vai para a frente.
     if (modo == CWO_PADRAO) {
-      static int tmp[CONT_MAX * 3];
+      static int tmp[CONT_MAX * 4];
       int k = 0, j, g, nFuturos = 0, ultimo = -1;
       // O que a pessoa viu por ultimo (a lista chega do mais recente) fica na frente de tudo
       // (o dono: "leve em conta o que eu vi por ultimo"); depois os novos, depois o resto.
@@ -3865,6 +3889,7 @@ static int montarContinuar(CatItem *saida, int max) {
              "mantidos os %d card(s) da tela\n", k);
       fflush(stdout);
       free(doSimkl);
+      free(daTela);
       return k;
     }
   }
@@ -3887,6 +3912,10 @@ static int montarContinuar(CatItem *saida, int max) {
   fflush(stdout);
   // O lote do Simkl ja foi COPIADO para `saida` acima; nada mais aponta nele.
   free(doSimkl);
+  free(daTela);
+  printf("[desc] continuar assistindo: Trakt em %d s, Simkl em %d s, total %d s\n",
+         (int)(t1 - t0), (int)(t2 - t1), (int)(time(NULL) - t0));
+  fflush(stdout);
   return nJ;
 }
 
@@ -3936,6 +3965,18 @@ fim:
   cwVivo = cwDeNovo = 0;
   pthread_mutex_unlock(&cwFilaTrava);
   if (repetir) desc_refazer_continuar();
+#ifndef __EMSCRIPTEN__
+  // O Trakt nao respondeu: outra vez em 90 s (ate 5 seguidas), em vez de esperar os 10 min da home.
+  else if (trakt_ativo() && nv_perfil_sessao_atual(sessao)) {
+    static int tentativas;
+    if (!trakt_continuar_falhou() && !trakt_continuar_parcial()) tentativas = 0;
+    else if (tentativas < 5) {
+      tentativas++;
+      sleep(90);
+      if (nv_perfil_sessao_atual(sessao)) desc_refazer_continuar();
+    }
+  }
+#endif
   return NULL;
 }
 

@@ -231,6 +231,7 @@ static long long concluidoMsTeste;
 int trakt_cw_concluiu(const char *id, long long ms) {
   return concluidoIdTeste && !strcmp(id, concluidoIdTeste) && concluidoMsTeste > ms;
 }
+__attribute__((weak)) int trakt_continuar_parcial(void) { return 0; }
 int   trakt_continuar_falhou(void)        { return traktFalhouTeste; }
 
 // --- "A SEGUIR" DA CONTA (issue #199) -----------------------------------------
