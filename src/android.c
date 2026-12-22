@@ -1,6 +1,8 @@
 // Ponte do nucleo com o Android. Ver android.h.
 #ifdef NV_ANDROID
 #include "android.h"
+#include "fioprio.h"
+#include <errno.h>
 #include "ajustes.h"   // Nuvio Clean Legacy: ajustes_log_editor (vigia do arranque)
 #include "queda.h"
 #include <SDL2/SDL.h>
@@ -628,15 +630,45 @@ char *android_http(const char *verbo, const char *url, const char *cabs,
 // como esta.
 #define AND_PILHA_FIO (8u << 20)
 int __real_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg);
+// Every thread of the core starts below the drawing thread (fioprio.h).
+typedef struct { void *(*f)(void *); void *arg; } FioPedido;
+static void *fioRebaixado(void *p) {
+  FioPedido q = *(FioPedido *)p;
+  free(p);
+  fioprio_fundo();
+  return q.f(q.arg);
+}
 int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *a, void *(*f)(void *), void *arg) {
   pthread_attr_t at;
   int r;
-  if (a) return __real_pthread_create(t, a, f, arg);
+  FioPedido *q = malloc(sizeof *q);
+  if (!q) return EAGAIN;
+  q->f = f; q->arg = arg; f = fioRebaixado; arg = q;
+  if (a) { r = __real_pthread_create(t, a, f, arg); if (r) free(q); return r; }
   pthread_attr_init(&at);
   pthread_attr_setstacksize(&at, AND_PILHA_FIO);
   r = __real_pthread_create(t, &at, f, arg);
   pthread_attr_destroy(&at);
+  if (r) free(q);
   return r;
+}
+// The same for the threads made through SDL (its library is outside the wrap above).
+typedef struct { SDL_ThreadFunction f; void *arg; } FioPedidoSdl;
+static int fioRebaixadoSdl(void *p) {
+  FioPedidoSdl q = *(FioPedidoSdl *)p;
+  free(p);
+  fioprio_fundo();
+  return q.f(q.arg);
+}
+SDL_Thread *__real_SDL_CreateThread(SDL_ThreadFunction f, const char *nome, void *arg);
+SDL_Thread *__wrap_SDL_CreateThread(SDL_ThreadFunction f, const char *nome, void *arg) {
+  FioPedidoSdl *q = malloc(sizeof *q);
+  SDL_Thread *t;
+  if (!q) return NULL;
+  q->f = f; q->arg = arg;
+  t = __real_SDL_CreateThread(fioRebaixadoSdl, nome, q);
+  if (!t) free(q);
+  return t;
 }
 
 // VIGIA DO ARRANQUE (#266). TVs Android 11 (TCL 43P745, Shield, uma caixa)

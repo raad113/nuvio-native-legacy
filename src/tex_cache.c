@@ -2831,6 +2831,7 @@ static int threadDecode(void *arg) {
   // decode escalado e a bilinear o trabalho por arte caiu 5x, e a TV tem
   // quatro nucleos. Se o pior quadro voltar a 40 ms com pend>0, volta o LOW.
   SDL_SetThreadPriority(SDL_THREAD_PRIORITY_NORMAL);
+  // (On Android that line does nothing; the rank comes from __wrap_SDL_CreateThread, android.c.)
   for (;;) {
     SDL_LockMutex(mtx);
     while (rodando && (decIni == decFim || !decodeCabe()))
@@ -4612,7 +4613,11 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   if (envioFalhou(alvo, t, sup)) return 0;
   Uint32 mipMs = SDL_GetTicks() - mipEm;
   Uint32 warmEm = SDL_GetTicks();
+#ifndef NV_ANDROID
+  // Not on Android: an extra render pass per picture, which waited 20-36 ms for the GPU to
+  // finish the frame before (Google TV Streamer). The picture is drawn in this same frame anyway.
   gfx_tex_aquecer(t);
+#endif
   if (envioFalhou(alvo, t, sup)) return 0;
   Uint32 warmMs = SDL_GetTicks() - warmEm;
   if (glMs + mipMs + warmMs > envPx + envMip + envWarm) { envPx = glMs; envMip = mipMs; envWarm = warmMs; }
@@ -4664,6 +4669,12 @@ static double uplPiorMs[3] = { 2.5, 1.0, 6.0 }; // cartaz, logo, residencia SOLO
 static void medirEnvio(int classe, Uint64 inicio) {
   double ms = (SDL_GetPerformanceCounter() - inicio) * 1000.0 /
               SDL_GetPerformanceFrequency();
+#ifdef NV_ANDROID
+  // One stall must not leave the session at one picture per frame: the worst cost fades.
+  static const double base[3] = { 2.5, 1.0, 6.0 };
+  double cai = uplPiorMs[classe] * 0.9;
+  uplPiorMs[classe] = cai > base[classe] ? cai : base[classe];
+#endif
   if (ms > uplPiorMs[classe]) uplPiorMs[classe] = ms;
 }
 

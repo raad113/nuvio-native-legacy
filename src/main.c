@@ -53,6 +53,7 @@
 #include "ctxmenu.h"
 #include "estatvivoui.h"
 #include "gputempo.h"
+#include "fioprio.h"
 #include "text.h"
 #include "marco.h"
 #include "memlog.h"
@@ -1800,6 +1801,7 @@ int main(int argc, char **argv) {
   // verdade. Esticado 4x, nenhuma borda de texel aparece.
   gfx_borrao_iniciar(480, 270);
   NV_ETAPA("primeiro quadro");
+  fioprio_desenho();
 
   Uint32 ultRelato = SDL_GetTicks();
   double txtMsQuadro = 0, piorTxtMs = 0;
@@ -1833,6 +1835,7 @@ int main(int argc, char **argv) {
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
   const char *pUpdNome = "-"; double pUpdParte = 0; unsigned pTxPx = 0, pTxMip = 0, pTxWarm = 0;
+  double pCpu = -1, pFila = -1;   // of the worst frame: on a core / waiting for one (fioprio.h)
   double fPre = 0, pPre = 0;   // o trecho entre ev e bomb; "fora" = o quadro menos todas as fases
   // Dentro de `des`: quanto e travessia de GL e quanto e busca no cache.
   double fFill=0, pFill=0; int fNCheio=0, pNCheio=0;
@@ -2086,6 +2089,8 @@ int main(int argc, char **argv) {
     Uint64 cQuadro = SDL_GetPerformanceCounter();
     double dtms = quadroc_quadro(&quadroRel, cQuadro, perFreq, agora);
     if (dtms < 0.0) dtms = 0.0;
+    double fCpu, fFila;
+    fioprio_medir(&fCpu, &fFila);
     perfTvFrame(agora, dtms);
     // FPS REGRESSION SCENES (fpscena.h), opt-in: a `fps-cena` file in the data
     // dir runs the scripted scenes once the home has settled and logs
@@ -2139,7 +2144,7 @@ int main(int argc, char **argv) {
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
                          pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans;
                          pUpdNome = perfupd_pior(&pUpdParte); pPre = fPre;
-                         tex_envio_do_quadro(&pTxPx, &pTxMip, &pTxWarm); }
+                         tex_envio_do_quadro(&pTxPx, &pTxMip, &pTxWarm); pCpu = fCpu; pFila = fFila; }
       if (dtms > swapint_limite_jank(&swapInt)) janks++;
     }
     // Automatic glass belongs to the shared FPS ladder (gpunivel.h).
@@ -2591,10 +2596,10 @@ int main(int argc, char **argv) {
       R3_MARCA();
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
-               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s tex=%u/%u/%u\n",
+               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s tex=%u/%u/%u cpu=%.1f fila=%.1f\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
                pUpd, pUpdNome, pUpdParte, pClr, pDes, pAux, pSwap, pPre,
-               pior - (pEv + pBomb + pUpd + pClr + pDes + pAux + pSwap + pPre), pTela, pTrans, pTxPx, pTxMip, pTxWarm);
+               pior - (pEv + pBomb + pUpd + pClr + pDes + pAux + pSwap + pPre), pTela, pTrans, pTxPx, pTxMip, pTxWarm, pCpu, pFila);
         // 2.0.1: `clr` de 6 e 14 s no Android ao abrir video (Expressluck, TCL
         // A14) e o numero junta seis passos. Aberto em partes so quando pesa:
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada
