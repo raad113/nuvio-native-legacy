@@ -464,7 +464,7 @@ int main(void) {
   CONFERE(!desc_chave_tmdb()[0], "o teste comeca SEM chave do TMDB");
   CONFERE(!trakt_ativo(), "e sem Trakt");
   nCinemeta = nTrakt = nTmdb = 0;
-  buscarSerie("tt10986410", "", "", 0, desc_chave_tmdb(), "2026-09-16");
+  buscarSerie("tt10986410", "", "", 0, desc_chave_tmdb(), "2026-09-16", 0);
   CONFERE(nCinemeta == 1 && nTrakt == 0 && nTmdb == 0,
           "sem chave e sem Trakt: UM pedido, ao Cinemeta (cm=%d tr=%d tm=%d)", nCinemeta, nTrakt, nTmdb);
   { const AgItem *r = agenda_registro("tt10986410");
@@ -498,7 +498,7 @@ int main(void) {
   // Encerrada pelo Cinemeta: nenhum video futuro E a afirmacao de que nao ha
   // proximo — e a data velha que estivesse no cache tem de sumir.
   agenda_registrar("tt0944947", "", "", "Returning Series", 9, 1, "Velho", "2026-10-01", "");
-  buscarSerie("tt0944947", "", "", 0, "", "2026-09-16");
+  buscarSerie("tt0944947", "", "", 0, "", "2026-09-16", 0);
   { const AgItem *r = agenda_registro("tt0944947");
     char frase[200];
     CONFERE(r && r->dataProx[0] == 0, "encerrada pelo Cinemeta: sem proximo [%s]", r ? r->dataProx : "");
@@ -510,7 +510,7 @@ int main(void) {
 
   // Serie que NENHUMA fonte conhece: nada gravado. Sem registro,
   // precisaBuscar tenta de novo na proxima abertura em vez de congelar 12 h.
-  buscarSerie("tt0000404", "", "", 0, "", "2026-09-16");
+  buscarSerie("tt0000404", "", "", 0, "", "2026-09-16", 0);
   CONFERE(agenda_registro("tt0000404") == NULL, "fonte nenhuma = nada gravado");
 
   // O FIO DE VERDADE, ponta a ponta: fila montada no fio principal, busca no
@@ -540,7 +540,7 @@ int main(void) {
   trakt_definir("token-de-teste", "cliente-de-teste");
   CONFERE(trakt_ativo(), "Trakt ligado para o teste");
   nCinemeta = nTrakt = nTmdb = 0;
-  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16");
+  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16", 0);
   CONFERE(nTrakt == 2 && nCinemeta == 1 && nTmdb == 0,
           "Trakt (next+last) e Cinemeta para completar (tr=%d cm=%d tm=%d)", nTrakt, nCinemeta, nTmdb);
   { const AgItem *r = agenda_registro("tt10986410");
@@ -553,7 +553,7 @@ int main(void) {
   // 204 = o Trakt AFIRMA que nao ha proximo, e o Cinemeta nao pode inventar
   // um com a data dele.
   traktSemProximo = 1;
-  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16");
+  buscarSerie("tt10986410", "", "", 0, "", "2026-09-16", 0);
   { const AgItem *r = agenda_registro("tt10986410");
     CONFERE(r && r->dataProx[0] == 0, "204 do Trakt ganha do Cinemeta: [%s]", r ? r->dataProx : ""); }
   traktSemProximo = 0;
@@ -565,7 +565,7 @@ int main(void) {
     CONFERE(0, "desc_chave_tmdb() vazio depois de desc_tmdb_definir (ajuste TMDB desligado no teste?)");
   } else {
     nCinemeta = nTrakt = nTmdb = 0;
-    buscarSerie("tt10255564", "", "", 0, desc_chave_tmdb(), "2026-09-16");
+    buscarSerie("tt10255564", "", "", 0, desc_chave_tmdb(), "2026-09-16", 0);
     CONFERE(nTmdb == 2 && nCinemeta == 0 && nTrakt == 0,
             "com chave: so TMDB (find + tv), nenhum Cinemeta (tm=%d cm=%d tr=%d)", nTmdb, nCinemeta, nTrakt);
     { const AgItem *r = agenda_registro("tt10255564");

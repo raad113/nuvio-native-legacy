@@ -9,6 +9,7 @@ W int agenda_registro_em(const char *i, AgItem *d) { (void)i; (void)d; return 0;
 W int agenda_dias(const char *d) { (void)d; return AG_SEM_DATA; }
 W char *dados_ler(const char *n) { (void)n; return 0; }
 W int dados_gravar_leve(const char *n, const char *c) { (void)n; (void)c; return 1; }
+W char *dados_caminho(char *d, unsigned t, const char *n) { (void)d; (void)t; (void)n; return 0; }
 W int rede_pedir(const RedePedido *p, RedeResposta *r) { (void)p; r->erro = REDE_INDISPONIVEL; return 0; }
 W void rede_resposta_limpar(RedeResposta *r) { (void)r; }
 char *rede_baixar_st(const char *, int, const char *const *, int *) __attribute__((weak));

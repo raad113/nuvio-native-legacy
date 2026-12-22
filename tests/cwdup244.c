@@ -149,7 +149,9 @@ int   arte_reserva_registrar(const char *url, const char *imdb, int poster) {
 
 // --- O "TRAKT" FALSO ---------------------------------------------------------
 // /sync/playback: tres filmes pausados. O teste mexe no paused_at de tt2.
+static int traktMudo;
 int trakt_continuar(CatItem *s, int m) {
+  if (traktMudo) return 0;
   int i;
   if (m < 6 || !traktLigado) return 0;
   // 5 gravacoes do mesmo episodio pausado (chave de episodio) + a serie por chave pura
@@ -159,8 +161,9 @@ int trakt_continuar(CatItem *s, int m) {
   return 5;
 }
 int trakt_cw_concluiu(const char *id, long long ms) { (void)id; (void)ms; return 0; }
-__attribute__((weak)) int trakt_continuar_parcial(void) { return 0; }
-int   trakt_continuar_falhou(void)        { return 0; }
+static int traktMudo;
+int trakt_continuar_parcial(void) { return 0; }
+int   trakt_continuar_falhou(void)        { return traktMudo; }
 
 static long long agora = 1000000;
 static long long relogioTeste(void) { return agora; }
@@ -256,6 +259,16 @@ int main(void) {
   assert(quantos("tt500") == 0);
   agora += 10; ciclo();
   assert(quantos("tt500") == 0 && quantos("tt600") == 1);
+  // 6. O TRAKT CALADO (21/12/2026, Nocturne): a serie que so ele conhece FICA, a que a pessoa tirou
+  //    nao volta, e quando ele responde de novo tudo continua uma vez so.
+  assert(quantos("tt700") == 1);
+  traktMudo = 1; agora += 10; ciclo();
+  assert(quantos("tt700") == 1 && quantos("tt600") == 1 && quantos("tt500") == 0);
+  agora += 10; ciclo();
+  assert(quantos("tt700") == 1);
+  prog_marcar_removido("tt700"); cat_tirar_continuar("tt700"); agora += 10; ciclo();
+  assert(quantos("tt700") == 0);
+  traktMudo = 0;
   puts("cwdup244: tudo ok");
   return 0;
 }
