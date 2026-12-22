@@ -455,6 +455,22 @@ static void ajcHLancamento(int op) {
   ajc_icone("aj_calendar", 185, 290, 18, 0.6f);
   if (op != AJ_LANC_BP) ajcChaveCanto(k);
 }
+// Nuvio Clean Legacy: films made in Arabic in Arabic. The same page, its texts change with the switch.
+static void ajcHTitulosArabe(int op) {
+  static const char *const EN[3] = { "The Blue Elephant", "Drama  \xc2\xb7  2014", "A doctor returns to work" };
+  static const char *const AR[3] = { "الفيل الأزرق", "دراما  \xc2\xb7  2014", "طبيب يعود إلى عمله" };
+  static const int PX[3] = { 26, 14, 15 };
+  float k = ajcLig(op);
+  int i;
+  ajcHTela(60, 24, 520, 280, 1);
+  ajcHBloco(96, 56, 140, 210, 4, 1);
+  for (i = 0; i < 3; i++) {
+    float y = 84 + i * 48;
+    if (k < 0.99f) ajcTexto(EN[i], PX[i], !i, 262, y, (1 - k) * (i ? 0.75f : 1));
+    if (k > 0.01f) ajcTexto(AR[i], PX[i], !i, 262, y, k * (i ? 0.75f : 1));
+  }
+  ajcChaveCanto(k);
+}
 // Ocultar filmes assistidos: o cartaz marcado sai da descoberta e fecha o vao.
 static void ajcHOcultarVistos(int op) {
   float k = ajcLig(op), p = k * ajc_onda(3.0f);
@@ -896,6 +912,7 @@ static int ajcNovaHome(int sec, int op) {
     case AJ_NOTAS_HOME: ajcHNotas(op); return 1;
     case AJ_SELO_VISTO: ajcHSelo(op); return 1;
     case AJ_SELO_LANCAMENTO: case AJ_LANC_BP: ajcHLancamento(op); return 1;
+    case AJ_TITULOS_ARABE: ajcHTitulosArabe(op); return 1;
     case AJ_OCULTAR_FILMES_VISTOS: ajcHOcultarVistos(op); return 1;
     case AJ_ROTULOS: ajcHRotulos(op); return 1;
     case AJ_NOME_ADDON: case AJ_SUFIXO_TIPO: ajcHTituloFileira(op); return 1;

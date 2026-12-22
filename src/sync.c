@@ -1704,9 +1704,13 @@ void sync_passo(unsigned agoraMs) {
       temAddonsRem = 0;
     }
   } spQuadro("sync:addons-cedo");
-  if (PRONTO_LER(estruturaCedo)) {
+  // The lock is held by the settings upload for 110-120 ms (the owner's log, 3.1.1): never wait for it here,
+  // try again on the next frame. The finished cycle below applies the same bodies in any case.
+  // 1 = ours, 0 = another profile's session, -1 = busy
+  int estTrava = PRONTO_LER(estruturaCedo) ? nv_perfil_sessao_tentar(sessaoDoCiclo) : -1;
+  if (estTrava >= 0) {
     __atomic_store_n(&estruturaCedo, 0, __ATOMIC_RELAXED);
-    if (nv_perfil_sessao_travar(sessaoDoCiclo)) {
+    if (estTrava == 1) {
       if (perfilDoCicloAtual()) {
         if (aplicarEstruturaDaConta(0)) desc_remontar_fileiras();
         PRONTO_PUBLICAR(estruturaSessaoAplicada, sessaoDoCiclo);

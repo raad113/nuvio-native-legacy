@@ -1,3 +1,4 @@
+#include "arabe.h"
 #include "intro.h"
 #include "arteurl.h"
 #include "imdbnota.h"
@@ -1339,6 +1340,7 @@ static void *buscar(void *arg) {
             char t[120] = "", dt[16] = "", pp[200] = "";
             long tid;
             js_texto(p2, pf, serie ? "name" : "title", t, sizeof t);
+            arabe_titulo_tmdb(p2, pf, t, sizeof t);
             js_texto(p2, pf, serie ? "first_air_date" : "release_date",
                      dt, sizeof dt);
             if (js_texto(p2, pf, "poster_path", pp, sizeof pp) && pp[0] == '/') {
@@ -1510,6 +1512,7 @@ static void *buscar(void *arg) {
           ach[nc].t[0] = ach[nc].a[0] = ach[nc].d[0] = 0;
           ach[nc].po[0] = ach[nc].sin[0] = 0;
           js_texto(p, f, "title", ach[nc].t, sizeof ach[nc].t);
+          arabe_titulo_tmdb(p, f, ach[nc].t, sizeof ach[nc].t);
           js_texto(p, f, "release_date", ach[nc].d, sizeof ach[nc].d);
           if (strlen(ach[nc].d) >= 4) { memcpy(ach[nc].a, ach[nc].d, 4); ach[nc].a[4] = 0; }
           ach[nc].id = (long)js_num(p, f, "id", 0.0);

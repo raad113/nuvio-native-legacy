@@ -552,6 +552,7 @@ int  cat_completar_sinopse(int indice, const char *imdb, const char *sinopse,
 int  cat_completar_basico(int indice, const CatItem *item);
 // Texto localizado de `indice` (titulo, sinopse, logo, fundo), se ele ainda e
 // `imdb`. Campo vazio nao apaga; nada mais do item e tocado. 1 = mudou.
+int  cat_arabe_reaplicar(void);   // Nuvio Clean Legacy: writes the Arabic texts just learned (arabe.h)
 int  cat_aplicar_localizado(int indice, const char *imdb, const char *titulo,
                             const char *sinopse, const char *logo, const char *fundo);
 

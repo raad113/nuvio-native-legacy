@@ -1,3 +1,4 @@
+extern const char *arabe_lingua(const char *imdb, const char *tipo, const char *normal) __attribute__((weak));   // arabe.h
 #include "arteurl.h"
 #include "agenda.h"
 #include "dados.h"
@@ -1319,7 +1320,7 @@ static int tmdbBuscar(AgBusca *b, const char *imdb, long idT, const char *chave)
     if (idT <= 0) return 0;
   }
   snprintf(url, sizeof url, "https://api.themoviedb.org/3/tv/%ld?api_key=%s&language=%s",
-           idT, chave, desc_tmdb_idioma());
+           idT, chave, arabe_lingua ? arabe_lingua(imdb, "series", desc_tmdb_idioma()) : desc_tmdb_idioma());
   corpo = baixar(url, NULL, NULL);
   if (!corpo) return 0;
   ok = tmdbLer(b, corpo);

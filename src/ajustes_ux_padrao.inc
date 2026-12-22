@@ -363,3 +363,4 @@
   1, /* Nuvio Clean Legacy: editors' automatic log: Off (V_LIGA 1) */
   0, /* Nuvio Clean Legacy: release band on film posters: On (V_LIGA 0) */
   0, /* Nuvio Clean Legacy: release band on BetterPosters posters: under their tab */
+  0, /* Nuvio Clean Legacy: Arabic titles in Arabic: On (V_LIGA 0) */

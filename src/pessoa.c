@@ -1,3 +1,4 @@
+#include "arabe.h"
 #include "pessoa.h"
 #include "cleanstream.h"   // cleanstream_base: os premios pelo servidor de pulos
 #include <time.h>
@@ -431,6 +432,7 @@ static void buscarPedido(const Pedido *pedido) {
         // Filme tem "title"/"release_date"; serie tem "name"/"first_air_date".
         if (!js_texto(p, fim, "title", ach[k].t, sizeof ach[k].t))
           js_texto(p, fim, "name", ach[k].t, sizeof ach[k].t);
+        arabe_titulo_tmdb(p, fim, ach[k].t, sizeof ach[k].t);
         js_texto(p, fim, "character", ach[k].p, sizeof ach[k].p);
         if (!js_texto(p, fim, "release_date", data, sizeof data))
           js_texto(p, fim, "first_air_date", data, sizeof data);
@@ -492,6 +494,7 @@ static void buscarPedido(const Pedido *pedido) {
         memset(c, 0, sizeof *c);
         char data[16] = "", caminho[128] = "";
         if (!js_texto(p, fim, "title", c->t, sizeof c->t)) js_texto(p, fim, "name", c->t, sizeof c->t);
+        arabe_titulo_tmdb(p, fim, c->t, sizeof c->t);
         if (!js_texto(p, fim, "release_date", data, sizeof data)) js_texto(p, fim, "first_air_date", data, sizeof data);
         if (strlen(data) >= 4) { memcpy(c->y, data, 4); c->y[4] = 0; }
         if (js_texto(p, fim, "poster_path", caminho, sizeof caminho) && caminho[0] == '/')

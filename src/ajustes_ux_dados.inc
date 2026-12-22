@@ -243,6 +243,7 @@ static const char *uxSinonimos(int op) {
     case AJ_IA_TV: return "ia inteligencia artificial cenas beijo nudez sexo cobrir tela modo editor ai artificial intelligence scenes cover blur editor mode";
     case AJ_EDITOR_CHAVE: return "chave de editor editores marcar cenas editor key mark scenes";
     case AJ_LANC_BP: return "betterposters better posters faixa lancamento selo posicao release band position";
+    case AJ_TITULOS_ARABE: return "arabe arabic titles names story titulos idioma language عربي العربية";
     case AJ_SELO_LANCAMENTO: return "faixa lancamento digital cinemas data poster release band digital date in cinemas";
     case AJ_LOG_EDITOR: return "enviar registro sozinho automatico log editores send log automatically editors";
     case AJ_LEGENDA_MUDO: return "silenciar palavroes legenda mudo xingamento ingles arabe mute swear words subtitle profanity language";

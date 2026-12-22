@@ -1,3 +1,4 @@
+#include "arabe.h"
 #include "arteurl.h"
 #include "descoberta.h"
 #include "ordempadrao.h"
@@ -512,6 +513,7 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
   char url[400], *corpo;
   const char *chave;
   long idTmdb = 0;
+  const char *ling;   // "ar" for a title made in Arabic (arabe.h)
   char logoAntes[512];
   logoAntes[0] = 0;
   if (d->logo[0]) snprintf(logoAntes, sizeof logoAntes, "%s", d->logo);
@@ -520,6 +522,8 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
   // titulo novo e em item raso — saia daqui antes de pedir o TMDB, deixando a
   // sinopse em ingles num app em outro idioma.
   chave = desc_chave_tmdb();            // "" com a integracao desligada
+  if (chave[0]) arabe_resolver(imdbSerie, serie ? "series" : "movie");
+  ling = arabe_lingua(imdbSerie, serie ? "series" : "movie", desc_tmdb_idioma());
   if (!chave[0]) {
     printf("[desc] elenco %s: sem chave do TMDB (integracao %s)\n", imdbSerie,
            ajustes_tmdb_ligado() ? "ligada, chave vazia" : "desligada");
@@ -570,10 +574,10 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
       // include_image_language aceita a lista; "%.2s" de "pt-BR" da "pt".
       snprintf(incImg, sizeof incImg,
                "&append_to_response=images%s&include_image_language=%.2s,null,en",
-               serie ? "" : ",keywords", desc_tmdb_idioma());
+               serie ? "" : ",keywords", ling);
     else if (!serie) snprintf(incImg, sizeof incImg, "&append_to_response=keywords");
     snprintf(url, sizeof url, "%s/%s/%ld?api_key=%s&language=%s%s",
-             TMDB, serie ? "tv" : "movie", idTmdb, chave, desc_tmdb_idioma(),
+             TMDB, serie ? "tv" : "movie", idTmdb, chave, ling,
              incImg);
     corpo = rede_baixar(url, 20);
     if (corpo) {
@@ -621,7 +625,7 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
         const char *imObj = im ? strchr(im, '{') : NULL;
         const char *imFim = imObj ? js_fim(imObj) : NULL;
         char base[3] = "", esc[160] = "", escIso[8] = "";
-        snprintf(base, sizeof base, "%.2s", desc_tmdb_idioma());
+        snprintf(base, sizeof base, "%.2s", ling);
         if (imObj && imFim) {
           size_t tam = (size_t)(imFim - imObj) + 1;
           char *imCopia = (char *)malloc(tam + 1);
@@ -673,7 +677,7 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
     // language= tambem aqui: o nome do PERSONAGEM (`character`) vem localizado
     // quando o TMDB tem (o mesmo pedido, so um parametro a mais).
     snprintf(url, sizeof url, "%s/%s/%ld/credits?api_key=%s&language=%s",
-             TMDB, serie ? "tv" : "movie", idTmdb, chave, desc_tmdb_idioma());
+             TMDB, serie ? "tv" : "movie", idTmdb, chave, ling);
     corpo = rede_baixar(url, 20);
     int casados = corpo ? tmdbElenco(corpo, d, (manter & DESC_MANTER_ELENCO) != 0) : 0;
     // Anthologies can have cast only in the credits aggregated across episodes.
@@ -681,14 +685,14 @@ static void fotosDoElenco(CatItem *d, const char *imdbSerie, int serie, int mant
       free(corpo);
       endpoint = "aggregate_credits";
       snprintf(url, sizeof url, "%s/tv/%ld/aggregate_credits?api_key=%s&language=%s",
-               TMDB, idTmdb, chave, desc_tmdb_idioma());
+               TMDB, idTmdb, chave, ling);
       corpo = rede_baixar(url, 20);
       if (corpo) casados = tmdbElenco(corpo, d, (manter & DESC_MANTER_ELENCO) != 0);
     }
     // NUVIO CLEAN LEGACY: serie nao tem diretor (cada episodio tem o seu); quem criou a serie vem
     // na frente do elenco (dono, 19/12/2026: "couldn't get the director" numa serie)
     if (serie) {
-      char uC[400]; snprintf(uC, sizeof uC, "%s/tv/%ld?api_key=%s&language=%s", TMDB, idTmdb, chave, desc_tmdb_idioma());
+      char uC[400]; snprintf(uC, sizeof uC, "%s/tv/%ld?api_key=%s&language=%s", TMDB, idTmdb, chave, ling);
       char *cC = rede_baixar(uC, 20);
       if (cC) { elencoNaFrente(d, cC, "created_by", NULL, i18n("Criador")); free(cC); }
     }
@@ -7646,7 +7650,9 @@ int desc_tmdb_notas_temporada_ex(const char *json, CatEp *eps, int n,
           // nome que ja estava fica.
           if ((textos & DESC_EPT_NOME) &&
               js_texto(p, f, "name", nome, sizeof nome) && nome[0] &&
-              !desc_nome_episodio_generico(nome, num) &&
+              // "Episode 3" may become the Arabic "episode 3", never a real name
+              (!desc_nome_episodio_generico(nome, num) ||
+               ((unsigned char)nome[0] >= 0xD8 && (unsigned char)nome[0] <= 0xDB && desc_nome_episodio_generico(eps[i].nome, num))) &&
               strcmp(nome, eps[i].nome) && (!soVazio || !eps[i].nome[0])) {
             snprintf(eps[i].nome, sizeof eps[i].nome, "%s", nome);
             mudou = 1;
@@ -9178,8 +9184,9 @@ static void *buscarEps(void *u) {
             // Sinopse sempre (#150). O NOME so num idioma que nao e o ingles
             // (#176): em ingles o do Cinemeta ja e o do TMDB. Com o texto do
             // addon na lista, o TMDB so preenche o que ficou vazio.
-            int textosEp = ajustes_tmdb_basico() ? DESC_EPT_SINOPSE | (idiomaNaoIngles() ? DESC_EPT_NOME : 0) |
-                           (epsDoAddon ? DESC_EPT_SO_VAZIO : 0) : 0;
+            int epArabe = !strcmp(arabe_lingua(serie, "series", ""), "ar");   // made in Arabic: names and stories in Arabic
+            int textosEp = ajustes_tmdb_basico() || epArabe ? DESC_EPT_SINOPSE | (idiomaNaoIngles() || epArabe ? DESC_EPT_NOME : 0) |
+                           (epsDoAddon && !epArabe ? DESC_EPT_SO_VAZIO : 0) : 0;
             for (i2 = 0; i2 < neps; i2++) {
               const CatEp *e0 = cat_episodio(alvoItem, i2);
               if (e0) tmp[i2] = *e0; else memset(&tmp[i2], 0, sizeof tmp[i2]);
@@ -9193,7 +9200,7 @@ static void *buscarEps(void *u) {
                 char *c4;
                 snprintf(u3, sizeof u3,
                          "%s/tv/%ld/season/%d?api_key=%s&language=%s",
-                         TMDB, tmdbId, s, chave2, desc_tmdb_idioma());
+                         TMDB, tmdbId, s, chave2, arabe_lingua(serie, "series", desc_tmdb_idioma()));
                 c4 = rede_baixar(u3, 15);
                 if (c4) {
                   preenchidas += desc_tmdb_notas_temporada_ex(c4, tmp, neps, s, textosEp);
@@ -9314,6 +9321,7 @@ static int deMetaTmdb(const char *p, const char *f, const char *tipoPadrao,
   if (id <= 0) return 0;
   if (!js_texto(p, f, "title", d->titulo, sizeof d->titulo) &&
       !js_texto(p, f, "name", d->titulo, sizeof d->titulo)) return 0;
+  arabe_titulo_tmdb(p, f, d->titulo, sizeof d->titulo);
   if (!js_texto(p, f, "poster_path", v, sizeof v) || v[0] != '/') return 0;
   snprintf(d->poster, sizeof d->poster, "https://image.tmdb.org/t/p/w342%s", v);
   if (js_texto(p, f, "backdrop_path", v, sizeof v) && v[0] == '/')
@@ -9846,7 +9854,7 @@ static void *fioVerTudo(void *u) {
         for(int j=0;j<vtN;j++)
           if(lote[i].imdb[0]&&!strcmp(vtItens[j].imdb,lote[i].imdb)
              &&!strcmp(vtItens[j].tipo,lote[i].tipo)){dup=1;break;}
-        if(!dup){vtItens[vtN++]=lote[i];added++;}
+        if(!dup){vtItens[vtN++]=lote[i];arabe_pedir_lote(&vtItens[vtN-1],1);added++;}
       }
       vtErro=!ok;
       if(ok){if(semMais||!added||vtN>=colecaoTeto(fonte.catId))vtFim=1;else vtPagina=skip+1;}
@@ -9889,7 +9897,7 @@ static void *fioVerTudo(void *u) {
       pthread_mutex_lock(&vtTrava);
       int duplicate=0;
       for(int i=0;i<vtN;i++)if(it.imdb[0]&&!strcmp(vtItens[i].imdb,it.imdb)&&!strcmp(vtItens[i].tipo,it.tipo)){duplicate=1;break;}
-      if(generation==vtGeracao&&descSessaoAtual()&&vtN<cap&&!duplicate){vtItens[vtN++]=it;added++;}
+      if(generation==vtGeracao&&descSessaoAtual()&&vtN<cap&&!duplicate){vtItens[vtN++]=it;arabe_pedir_lote(&vtItens[vtN-1],1);added++;}
       pthread_mutex_unlock(&vtTrava);
     }
   }
@@ -9998,7 +10006,7 @@ int desc_vertudo_item(int i, CatItem *dst) {
   int ok = 0;
   pthread_mutex_lock(&vtTrava);
   int n = vtProjetar();
-  if (dst && i >= 0 && i < n) { memcpy(dst, &vtItens[vtVisiveis[i]], sizeof *dst); ok = 1; }
+  if (dst && i >= 0 && i < n) { memcpy(dst, &vtItens[vtVisiveis[i]], sizeof *dst); ok = 1; arabe_aplicar(dst); }
   pthread_mutex_unlock(&vtTrava);
   return ok;
 }
@@ -10006,7 +10014,7 @@ int desc_vertudo_item(int i, CatItem *dst) {
 int desc_vertudo_item_bruto(int i, CatItem *dst) {
   int ok = 0;
   pthread_mutex_lock(&vtTrava);
-  if (dst && i >= 0 && i < vtN) { memcpy(dst, &vtItens[i], sizeof *dst); ok = 1; }
+  if (dst && i >= 0 && i < vtN) { memcpy(dst, &vtItens[i], sizeof *dst); ok = 1; arabe_aplicar(dst); }
   pthread_mutex_unlock(&vtTrava);
   return ok;
 }

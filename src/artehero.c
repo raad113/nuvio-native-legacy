@@ -784,10 +784,12 @@ void artehero_logo_sessao_iniciar(const CatItem *item) {
   }
 }
 
+extern int arabe_logo(const CatItem *c) __attribute__((weak));   // Nuvio Clean Legacy (arabe.h): 1 = no Arabic logo, write the name
 static const char *logoAutomatico(const CatItem *item) {
   if (!item) return NULL;
   const char *url = artehero_url_logo(item->logo);
   if (url && url[0] && !falhou(url)) return url;
+  if (arabe_logo && arabe_logo(item)) return NULL;
   return tmdbReserva(item, 1);
 }
 
@@ -795,6 +797,7 @@ const char *artehero_logo_sessao(const CatItem *item) {
   const char *url;
   if ((url = artehero_logo_escolhido(item)) != NULL) return url;
   if (!item) return NULL;
+  { int ar = arabe_logo ? arabe_logo(item) : 0; if (ar) return ar == 2 ? artehero_url_logo(item->logo) : NULL; }
   if (logo_sessao_mesma(item)) {
     if (logoSessao.url[0] && !falhou(logoSessao.url)) return logoSessao.url;
     logoSessao.url[0] = 0;
@@ -811,6 +814,7 @@ const char *artehero_logo_sessao_observar(const CatItem *item) {
   { const char *e = artehero_logo_escolhido(item); if (e) return e; }
   if (!item || !item->imdb[0])
     return item && item->logo[0] ? artehero_url_logo(item->logo) : NULL;
+  { int ar = arabe_logo ? arabe_logo(item) : 0; if (ar) return ar == 2 ? artehero_url_logo(item->logo) : NULL; }
   if (!logo_sessao_mesma(item)) {
     memset(&logoSessao, 0, sizeof logoSessao);
     logoSessao.ativo = 1;

@@ -22,6 +22,11 @@ __attribute__((weak)) int arte_reserva_registrar(const char *url, const char *im
 #include "perfis.h"
 #include "perfisessao.h"
 #include <pthread.h>
+// NUVIO CLEAN LEGACY: titles made in Arabic (arabe.h). Weak: the catalogue's tests link without it.
+extern int  arabe_aplicar(CatItem *c) __attribute__((weak));
+extern void arabe_pedir_lote(const CatItem *v, int n) __attribute__((weak));
+static int arabeItem(CatItem *c) { return arabe_aplicar ? arabe_aplicar(c) : 0; }
+static void arabeLote(CatItem *v, int q) { if (arabe_pedir_lote) arabe_pedir_lote(v, q); if (arabe_aplicar) for (int i = 0; i < q; i++) arabe_aplicar(&v[i]); }
 #include <stdio.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -2280,6 +2285,7 @@ void cat_atualizar_item(int i, const CatItem *item) {
       !strcmp(itens[i].imdb, copia.imdb) &&
       (!tipo_certo(itens[i].tipo) || !strcmp(tipo_base(itens[i].tipo), tipo_base(copia.tipo)))) {
     if (itens[i].posCreditos) copia.posCreditos = 1;   // marca de outro fio sobrevive
+    arabeItem(&copia);
     itens[i] = copia;   // an uncertain stored type may be resolved to movie/series
     mudou();
   }
@@ -2301,6 +2307,7 @@ void cat_atualizar_item_sem_abas(int i, const CatItem *item) {
     // A marca da cena chega por cat_marcar_pos_creditos noutro fio; uma copia
     // tirada antes dela nao pode apaga-la.
     if (itens[i].posCreditos) copia.posCreditos = 1;
+    arabeItem(&copia);
     itens[i] = copia;
     mudou();
   }
@@ -2334,6 +2341,7 @@ int cat_completar_sinopse(int i, const char *imdb, const char *sinopse,
     snprintf(itens[i].sinopse, sizeof itens[i].sinopse, "%s", sinopse);
     if (!itens[i].titulo[0] && titulo && titulo[0])
       snprintf(itens[i].titulo, sizeof itens[i].titulo, "%s", titulo);
+    arabeItem(&itens[i]);
     mudou();
     ok = 1;
   }
@@ -2359,10 +2367,19 @@ int cat_completar_basico(int i, const CatItem *c) {
       itens[i].nElenco = c->nElenco;
       memcpy(itens[i].elenco, c->elenco, sizeof itens[i].elenco); ok = 1;
     }
-    if (ok) mudou();
+    if (ok) { arabeItem(&itens[i]); mudou(); }
   }
   pthread_mutex_unlock(&pubTrava);
   return ok;
+}
+
+int cat_arabe_reaplicar(void) {
+  int k = 0;
+  catTravar();
+  for (int i = 0; itens && i < n; i++) k += arabeItem(&itens[i]);
+  if (k) mudou();
+  pthread_mutex_unlock(&pubTrava);
+  return k;
 }
 
 // Escrita PARCIAL do texto localizado (fioLocalizar): titulo, sinopse, logo e
@@ -2390,7 +2407,7 @@ int cat_aplicar_localizado(int i, const char *imdb, const char *titulo,
       snprintf(c->backdropCatalogo, sizeof c->backdropCatalogo, "%s", fundo);
       ok = 1;
     }
-    if (ok) mudou();
+    if (ok) { arabeItem(c); mudou(); }
   }
   pthread_mutex_unlock(&pubTrava);
   return ok;
@@ -2424,6 +2441,7 @@ int cat_acrescentar_lote(const CatItem *v, int qtd, int *saidaIdx) {
   if (!novo) { pthread_mutex_unlock(&pubTrava); return 0; }
   memcpy(novo, itens, sizeof(CatItem) * (size_t)n);
   memcpy(&novo[n], v, sizeof(CatItem) * (size_t)qtd);
+  arabeLote(&novo[n], qtd);
   { int k; for (k = 0; k < qtd; k++) {
       if (v[k].poster[0])   arte_reserva_registrar(v[k].poster,   v[k].imdb, 1);
       if (v[k].backdrop[0]) arte_reserva_registrar(v[k].backdrop, v[k].imdb, 0); } }
@@ -2482,6 +2500,7 @@ int cat_mesclar_listas(const CatItem *v, int qtd) {
     if (achou) { marcados++; continue; }
     if (m >= CAT_MAX) continue;
     novo[m] = v[k];
+    arabeLote(&novo[m], 1);
     if (v[k].poster[0])   arte_reserva_registrar(v[k].poster,   v[k].imdb, 1);
     if (v[k].backdrop[0]) arte_reserva_registrar(v[k].backdrop, v[k].imdb, 0);
     m++; novos++;
@@ -2513,6 +2532,7 @@ int cat_acrescentar(const CatItem *item) {
   if (!novo) { pthread_mutex_unlock(&pubTrava); return -1; }
   memcpy(novo, itens, sizeof(CatItem) * (size_t)n);
   memcpy(&novo[n], item, sizeof(CatItem));
+  arabeLote(&novo[n], 1);
   aposentar(itens);
   __atomic_store_n(&itens, novo, __ATOMIC_RELEASE);
   nAlocado = novoN;
@@ -2622,7 +2642,7 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
     int novoN = qtd > CAT_MAX ? CAT_MAX : qtd;
     CatItem *novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1));
     if (!novo) return;
-    if (novoN > 0) memcpy(novo, lista, sizeof(CatItem) * (size_t)novoN);
+    if (novoN > 0) { memcpy(novo, lista, sizeof(CatItem) * (size_t)novoN); arabeLote(novo, novoN); }
     // Historico de ORDEM por fileira (tendencia.h), ANTES da troca e sobre os
     // parametros — le e grava arquivo, e depois da troca `novo` pode ser
     // liberado por uma publicacao seguinte.
@@ -2738,7 +2758,7 @@ void cat_trocar_continuar(const CatItem *lista, int qtd) {
   novo = malloc(sizeof(CatItem) * (size_t)(novoN > 0 ? novoN : 1));
   if (!novo) { pthread_mutex_unlock(&pubTrava); free(regs); return; }
   if (cwIni) memcpy(novo, itens, sizeof(CatItem) * (size_t)cwIni);
-  if (qtd) memcpy(novo + cwIni, lista, sizeof(CatItem) * (size_t)qtd);
+  if (qtd) { memcpy(novo + cwIni, lista, sizeof(CatItem) * (size_t)qtd); arabeLote(novo + cwIni, qtd); }
   if (n - cwIni - cwN > 0)
     memcpy(novo + cwIni + qtd, itens + cwIni + cwN,
            sizeof(CatItem) * (size_t)(n - cwIni - cwN));

@@ -736,6 +736,7 @@ typedef enum {
   AJ_LOG_EDITOR,   // Nuvio Clean Legacy: editors' TVs send their log by themselves (after a film, going to the background, the start-up watchdog). Device-local, append-only; off.
   AJ_SELO_LANCAMENTO, // Nuvio Clean Legacy: the release band on film posters ("Digital · Jan 15" / "In cinemas"). Device-local, append-only; on.
   AJ_LANC_BP,      // Nuvio Clean Legacy: where it goes on BetterPosters posters (0 under their tab, 1 band at the bottom, 2 above the genre). Device-local, append-only.
+  AJ_TITULOS_ARABE, // Nuvio Clean Legacy: films and shows made in Arabic shown in Arabic (arabe.h). Device-local, append-only; on.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1890,6 +1891,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Enviar registro sozinho (editores)", V_LIGA, 2), // local: logEditorLocal; so com a chave de editor
   ESC("Selos nos pôsteres", V_LIGA, 2),                 // local: seloLancamentoLocal (a faixa de lancamento)
   ESC("Selos no BetterPosters", V_LANC_BP, 3),          // local: lancamentoBpLocal
+  ESC("Títulos árabes em árabe", V_LIGA, 2),            // local: titulosArabeLocal
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2235,6 +2237,7 @@ static const char *CHAVE[] = {
   "logEditorLocal",
   "seloLancamentoLocal",
   "lancamentoBpLocal",
+  "titulosArabeLocal",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3681,6 +3684,7 @@ int ajustes_ia_tv(void) { return valor[AJ_IA_TV] == 0 || valor[AJ_IA_TV] == 2; }
 int ajustes_ia_editor(void) { return valor[AJ_IA_TV] == 2; }
 int ajustes_log_editor(void) { return lig(AJ_LOG_EDITOR) && cleanstream_editor(); }
 int ajustes_selo_lancamento(void) { return lig(AJ_SELO_LANCAMENTO); }
+int ajustes_titulos_arabe(void) { return lig(AJ_TITULOS_ARABE); }
 int ajustes_lancamento_bp(void) { int v = valor[AJ_LANC_BP]; return v < 0 || v > 2 ? 0 : v; }
 void ajustes_ia_tv_desligar(void) { if (ajustes_ia_tv()) { valor[AJ_IA_TV] = 1; gravar(); } }
 int ajustes_som_abertura(void) { int v = valor[AJ_SOM_ABERTURA]; return v < 0 || v > 2 ? 0 : v; }
@@ -6259,7 +6263,7 @@ static int somenteDesteAparelho(int op) {
     case AJ_SUAVIZAR_DEGRADES: /* panel banding and grain preference, only this TV */
     case AJ_VIDRO_QUALIDADE: /* o custo do desfoque e da GPU desta TV */
     case AJ_SELO_VISTO:     /* o web nao tem a escolha */
-    case AJ_SELO_LANCAMENTO: case AJ_LANC_BP:
+    case AJ_SELO_LANCAMENTO: case AJ_LANC_BP: case AJ_TITULOS_ARABE:
     case AJ_OCULTAR_FILMES_VISTOS: /* por perfil desta TV; fora do blob da conta */
     case AJ_BIB_HOME:       /* #507: idem */
     case AJ_REACAO_CREDITOS: /* o web nao tem a pergunta */
@@ -8009,6 +8013,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_DESCOBRIR: return "Onde fica a tela Descobrir: junto da Busca, como item próprio na barra lateral, ou em lugar nenhum.";
     case AJ_BIB_HOME: return "Mostra na Tela inicial uma fileira com os títulos salvos na Biblioteca, logo abaixo de Continuar assistindo. Ligada de fábrica.";
     case AJ_SELO_VISTO: return "Marca no pôster dos títulos que você já assistiu: um ícone de check ou a palavra Assistido.";
+    case AJ_TITULOS_ARABE: return "Filmes e séries feitos em árabe mostram o nome, a história, os gêneros e os episódios em árabe, mesmo com o app em outro idioma. Os outros títulos não mudam. Usa o TMDB: o que ele não tem em árabe fica como está.";
     case AJ_LANC_BP: return "Os pôsteres do BetterPosters e do ElCinema já têm um selo no alto (#1 hoje, indicado ao Oscar, no cinema). A faixa de lançamento vai para outro lugar neles: embaixo do selo deles, numa faixa na base ou acima do gênero. O exemplo mostra cada um.";
     case AJ_SELO_LANCAMENTO: return "Uma faixa roxa no alto do pôster dos filmes que ainda não saíram em digital, com a data (Digital · 15 jan). Só aparece quando a data já foi anunciada, e some quando o filme sai.";
     case AJ_OCULTAR_FILMES_VISTOS: return "Oculta filmes já assistidos nas fileiras de descoberta. Busca e Biblioteca continuam mostrando todos. Vale para este perfil neste aparelho.";
@@ -9809,7 +9814,7 @@ static int definirValorDireto(int op, int novo) {
 #endif
   }
   if (op == AJ_ICONE_APP) iconeapp_aplicar_plataforma();
-  if (op == AJ_CW_FONTE || op == AJ_SALVOS_DEST || op == AJ_SOCIAL) desc_repetir();
+  if (op == AJ_CW_FONTE || op == AJ_SALVOS_DEST || op == AJ_SOCIAL || op == AJ_TITULOS_ARABE) desc_repetir();
   // A fonte decide so esta fileira: refaz-la, alem do ciclo completo (#244).
   if (op == AJ_CW_FONTE || op == AJ_CW_PROXIMO) desc_refazer_continuar();
   if (op == AJ_CW_ORDEM || op == AJ_CW_NAO_EXIBIDOS || op == AJ_CW_CONCLUIDO || op == AJ_CW_MINIMO || op == AJ_CW_RETIDO_TAMBEM)
@@ -10979,7 +10984,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_BAIXAR_REGISTRO:
 #endif
       return AJPV_ABOUT;
-    case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TMDB_ARTE:
+    case AJ_TMDB_LIGADO: case AJ_TMDB_IDIOMA: case AJ_TITULOS_ARABE: case AJ_TMDB_ARTE:
     case AJ_TMDB_BASICO: case AJ_TMDB_FICHA: case AJ_TMDB_DATAS:
     case AJ_TMDB_ELENCO: case AJ_TMDB_PROD: case AJ_TMDB_REDES:
     case AJ_TMDB_EPS: case AJ_TMDB_TRAILERS: case AJ_TMDB_MAIS:

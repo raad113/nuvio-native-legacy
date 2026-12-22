@@ -1,3 +1,4 @@
+#include "arabe.h"
 #include "imdbnota.h"
 // Tela de detalhe do titulo, no layout do APP WEB (sessao LOGADA).
 //
@@ -1384,6 +1385,7 @@ static int  arteFixaPoster;
 static GfxRect morphLogo;   // o logo do hero no ultimo quadro (player_morph_de)
 static const char *logoDe(int i) {
   const CatItem *c = cat_item(i);
+  if (i == idx && arabe_logo(c)) logoFixo[0] = 0;   // known only after the page opened: the Arabic one, or the name
   if (i == idx && logoFixo[0] && !tex_falhou(logoFixo)) return logoFixo;
   if (i == idx) logoFixo[0] = 0;
   if (i == idx) {

@@ -163,6 +163,7 @@ int ajustes_relato_diferentes(char *dst, size_t n);
 int ajustes_ia_tv(void);          // Nuvio Clean Legacy: AI on this TV runs (On or Editor mode; Android only; off by default)
 int ajustes_ia_editor(void);
 int ajustes_log_editor(void);
+int ajustes_titulos_arabe(void);     // Nuvio Clean Legacy: Arabic films and shows in Arabic (on by default)
 int ajustes_selo_lancamento(void);
 int ajustes_lancamento_bp(void);     // where on BetterPosters posters: 0 under their tab, 1 bottom band, 2 above the genre   // Nuvio Clean Legacy: the release band on film posters (on by default)     // Nuvio Clean Legacy: editors' automatic log (on and an editor key set)      // Nuvio Clean Legacy: Editor mode: the AI runs, nothing is covered or skipped
 void ajustes_ia_tv_desligar(void); // after the AI closed the app (safety flag)

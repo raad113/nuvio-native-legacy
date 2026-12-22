@@ -95,7 +95,7 @@ static const Item TELA[] = {
       OPC(AJ_LEG2_NEGRITO), OPC(AJ_LEG2_ATRASO), OPC(AJ_LEG2_RESTAURAR), OPC(AJ_LEG2_POS),
       OPC(AJ_LEG_CONTORNO_COR),
     MAIS(),
-    ROT("Idiomas"), OPC(AJ_TMDB_IDIOMA),
+    ROT("Idiomas"), OPC(AJ_TMDB_IDIOMA), OPC(AJ_TITULOS_ARABE),
 
   // Tudo o que decide DE ONDE vem o video: os addons, os debrid e os servidores.
   // A escolha da fonte foi para Reproducao (mockup v3, tela 02).
