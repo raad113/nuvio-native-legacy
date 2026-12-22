@@ -1563,7 +1563,21 @@ static int aSeguirAdiante(const CatItem *item, int t, int e, long long ms) {
          item->retomadoMs > 0 && item->retomadoMs >= ms && e > 0 &&
          (item->temporada > t || (item->temporada == t && item->episodio > e));
 }
-static void espalharEm(CatItem *v, int m) {
+// NUVIO CLEAN LEGACY: UMA CHAVE CURTA POR ITEM (o id ate o primeiro ':'). Ids que mesmoTitulo aceita tem
+// sempre a mesma chave, entao chave diferente dispensa ler o CatItem (grande, um erro de cache cada). Com
+// milhares de itens e centenas de registros isto segurava a trava 35 ms na TV (log da 3.0.97).
+static unsigned chaveBase(const char *id) {
+  unsigned h = 2166136261u;
+  for (; *id && *id != ':'; id++) h = (h ^ (unsigned char)*id) * 16777619u;
+  return h;
+}
+static unsigned *chavesDe(const CatItem *v, int m) {
+  unsigned *c = malloc(sizeof *c * (size_t)(m > 0 ? m : 1));
+  int i;
+  for (i = 0; c && i < m; i++) c[i] = chaveBase(v[i].imdb);
+  return c;   // NULL (sem memoria): quem chama compara tudo, como antes
+}
+static void espalharEm(CatItem *v, int m, const unsigned *ch) {
   int i, j, k, nf = 0, *fontes;
   for (i = 0; i < m; i++) if (v[i].progresso > 0 && v[i].imdb[0]) nf++;
   if (!nf || !(fontes = malloc(sizeof(int) * (size_t)nf))) return;
@@ -1575,6 +1589,7 @@ static void espalharEm(CatItem *v, int m) {
     if (!v[j].imdb[0]) continue;
     for (k = 0; k < nf; k++) {
       i = fontes[k];
+      if (ch && ch[i] != ch[j]) continue;
       if (!mesmaCopiaEm(v, i, j)) continue;
       if (aSeguirAdiante(&v[j], v[i].temporada, v[i].episodio, v[i].retomadoMs)) continue;
       if (v[j].progresso > 0 && v[i].retomadoMs <= v[j].retomadoMs) continue;
@@ -1605,21 +1620,24 @@ static ProgRegistro *lerProgresso(int *k) {
 // fileira e o "Retomar" querem mostrar.
 static int aplicarProgressoEm(CatItem *v, int m, const ProgRegistro *regs, int k) {
   char *tocado;
+  unsigned *ch;
   int i, aplicados = 0;
   if (!v || m < 1) return 0;
-  if (k < 1 || !regs) { espalharEm(v, m); return 0; }
+  ch = chavesDe(v, m);
+  if (k < 1 || !regs) { espalharEm(v, m, ch); free(ch); return 0; }
   tocado = calloc((size_t)m, 1);
-  if (!tocado) return 0;
+  if (!tocado) { free(ch); return 0; }
   for (i = 0; i < k; i++) {
     int j, maisNova = 0;
+    unsigned cr = chaveBase(regs[i].contentId);
     // O instante decide pela OBRA, nao por copia: se alguma copia (o card do
     // Trakt) e mais nova que este registro, nenhuma copia recebe o registro —
     // espalharEm, no fim, da a todas o estado da mais nova.
     for (j = 0; j < m; j++)
-      if (v[j].imdb[0] && mesmoTitulo(v[j].imdb, regs[i].contentId) &&
+      if ((!ch || ch[j] == cr) && v[j].imdb[0] && mesmoTitulo(v[j].imdb, regs[i].contentId) &&
           v[j].retomadoMs > 0 && v[j].retomadoMs > regs[i].lastWatchedMs) maisNova = 1;
     for (j = 0; j < m; j++) {
-      if (tocado[j] || !v[j].imdb[0] || !mesmoTitulo(v[j].imdb, regs[i].contentId)) continue;
+      if ((ch && ch[j] != cr) || tocado[j] || !v[j].imdb[0] || !mesmoTitulo(v[j].imdb, regs[i].contentId)) continue;
       if (maisNova || aSeguirAdiante(&v[j], regs[i].temporada, regs[i].episodio,
                                    regs[i].lastWatchedMs)) { tocado[j] = 1; continue; }
       // O ITEM QUE JA E MAIS NOVO QUE O DISCO NAO VOLTA NO TEMPO. O item do
@@ -1638,7 +1656,8 @@ static int aplicarProgressoEm(CatItem *v, int m, const ProgRegistro *regs, int k
     }
   }
   free(tocado);
-  espalharEm(v, m);
+  espalharEm(v, m, ch);
+  free(ch);
   return aplicados;
 }
 

@@ -68,6 +68,8 @@ uint64_t perfis_sessao_geracao(void);
 void perfis_invalidar_sessao(void);
 int perfis_sessao_atual(uint64_t geracao);
 int perfis_sessao_travar(uint64_t geracao);
+int perfis_sessao_travar_em(uint64_t geracao, const char *quem);   // the same, named in the log when it is held long
+int perfis_sessao_tentar(uint64_t geracao);   // never waits: 1 locked, 0 another session, -1 busy
 void perfis_sessao_destravar(void);
 // Called on the UI thread before changing the active identity. Playback can
 // finish and save progress under the profile that is leaving.

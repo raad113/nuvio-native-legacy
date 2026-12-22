@@ -617,7 +617,7 @@ typedef enum {
   AJ_DICASCONTROLE, // append-only action; preserves all stored option indices
   // Destaque: genero sob o logo (local). No fim: valor[]/CHAVE[] posicionais.
   AJ_HERO_GENERO,
-  // #205: nome do add-on na tela Cinema da abertura. 1 = Desligado de fabrica. LOCAL, append-only.
+  // #205: nome do add-on na tela Cinema da abertura. 0 = Ligado de fabrica (o dono, 22/12/2026). LOCAL, append-only.
   AJ_ABERTURA_ADDON,
   // Destaque: sinopse, nota do IMDb, ano e duracao, cada um no seu ajuste
   // (home.c, desenhaCopiaHero). LOCAIS, ligados de fabrica = o visual de
@@ -2150,7 +2150,8 @@ static const char *CHAVE[] = {
   "estatLadoLocal",
   "-dicasControle",
   "heroGeneroLocal",
-  "aberturaAddonLocal",
+  // NUVIO CLEAN LEGACY: chave nova, para o padrao Ligado valer tambem em quem ja tinha o Desligado de fabrica gravado
+  "aberturaAddon2Local",
   "heroSinopseLocal", "heroNotasLocal", "heroAnoLocal", "heroDuracaoLocal",
   // O endereço mora em curadoria.txt (dados), por aparelho — como o do
   // servidor P2P. O "-" é porque nunca vai para a conta.
@@ -8212,7 +8213,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_DV7: return "Converte MKV Dolby Vision perfil 7 para 8.1. Mantém o vídeo base e os metadados dinâmicos; descarta a camada de melhoria, incluindo FEL. Vale para o próximo vídeo.";
     case AJ_CW_RETIDO_TAMBEM: return "Quando o título está na ilha ou em Retomar agora, mostra também na fileira Continuar assistindo.";
     case AJ_EP_TAMANHO: return "Pequeno, Médio (padrão) ou Grande. Só vale no layout Moderno, na página de séries. Vale só nesta TV.";
-    case AJ_ABERTURA_ADDON: return "Desligado (padrão): a tela Cinema mostra só a arte, o logo e a barra. Ligado: o nome do add-on aparece sob a barra. Vale só nesta TV.";
+    case AJ_ABERTURA_ADDON: return "Ligado (padrão): enquanto o filme abre, aparece de onde ele vem: o add-on, a qualidade e o tamanho. Desligado: só a arte, o logo e a barra. Vale só nesta TV.";
     case AJ_TELA_ABERTURA: return "Cinema (padrão): a arte e o logo do título ficam na tela até o vídeo entrar. Detalhada: a fonte, o add-on e cada passo da abertura. Na Cinema, Para cima ou Para baixo mostra os detalhes. Vale só nesta TV.";
     case AJ_TITULO_FIL: return "Como o título de cada fileira da Home aparece. Clássico (padrão): só o texto. Ilha: numa pílula de vidro. Editorial: com uma linha de categoria acima. Acento: com um ponto de destaque. Vale só nesta TV.";
     case AJ_FUNDO_DIN: return "O fundo do layout Dinâmica. Cinza (padrão): o cinza escuro da Apple TV, sempre o mesmo. Cor: uma cor sua, fixa. Imersivo: acompanha a arte do título, em tons suaves e com troca lenta. Vale só nesta TV. Cinza escuro: degradê grafite quase preto, fixo.";

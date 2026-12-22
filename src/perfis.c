@@ -25,6 +25,7 @@ int ajustes_addons_do_principal(void);
 #include <stdlib.h>
 #include <string.h>
 #include <pthread.h>
+#include <time.h>
 #include <stdatomic.h>
 
 static _Atomic uint64_t sessaoGeracao = 1;
@@ -42,9 +43,34 @@ uint64_t perfis_sessao_geracao(void) {
   return atomic_load_explicit(&sessaoGeracao, memory_order_acquire);
 }
 int perfis_sessao_atual(uint64_t geracao) { return geracao == perfis_sessao_geracao(); }
-int perfis_sessao_travar(uint64_t geracao) {
+// NUVIO CLEAN LEGACY: QUEM SEGURA A TRAVA, para o registro. O fio da tela esperava aqui 100 a 300 ms (e ate
+// 1,2 s) enquanto a descoberta publicava a Home (log da 3.0.97, "app:5020"). So a espera longa e escrita.
+static _Atomic(const char *) sessaoDono;
+static double sessaoMs(void) {
+  struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (double)ts.tv_sec * 1000.0 + (double)ts.tv_nsec / 1e6;
+}
+int perfis_sessao_travar_em(uint64_t geracao, const char *quem) {
   pthread_once(&sessaoUmaVez, sessaoTravaIniciar);
-  pthread_mutex_lock(&sessaoTrava);
+  if (pthread_mutex_trylock(&sessaoTrava) != 0) {
+    const char *dono = atomic_load(&sessaoDono);
+    double t0 = sessaoMs(), ms;
+    pthread_mutex_lock(&sessaoTrava);
+    ms = sessaoMs() - t0;
+    if (ms > 40.0) {
+      printf("[perf] profile lock: %s waited %.0f ms for %s\n", quem ? quem : "?", ms, dono ? dono : "?");
+      fflush(stdout);
+    }
+  }
+  if (perfis_sessao_atual(geracao)) { atomic_store(&sessaoDono, quem); return 1; }
+  pthread_mutex_unlock(&sessaoTrava);
+  return 0;
+}
+int perfis_sessao_travar(uint64_t geracao) { return perfis_sessao_travar_em(geracao, NULL); }
+// Sem esperar: 1 = travada; 0 = outra sessao; -1 = ocupada (quem consulta por quadro volta no proximo).
+int perfis_sessao_tentar(uint64_t geracao) {
+  pthread_once(&sessaoUmaVez, sessaoTravaIniciar);
+  if (pthread_mutex_trylock(&sessaoTrava) != 0) return -1;
   if (perfis_sessao_atual(geracao)) return 1;
   pthread_mutex_unlock(&sessaoTrava);
   return 0;

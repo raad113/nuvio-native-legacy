@@ -313,9 +313,9 @@ int main(void) {
   assert(!strcmp(i18n(OPCOES[AJ_HERO_NOTAS].rotulo), "Show ratings on hero"));
   assert(!strcmp(i18n(OPCOES[AJ_HERO_ANO].rotulo), "Show year on hero"));
   assert(!strcmp(i18n(OPCOES[AJ_HERO_DURACAO].rotulo), "Show runtime on hero"));
-  assert(valor[AJ_ABERTURA_ADDON] == 1 && !ajustes_abertura_addon());
-  assert(!strcmp(CHAVE[AJ_ABERTURA_ADDON], "aberturaAddonLocal") && somenteDesteAparelho(AJ_ABERTURA_ADDON));
-  valor[AJ_ABERTURA_ADDON] = 0; assert(ajustes_abertura_addon()); valor[AJ_ABERTURA_ADDON] = 1;
+  assert(valor[AJ_ABERTURA_ADDON] == 0 && ajustes_abertura_addon());
+  assert(!strcmp(CHAVE[AJ_ABERTURA_ADDON], "aberturaAddon2Local") && somenteDesteAparelho(AJ_ABERTURA_ADDON));
+  valor[AJ_ABERTURA_ADDON] = 1; assert(!ajustes_abertura_addon()); valor[AJ_ABERTURA_ADDON] = 0;
   // #508: o fundo da tela Cinema da abertura: Arte borrada por padrao (o de
   // sempre), local, com os valores na ordem Desligado/Arte/Arte borrada.
   assert(valor[AJ_ABERTURA_FUNDO] == 1 && ajustes_abertura_fundo() == 1);   // A3: sharp + veil

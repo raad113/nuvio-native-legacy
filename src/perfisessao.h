@@ -18,6 +18,8 @@ extern uint64_t perfis_sessao_geracao(void) NV_PERFIL_OPCIONAL;
 extern int perfis_sessao_atual(uint64_t) NV_PERFIL_OPCIONAL;
 extern int perfis_sessao_travar(uint64_t) NV_PERFIL_OPCIONAL;
 extern void perfis_sessao_destravar(void) NV_PERFIL_OPCIONAL;
+extern int perfis_sessao_travar_em(uint64_t, const char *) NV_PERFIL_OPCIONAL;
+extern int perfis_sessao_tentar(uint64_t) NV_PERFIL_OPCIONAL;
 extern int contapend_lista_pendente(const char *) NV_PERFIL_OPCIONAL;
 static inline uint64_t nv_perfil_sessao_ler(void) {
   return perfis_sessao_geracao ? perfis_sessao_geracao() : 0;
@@ -25,8 +27,14 @@ static inline uint64_t nv_perfil_sessao_ler(void) {
 static inline int nv_perfil_sessao_atual(uint64_t g) {
   return perfis_sessao_atual ? perfis_sessao_atual(g) : g == 0;
 }
-static inline int nv_perfil_sessao_travar(uint64_t g) {
+static inline int nv_perfil_sessao_travar_em(uint64_t g, const char *quem) {
+  if (perfis_sessao_travar_em) return perfis_sessao_travar_em(g, quem);
   return perfis_sessao_travar ? perfis_sessao_travar(g) : g == 0;
+}
+#define nv_perfil_sessao_travar(g) nv_perfil_sessao_travar_em(g, __func__)
+// Never waits (for the drawing thread's per-frame checks): 1 locked, 0 another session, -1 busy.
+static inline int nv_perfil_sessao_tentar(uint64_t g) {
+  return perfis_sessao_tentar ? perfis_sessao_tentar(g) : nv_perfil_sessao_travar(g);
 }
 static inline void nv_perfil_sessao_destravar(void) {
   if (perfis_sessao_destravar) perfis_sessao_destravar();
@@ -53,7 +61,8 @@ __attribute__((weak)) int contapend_lista_pendente(const char *id) {
 #include "perfis.h"
 #define nv_perfil_sessao_ler perfis_sessao_geracao
 #define nv_perfil_sessao_atual perfis_sessao_atual
-#define nv_perfil_sessao_travar perfis_sessao_travar
+#define nv_perfil_sessao_travar(g) perfis_sessao_travar_em(g, __func__)
+#define nv_perfil_sessao_tentar perfis_sessao_tentar
 #define nv_perfil_sessao_destravar perfis_sessao_destravar
 #endif
 typedef uint64_t NvPerfilSessao;

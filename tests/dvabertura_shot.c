@@ -187,7 +187,7 @@ int main(int argc, char **argv) {
     }
 
   // Provider and long-wait content must stay put when DV joins the stack.
-  assert(ajustes_shot_valor("aberturaAddonLocal", 1));
+  assert(ajustes_shot_valor("aberturaAddon2Local", 1));
   for (e = 0; e < 2; e++) {
     int fora, em;
     ajustar(e, 1, 0);
@@ -196,7 +196,7 @@ int main(int argc, char **argv) {
     comparar(quadro_[0], quadro_[1], &fora, &em);
     confere(fora == 0, "Provider and eight-second wait retain their positions");
   }
-  assert(ajustes_shot_valor("aberturaAddonLocal", 0));
+  assert(ajustes_shot_valor("aberturaAddon2Local", 0));
 
   // ---- 3. a troca no meio da abertura, nos dois sentidos -------------------
   for (e = 0; e < 2; e++)

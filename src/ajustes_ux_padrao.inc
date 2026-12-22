@@ -286,7 +286,7 @@
   0, /* live statistics side: Direita */
   0, /* remote tips: action */
   0, /* show genre under the hero logo: Ligado, as always */
-  1, /* addon name on the Cinema opening (#205): Desligado, local */
+  0, /* where the film comes from on the Cinema opening (#205): On (the owner, 22 Dec 2026), local */
   0, 0, 0, 0, /* hero synopsis/ratings/year/runtime: Ligado, the look as always */
   0, /* curation address (#205): action; the URL lives in curadoria.txt */
   1, /* opening screen backdrop (#508): Arte (sharp + veil, A3), local */

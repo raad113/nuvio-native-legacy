@@ -7167,6 +7167,22 @@ void player_morph_de(GfxRect logo, GfxRect play) {
   morphLogo = logo; morphPlay = play; morphEm = SDL_GetTicks();
 }
 
+// "De AIOStreams · 4K Dolby Vision · 22,4 GB". Sem fonte ainda: "Procurando nos add-ons…".
+static void fonteDeOnde(const Stream *st, char *dst, size_t cap) {
+  char q[40] = "", tam[32] = "";
+  size_t n;
+  if (!st) { snprintf(dst, cap, "%s", esperandoFonte ? i18n("Procurando nos add-ons…") : ""); return; }
+  snprintf(dst, cap, i18n("De %s"), st->provedor[0] ? st->provedor : st->rotulo);
+  if (st->altura >= 2160) snprintf(q, sizeof q, "4K");
+  else if (st->altura > 0) snprintf(q, sizeof q, "%dp", st->altura);
+  if (st->dolbyVision) { n = strlen(q); snprintf(q + n, sizeof q - n, "%sDolby Vision", n ? " " : ""); }
+  if (st->tamanhoMB >= 1024) snprintf(tam, sizeof tam, "%.1f GB", st->tamanhoMB / 1024.0);
+  else if (st->tamanhoMB > 0) snprintf(tam, sizeof tam, "%ld MB", st->tamanhoMB);
+  if (tam[0]) plrui_decimal(tam);
+  if (q[0])   { n = strlen(dst); snprintf(dst + n, cap - n, " \xc2\xb7 %s", q); }
+  if (tam[0]) { n = strlen(dst); snprintf(dst + n, cap - n, " \xc2\xb7 %s", tam); }
+}
+
 // A TELA CINEMA DA ABERTURA (#205, abrecine.h). Tudo multiplicado pelo veu,
 // que so cai com o quadro real (o crossfade e o veu saindo por cima dele).
 // CUSTO: na Arte (padrao), a textura do detalhe e uma rampa de meia tela, sem
@@ -7288,9 +7304,11 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
     y += 34.0f;
   }
   if (ajustes_abertura_addon()) {
-    const Stream *st = stream_item(stream_atual());
+    // NUVIO CLEAN LEGACY: DE ONDE O FILME VEM (o dono, 22/12/2026), com a qualidade e o tamanho. So o que a
+    // fonte escolhida diz; enquanto os add-ons ainda respondem a lista pode ser a de antes, entao nada dela.
+    const Stream *st = esperandoFonte ? NULL : stream_item(stream_atual());
     char det[260];
-    snprintf(det, sizeof det, "%s", st ? st->provedor : "");
+    fonteDeOnde(st, det, sizeof det);
     // O nome e uma linha, como os rotulos da ilha.
     for (char *p = det; *p; p++) if ((unsigned char)*p < 32) *p = ' ';
     if (tentativaN >= 2 && tentativaM >= tentativaN) {
@@ -7300,9 +7318,12 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
       snprintf(det + n, sizeof det - n, i18n("Fonte %d de %d"), tentativaN, tentativaM);
     }
     if (det[0]) {
-      TxtLinha d = txt_linha_corta(TXT_G19M, det, 243, 242, 239, 140, 1100.0f);
-      txt_desenhar_alpha(d, canto ? tx : cx - d.w * 0.5f, y, v * entra);
-      y += 34.0f;
+      // Letra maior e um fundo escuro pequeno: para ler do sofa, sobre qualquer arte.
+      TxtLinha d = txt_linha_corta(TXT_G26B, det, 255, 255, 255, 240, 1100.0f);
+      float dx = canto ? tx : cx - d.w * 0.5f;
+      gfx_cor((GfxRect){ dx - 18.0f, y - 7.0f, d.w + 36.0f, d.h + 14.0f }, 0.3f, 0, 0, 0, 0.55f * v * entra);
+      txt_desenhar_alpha(d, dx, y, v * entra);
+      y += (float)d.h + 18.0f;
     } }
   // DEMOROU: uma linha so, curta e calma, que entra devagar.
   if (abrecine_demorando(&cine, agora)) {
