@@ -1603,7 +1603,38 @@ static void spRelatar(void) {
 
 // No fio principal: consome cada corpo uma vez, antes ou no fim do ciclo.
 // Nenhum destes corpos participa de um push; o restante conserva fioPronto.
+// NUVIO CLEAN LEGACY: A MESMA RESPOSTA DE NOVO NAO CUSTA NADA (22/12/2026). A conta manda as colecoes e a
+// ordem inteiras a cada ciclo; com 243 pastas, reler e recasar tudo parava a tela 75 a 86 ms por ciclo na TV
+// do dono para chegar ao mesmo resultado. Pula so com os corpos identicos aos ultimos aplicados NESTA sessao
+// de perfil e nada mexido aqui desde entao (pastas, ordem, fileiras, addons); qualquer diferenca aplica tudo.
+static unsigned long long corpoHash(const char *s) {
+  unsigned long long h = 14695981039346656037ULL;
+  if (!s) return 0;
+  for (; *s; s++) { h ^= (unsigned char)*s; h *= 1099511628211ULL; }
+  return h ? h : 1;
+}
+typedef struct { unsigned long long cat, col; uint64_t sessao; unsigned rCol, rOrdem, rFil, rPerfil; int addons; } EstruturaVista;
+static void estruturaMarcas(EstruturaVista *e) {
+  e->sessao = nv_perfil_sessao_ler();
+  e->rCol = col_revisao(); e->rOrdem = catordem_revisao(); e->rFil = fil_revisao();
+  e->rPerfil = fil_perfil_geracao(); e->addons = addons_n();
+}
 static int aplicarEstruturaDaConta(int medir) {
+  static EstruturaVista vista;
+  EstruturaVista agora;
+  memset(&agora, 0, sizeof agora);
+  estruturaMarcas(&agora);
+  agora.cat = temCatHomeBlob && catHomeBlob ? corpoHash(catHomeBlob) : vista.cat;
+  agora.col = temColBlob && colBlob ? corpoHash(colBlob) : vista.col;
+  if ((temCatHomeBlob || temColBlob) && agora.cat == vista.cat && agora.col == vista.col &&
+      agora.sessao == vista.sessao && agora.rCol == vista.rCol && agora.rOrdem == vista.rOrdem &&
+      agora.rFil == vista.rFil && agora.rPerfil == vista.rPerfil && agora.addons == vista.addons) {
+    free(catHomeBlob); catHomeBlob = NULL; temCatHomeBlob = 0;
+    free(colBlob); colBlob = NULL; temColBlob = 0;
+    printf("[sync] estrutura igual a ja aplicada: nada a refazer\n");
+    return 0;
+  }
+  int aplicou = temCatHomeBlob || temColBlob;
   int mudou = 0;
   int atualizarColecoes = temColBlob || temCatHomeBlob;
   // Uma remontagem por ciclo de sync custaria a home inteira a cada 5 minutos,
@@ -1635,6 +1666,7 @@ static int aplicarEstruturaDaConta(int medir) {
   // relying on the next Home draw left the editor on an older snapshot (#233).
   if (atualizarColecoes) { colfileiras_sincronizar(); colfixa_sincronizar(); }
   if (medir) spMarcar(SP_SINCRONIZAR);
+  if (aplicou) { estruturaMarcas(&agora); vista = agora; }
   return mudou;
 }
 

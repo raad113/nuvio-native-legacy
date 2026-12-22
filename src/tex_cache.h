@@ -229,6 +229,8 @@ extern int    tex_n_busca;
 extern unsigned tex_n_falta;
 extern double tex_ms_busca;
 void tex_novo_quadro(void);
+void tex_envio_do_quadro(unsigned *px, unsigned *mip, unsigned *warm);   // ms por etapa do envio mais caro
+void tex_envio_zerar(void);
 
 // `quentes` e o que foi desenhado neste quadro ou no anterior — o conjunto
 // que a tela precisa. Se ele passa do orcamento, o cache nao tem como parar de

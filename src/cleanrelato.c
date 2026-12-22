@@ -47,7 +47,7 @@ static int linhaNc(const char *l) {
 }
 static int chave(const char *l) {
   static const char *const P[] = { "[desc]", "[addons]", "[home]", "[fileiras]", "[col]", "[colecao]",
-                                   "[colecoes]", "[colcapa]", "[congelou]", "[android]", "[avisos]", "[seguro]", "[tv]", "[poster]", "[descoberta]", "[nuvioclean]", "[ia]", "[pessoa]", "[queda]", "[legsync]", "[legenda]", "[autosync]", "[legref]", "[sync] aplicado", "[perf] profile lock", "[fonte]", "[fontecache]", "[voltafonte]", "[fonteregra]", "[player]", NULL };
+                                   "[colecoes]", "[colcapa]", "[congelou]", "[android]", "[avisos]", "[seguro]", "[tv]", "[poster]", "[descoberta]", "[nuvioclean]", "[ia]", "[pessoa]", "[queda]", "[legsync]", "[legenda]", "[autosync]", "[legref]", "[sync] aplicado", "[sync] estrutura", "[perf] profile lock", "[fonte]", "[fontecache]", "[voltafonte]", "[fonteregra]", "[player]", NULL };
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }

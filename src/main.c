@@ -1832,7 +1832,7 @@ int main(int argc, char **argv) {
   int fUplN=0, pUplN=0; long fUplB=0, pUplB=0;
   double pEv=0, pBomb=0, pUpd=0, pDes=0, pSwap=0, pAux=0, pClr=0;
   double pPrep=0, pGlClr=0;
-  const char *pUpdNome = "-"; double pUpdParte = 0;   // o trecho mais lento do upd (perfupd.h)
+  const char *pUpdNome = "-"; double pUpdParte = 0; unsigned pTxPx = 0, pTxMip = 0, pTxWarm = 0;
   double fPre = 0, pPre = 0;   // o trecho entre ev e bomb; "fora" = o quadro menos todas as fases
   // Dentro de `des`: quanto e travessia de GL e quanto e busca no cache.
   double fFill=0, pFill=0; int fNCheio=0, pNCheio=0;
@@ -2138,7 +2138,8 @@ int main(int argc, char **argv) {
                          pUplN=fUplN; pUplB=fUplB;
                          pGfxMs=fGfxMs; pTexMs=fTexMs; pNRect=fNRect; pNProg=fNProg;
                          pNBind=fNBind; pNBusca=fNBusca; pOutMs=fOutMs; pNOut=fNOut; pFill=fFill; pNCheio=fNCheio; pTela=fTela; pTrans=fTrans;
-                         pUpdNome = perfupd_pior(&pUpdParte); pPre = fPre; }
+                         pUpdNome = perfupd_pior(&pUpdParte); pPre = fPre;
+                         tex_envio_do_quadro(&pTxPx, &pTxMip, &pTxWarm); }
       if (dtms > swapint_limite_jank(&swapInt)) janks++;
     }
     // Automatic glass belongs to the shared FPS ladder (gpunivel.h).
@@ -2205,7 +2206,7 @@ int main(int argc, char **argv) {
     tex_upl_n = 0; tex_upl_bytes = 0;
     gputempo_quadro_inicio();   // the GPU clock brackets uploads + draw
     NV_ETAPA("laco: texturas");
-    tex_bombear(3);
+    tex_envio_zerar(); tex_bombear(3);
     fBomb = NV_DT(t0);
     fUplN = tex_upl_n; fUplB = tex_upl_bytes;
     t0 = NV_T0();
@@ -2590,10 +2591,10 @@ int main(int argc, char **argv) {
       R3_MARCA();
       if (pior > 33.0) {
         printf("[quadro] pior=%.1fms | ev=%.1f bomb=%.1f(%d tex, %.1fMB)"
-               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s\n",
+               " upd=%.1f(%s %.1f) clr=%.1f des=%.1f aux=%.1f swap=%.1f pre=%.1f fora=%.1f tela=%s trans=%s tex=%u/%u/%u\n",
                pior, pEv, pBomb, pUplN, pUplB / 1048576.0,
                pUpd, pUpdNome, pUpdParte, pClr, pDes, pAux, pSwap, pPre,
-               pior - (pEv + pBomb + pUpd + pClr + pDes + pAux + pSwap + pPre), pTela, pTrans);
+               pior - (pEv + pBomb + pUpd + pClr + pDes + pAux + pSwap + pPre), pTela, pTrans, pTxPx, pTxMip, pTxWarm);
         // 2.0.1: `clr` de 6 e 14 s no Android ao abrir video (Expressluck, TCL
         // A14) e o numero junta seis passos. Aberto em partes so quando pesa:
         // prep = luz ambiente + vidro fosco, gl = o glClear (primeira chamada

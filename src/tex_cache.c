@@ -4542,6 +4542,11 @@ static int envioFalhou(int alvo, GLuint t, SDL_Surface *sup) {
   return 1;
 }
 
+// O envio mais caro deste quadro, por etapa (pixels, piramide, aquecer), para o "[quadro]" (main.c).
+static unsigned envPx, envMip, envWarm;
+void tex_envio_do_quadro(unsigned *px, unsigned *mip, unsigned *warm) { *px = envPx; *mip = envMip; *warm = envWarm; }
+void tex_envio_zerar(void) { envPx = envMip = envWarm = 0; }
+
 // Publica a textura `t` (ja com todos os pixels) no item `alvo`. Chamada sem
 // a trava; `sup` ja saiu do item.
 static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
@@ -4610,6 +4615,7 @@ static int publicarEnvio(int alvo, GLuint t, SDL_Surface *sup, Uint32 uploadEm,
   gfx_tex_aquecer(t);
   if (envioFalhou(alvo, t, sup)) return 0;
   Uint32 warmMs = SDL_GetTicks() - warmEm;
+  if (glMs + mipMs + warmMs > envPx + envMip + envWarm) { envPx = glMs; envMip = mipMs; envWarm = warmMs; }
   if (glMs >= NV_TEX_TRACE_UPLOAD_MS || mipMs >= NV_TEX_TRACE_UPLOAD_MS ||
       warmMs >= NV_TEX_TRACE_UPLOAD_MS)
     printf("[tex-trace] upload-stages hash=%08lx pixels_ms=%u mip_ms=%u warm_ms=%u\n",
