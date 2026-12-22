@@ -1,5 +1,6 @@
 void servidores_esquecer_todos(void);   // servidores.c: wipe every profile's token
 #include "sync.h"
+#include "fileiras.h"
 #include <time.h>
 #include "sessao.h"
 #include "nuvem.h"
