@@ -154,7 +154,10 @@ if(NUVIO_RUST_MKVCORE)
     message(FATAL_ERROR "libmkvcore.a ausente em ${RUST_MKV_LIB} (rode tools/rust-mkvcore.sh --android)")
   endif()
   target_compile_definitions(main PRIVATE NV_RUST_MKVCORE)
-  target_link_libraries(main PRIVATE "${RUST_MKV_LIB}")
+  # libc BEFORE the Rust library: it carries its own plain __aeabi_memcpy/memset (word by word), and on 32-bit
+  # every copy of the whole core was linked to those instead of the system's NEON ones (15 of 41 samples of a
+  # stopped frame on the owner's TV, 22/12/2026). tools/mem-android.sh checks the result.
+  target_link_libraries(main PRIVATE c "${RUST_MKV_LIB}")
 endif()
 
 # Motor P2P embutido (src/p2pmotor.h): nuvio-engine + libtorrent + OpenSSL,

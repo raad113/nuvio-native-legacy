@@ -171,6 +171,11 @@ for a in "${APKS[@]}"; do
     for so in libmain.so libSDL2.so libcurl.so libjpeg.so libwebp.so libffmpegJNI.so; do
       printf '%s\n' "$L" | grep -x "lib/$abi/$so" >/dev/null || { echo "android.sh: $a missing lib/$abi/$so" >&2; exit 1; }
     done
+    if [ "$abi" = armeabi-v7a ]; then   # 32-bit: the system's memory copies, not the Rust library's slow ones
+      memso="$(mktemp)"; unzip -p "$a" "lib/$abi/libmain.so" > "$memso"
+      bash tools/mem-android.sh "$memso" || { rm -f "$memso"; exit 1; }
+      rm -f "$memso"
+    fi
   done
   printf '%s\n' "$L" | grep '^assets/art/' >/dev/null || { echo "android.sh: $a sem assets/art" >&2; exit 1; }
   printf '%s\n' "$L" | grep '^assets/fonts/' >/dev/null || { echo "android.sh: $a sem assets/fonts" >&2; exit 1; }

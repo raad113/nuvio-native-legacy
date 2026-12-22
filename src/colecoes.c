@@ -11,6 +11,7 @@
 #include <strings.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <stdint.h>
 static pthread_mutex_t colTrava = PTHREAD_MUTEX_INITIALIZER;
 // PASTAS EM BLOCOS (#255). Um bloco de 64 so e alocado quando a montagem chega
 // nele, e nunca e devolvido: col_folder entrega o ENDERECO da pasta, e quem o
@@ -91,18 +92,26 @@ static void fecharMontagem(void) {
 // Uma impressao digital do conjunto, para decidir se a Home remonta. Era um
 // memcmp das pastas com as fontes embutidas; agora as fontes estao fora, e o
 // ponteiro muda a cada montagem mesmo com o mesmo conteudo.
+// NUVIO CLEAN LEGACY (22/12/2026): 8 bytes por conta, e nao 1. Com 243 pastas sao 2 MB lidos, duas vezes por
+// aplicacao, e byte a byte isso aparecia nas amostras do quadro parado da TV do dono. So vale na memoria.
+static unsigned long long somaBytes(unsigned long long h, const void *dados, size_t n) {
+  const unsigned char *b = (const unsigned char *)dados;
+  uint64_t v;
+  for (; n >= sizeof v; b += sizeof v, n -= sizeof v) {
+    memcpy(&v, b, sizeof v);
+    h = (h ^ v) * 1099511628211ULL;
+    h ^= h >> 32;   // the multiply only carries upwards: without this the top bytes of each word are lost
+  }
+  for (; n; b++, n--) h = (h ^ *b) * 1099511628211ULL;
+  return h;
+}
 static unsigned long long assinatura(void) {
   unsigned long long h = 1469598103934665603ULL;
   for (int i = 0; i < count; i++) {
     ColFolder f = PASTA(i);
-    const unsigned char *b;
-    size_t k;
     f.sources = NULL;
-    b = (const unsigned char *)&f;
-    for (k = 0; k < sizeof f; k++) h = (h ^ b[k]) * 1099511628211ULL;
-    b = (const unsigned char *)PASTA(i).sources;
-    for (k = 0; b && k < sizeof(ColSource) * (size_t)PASTA(i).nSources; k++)
-      h = (h ^ b[k]) * 1099511628211ULL;
+    h = somaBytes(h, &f, sizeof f);
+    if (PASTA(i).sources) h = somaBytes(h, PASTA(i).sources, sizeof(ColSource) * (size_t)PASTA(i).nSources);
   }
   return h;
 }
@@ -970,7 +979,21 @@ int col_resposta_valida(const char *json) {
   return ok;
 }
 
+// NUVIO CLEAN LEGACY: O MESMO TEXTO DE NOVO NAO E RELIDO (22/12/2026). Cada partida aplica as colecoes guardadas
+// e, segundos depois, a resposta da conta, que quase sempre e o mesmo texto: reler as 243 pastas parava a Home 70 a
+// 90 ms para chegar ao mesmo conjunto. So pula com tudo igual: o texto, o conjunto (revisao: pacote, extras, poda e
+// troca de perfil a mudam), a lista de addons (os enderecos das fontes saem dela) e a arte da conta.
+unsigned addons_versao(void) __attribute__((weak));
+static struct { int vale, nConta, arte; unsigned rev, addons; } igualVista;
+static unsigned versaoAddons(void) { return addons_versao ? addons_versao() : 0; }
 static int definirJson(const char *json) {
+  if (json && igualVista.vale && ultimoJson && contaAplicada && !semConta && igualVista.rev == revisao &&
+      igualVista.addons == versaoAddons() && igualVista.arte == arteConta && !strcmp(json, ultimoJson)) {
+    for (int i = 0; i < count; i++) resolverBases(&PASTA(i));
+    printf("[collections] same account snapshot: nothing to redo (%d folders)\n", igualVista.nConta);
+    return igualVista.nConta;
+  }
+  igualVista.vale = 0;
   char *solto = NULL;
   int fundosXp = 0, arteDaConta = 0;
   const char *arr = NULL;
@@ -1145,6 +1168,9 @@ static int definirJson(const char *json) {
   { char *copia = strdup(original);
     if (copia) { free(ultimoJson); ultimoJson = copia; } }
   ultimoComConta = nConta > 0;
+  igualVista.vale = nConta > 0 && ultimoJson && !strcmp(ultimoJson, original);
+  igualVista.nConta = nConta; igualVista.arte = arteConta;
+  igualVista.rev = revisao; igualVista.addons = versaoAddons();
   printf("[collections] account snapshot: %d folders, revision=%u, changed=%d\n",
          nConta, revisao, mudou);
   // MEMORIA DO CONJUNTO (#255): blocos de pastas alocados + bloco de fontes.
