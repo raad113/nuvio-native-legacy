@@ -8,9 +8,6 @@ float badges_selo_visto(float px, float py, float w, float a);
 // Nuvio Clean Legacy: a faixa no alto do cartaz (texto centrado; cor; letra escura ou branca) e a de
 // lancamento de um filme ainda fora do digital ("Digital · 15 jan" roxa, "Nos cinemas" vermelha;
 // selodigital.h). Devolvem a altura (0 = nada desenhado).
-// The band's shape at the top (emCima 1) or bottom (0) edge of a poster, corners `rp` px like the poster.
-void badges_faixa_forma(float x, float y, float w, float fh, float rp, int emCima,
-                        float br, float bg, float bb, float a);
 float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
                         float br, float bg, float bb, int letraEscura, int vistoAqui, float a);
 float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a);

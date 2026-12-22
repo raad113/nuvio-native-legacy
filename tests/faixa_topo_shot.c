@@ -1,7 +1,7 @@
 // Nuvio Clean Legacy: the band at the top of a poster (award, release date) must cover the poster's
 // top edge, with no strip of the poster above it (the owner's photo, 21/12/2026: Vice, "Oscar
-// Nominee"). Draws a yellow card the way the Home does (GFX_CARD, focused) and the band on top,
-// then reads the pixels down the middle column.
+// Nominee"), nor around the band at the poster's bottom. Draws a yellow card the way the Home does
+// (GFX_CARD) with both bands on it, in every size, and reads every pixel under the bands.
 //   bash tests/faixa_topo_shot.sh
 #include "gfx.h"
 #include "text.h"
@@ -46,34 +46,54 @@ int main(void) {
   glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 64, 96, 0, GL_RGBA, GL_UNSIGNED_BYTE, am);
 
-  int falhou = 0;
-  float focos[2] = { 0.0f, 1.0f };
-  for (int k = 0; k < 2; k++) {
+  // Every poster size a row can have (Compact 0.85, Default 1, Large 1.2 of 212x318 and 260x390), at
+  // whole and half-pixel places, with the corner radii of the settings and the text scales: inside the
+  // band no pixel may show the poster (the owner, 22/12/2026: fine in Default, a strip in Compact).
+  int falhou = 0, casos = 0;
+  const float bases[2][2] = { { 212, 318 }, { 260, 390 } }, tams[3] = { 0.85f, 1.0f, 1.2f };
+  const float raios[4] = { 0, 12, 24, 40 }, fracs[3] = { 0.0f, 0.35f, 0.5f }, escTxts[3] = { 0.85f, 1.0f, 1.3f };
+  for (int e = 0; e < 3; e++) for (int b = 0; b < 2; b++) for (int s = 0; s < 3; s++)
+  for (int q = 0; q < 4; q++) for (int fr = 0; fr < 3; fr++) for (int k = 0; k < 2; k++) {
+    GfxRect card = { 700.0f + fracs[fr], 300.0f + fracs[fr], bases[b][0] * tams[s], bases[b][1] * tams[s] };
+    float raio = raios[q] / card.h, ant, es = escTxts[e];
     glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
-    GfxRect card = { 800.0f, 300.0f, 300.0f, 450.0f };
-    float raio = 0.06f;
-    gfx_rect(card, t, GFX_CARD, focos[k], 0.0f, 0.0f, raio, 0, 0, 0, 1.0f);
-    float hp = badges_faixa_topo(card, raio, 0.0f, "Oscar Nominee", 0.09f, 0.42f, 0.40f, 0, 0, 1.0f);
+    gfx_escala_txt_definir(es); ant = gfx_escala_txt_entrar();
+    gfx_rect(card, t, GFX_CARD, (float)k, 0.0f, 0.0f, raio, 0, 0, 0, 1.0f);
+    float hp = badges_faixa_topo(card, raio, 0.0f, "Oscar", 0.09f, 0.42f, 0.40f, 0, 0, 1.0f);
+    float hb = 0.0f;
+    badges_lancamento_em(card, raio, 1, "Oscar", 0.09f, 0.42f, 0.40f, 1.0f);
+    hb = hp;
+    gfx_escala_sair(ant);
     glFinish(); glBindFramebuffer(GL_FRAMEBUFFER, fbo); glPixelStorei(GL_PACK_ALIGNMENT, 1);
     glReadPixels(0, 0, LW, LH, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    // Down the middle and near each side: from the card's top, yellow must never show above the band
-    int xs[3] = { 950, 830, 1070 };
-    for (int q = 0; q < 3; q++) {
-      int primeiroAmarelo = -1, primeiraFaixa = -1;
-      for (int y = 290; y < 300 + (int)hp; y++) {
-        const unsigned char *p = px(xs[q], y);
-        int amarelo = p[0] > 150 && p[1] > 140 && p[2] < 120;
-        int faixa = p[0] < 80 && p[1] > 70 && p[1] < 150 && p[2] > 60 && p[2] < 140;
-        if (amarelo && primeiroAmarelo < 0) primeiroAmarelo = y;
-        if (faixa && primeiraFaixa < 0) primeiraFaixa = y;
+    int x0 = (int)(card.x * es) - 3, x1 = (int)((card.x + card.w) * es) + 3;
+    int y0 = (int)(card.y * es) - 3, yb = (int)((card.y + hp) * es) - 1;
+    int y2 = (int)((card.y + card.h - hb) * es) + 2, y3 = (int)((card.y + card.h) * es) + 3;
+    int sujo = 0, fora = 0, sy = 0, sx = 0;
+    for (int y = y0; y < y3; y++) {
+      if (y == yb) y = y2;
+      for (int x = x0; x < x1; x++) {
+        const unsigned char *p = px(x, y);
+        // the poster is yellow: red well above blue. The band and the white text never are.
+        if (p[0] > p[2] + 40) { sujo++; if (!sy) { sy = y; sx = x; } }
       }
-      printf("foco %.0f x=%d: band from y=%d, poster yellow first at y=%d (band height %.0f)\n",
-             focos[k], xs[q], primeiraFaixa, primeiroAmarelo, hp);
-      if (primeiroAmarelo >= 0 && primeiroAmarelo < 300 + (int)hp - 2) falhou = 1;
+    }
+    // The band must not stick out of the poster's rounded corner either
+    if (raios[q] >= 24) {
+      const unsigned char *p = px((int)((card.x + 2) * es), (int)((card.y + 2) * es));
+      const unsigned char *g = px((int)((card.x + card.w - 2) * es), (int)((card.y + card.h - 2) * es));
+      if (p[1] > 40 || g[1] > 40) fora = 1;
+    }
+    casos++;
+    if (sujo || fora) {
+      if (falhou < 12) printf("card %.0fx%.0f radius %.0f offset %.2f text %.2f focus %d: %d poster pixel(s) in the band (first x=%d y=%d, card top %.1f)%s\n",
+             card.w, card.h, raios[q], fracs[fr], es, k, sujo, sx, sy, card.y * es, fora ? ", band outside the corner" : "");
+      falhou++;
     }
   }
+  printf("%d of %d cases failed\n", falhou, casos);
   printf(falhou ? "FAILED: poster shows above the band\n" : "ok: the band covers the poster's top\n");
   (void)w; (void)gl;
-  return falhou;
+  return falhou != 0;
 }

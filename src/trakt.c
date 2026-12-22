@@ -2046,7 +2046,11 @@ int trakt_continuar(CatItem *saida, int max) {
         for (k = 0; k < n; k++)
           if (saida[k].progresso == 0 &&
               (vel < 0 || saida[k].retomadoMs < saida[vel].retomadoMs)) vel = k;
-        if (vel < 0 || saida[vel].retomadoMs >= ultLocal[u].quandoMs) continue;
+        // Lista cheia: a serie com episodio em ate 7 dias entra mesmo assim (fica no lugar da mais antiga)
+        long long quandoMs = 0;
+        int perto = agenda_seguinte(ultLocal[u].imdb, proxT, proxE, NULL, NULL, &quandoMs) == 1 &&
+                    quandoMs - (long long)time(NULL) * 1000LL <= 7LL * 86400000LL + 1000LL;
+        if (vel < 0 || (!perto && saida[vel].retomadoMs >= ultLocal[u].quandoMs)) continue;
         alvo = vel;
       }
       { CatItem *d = &saida[alvo];

@@ -3747,6 +3747,9 @@ static int montarContinuar(CatItem *saida, int max) {
           int dele = !t || (fim ? ((ag.temporada == t && ag.episodio == e + 1) ||
                                    (ag.temporada == t + 1 && ag.episodio == 1))
                                 : (ag.temporada == t && ag.episodio == e));
+          // De amanha em diante e nao depois do daqui: este mesmo, marcado como visto antes de ir ao ar
+          // (Nocturne S1E10, 22/12/2026): o card mostra ele, com a data dele.
+          if (d != AG_SEM_DATA && d > 0 && t && (ag.temporada < t || (ag.temporada == t && ag.episodio <= e))) dele = 1;
           if (d != AG_SEM_DATA && d >= 0 && dele)
             x.estreiaMs = agora + (long long)d * 86400000LL + 1;
           else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0)
@@ -3790,39 +3793,48 @@ static int montarContinuar(CatItem *saida, int max) {
       printf("[desc] continuar assistindo: %d proximo(s) fora (Proximo episodio no Continuar desligado)\n", proxFora);
     principal = cwo_ordenar(cwo, nJ, modo, agora, perm);
     // NUVIO CLEAN LEGACY: NA ORDEM PADRAO, PELA DISPONIBILIDADE E PELA DATA DO PROXIMO EPISODIO (o dono,
-    // 21/12/2026, "Watchable first"): 0) o visto por ultimo; 1) episodio novo, saido nos ultimos 7 dias; 2) o resto que da para
-    // ver agora, do visto mais recente; 3) estreia em ate 7 dias, a mais proxima primeiro; 4) estreia
-    // mais adiante, idem; nada anunciado (a Agenda poe +10 anos) fica por ultimo. Quando a estreia chega
-    // perto a serie sobe sozinha, e quando o episodio sai ela vai para a frente.
+    // 21 e 22/12/2026): 0) o visto por ultimo; 1) episodio novo, saido nos ultimos 7 dias; 2) estreia em
+    // ate 7 dias, a mais proxima primeiro ("quando esta perto volta para o comeco da lista": atras dos ~30
+    // titulos prontos Nocturne, a 2 dias da estreia, parecia ter sumido); 3) o resto que da para ver agora,
+    // do visto mais recente; 4) estreia mais adiante; nada anunciado (a Agenda poe +10 anos) por ultimo.
     if (modo == CWO_PADRAO) {
       static int tmp[CONT_MAX * 4];
-      int k = 0, j, g, nFuturos = 0, ultimo = -1;
+      int k = 0, j, g, nFuturos = 0, ultimo = -1, nPerto = 0;
+      #define CW_FUT(q) cwo_futuro(&cwo[q], agora)
+      #define CW_PERTO(q) (CW_FUT(q) && cwo[q].estreiaMs - agora <= 7LL * 86400000LL + 1)
       // O que a pessoa viu por ultimo (a lista chega do mais recente) fica na frente de tudo
-      // (o dono: "leve em conta o que eu vi por ultimo"); depois os novos, depois o resto.
-      for (j = 0; j < nJ; j++) if (!cwo_futuro(&cwo[perm[j]], agora)) { ultimo = perm[j]; break; }
+      // (o dono: "leve em conta o que eu vi por ultimo").
+      for (j = 0; j < nJ; j++) if (!CW_FUT(perm[j])) { ultimo = perm[j]; break; }
       if (ultimo >= 0) tmp[k++] = ultimo;
-      for (g = 0; g < 2; g++)
-        for (j = 0; j < nJ; j++)
-          if (perm[j] != ultimo && !cwo_futuro(&cwo[perm[j]], agora) &&
-              (g == 0) == (cwoNovo[perm[j]] != 0))
-            tmp[k++] = perm[j];
-      { int ini = k;
-        for (j = 0; j < nJ; j++) if (cwo_futuro(&cwo[perm[j]], agora)) tmp[k++] = perm[j];
-        nFuturos = k - ini;
-        // insercao estavel pela estreia (poucos itens): ate 7 dias e depois, a mais proxima primeiro
-        for (j = ini + 1; j < k; j++) {
-          int v = tmp[j], q = j;
-          while (q > ini && cwo[tmp[q - 1]].estreiaMs > cwo[v].estreiaMs) { tmp[q] = tmp[q - 1]; q--; }
-          tmp[q] = v;
+      for (g = 1; g <= 4; g++) {
+        int ini = k;
+        for (j = 0; j < nJ; j++) {
+          int q = perm[j], grupo = CW_PERTO(q) ? 2 : CW_FUT(q) ? 4 : cwoNovo[q] ? 1 : 3;
+          if (q != ultimo && grupo == g) tmp[k++] = q;
         }
+        // insercao estavel pela estreia (poucos itens): a mais proxima primeiro
+        if (g == 2 || g == 4)
+          for (j = ini + 1; j < k; j++) {
+            int v = tmp[j], q = j;
+            while (q > ini && cwo[tmp[q - 1]].estreiaMs > cwo[v].estreiaMs) { tmp[q] = tmp[q - 1]; q--; }
+            tmp[q] = v;
+          }
+        if (g == 2) {
+          nPerto = k - ini;
+          for (j = ini; j < k; j++)
+            printf("[desc] continuar assistindo: perto: %s estreia em %d dia(s), lugar %d\n",
+                   juntos[tmp[j]].item->imdb, (int)((cwo[tmp[j]].estreiaMs - agora) / 86400000LL), j + 1);
         }
+        if (g == 4) nFuturos = k - ini;
+      }
+      #undef CW_FUT
+      #undef CW_PERTO
       memcpy(perm, tmp, sizeof(int) * (size_t)nJ);
-      // Os futuros tambem tem lugar garantido no corte (cwo_corte reserva um terco): com 12 ou mais
-      // titulos prontos, a serie com episodio em dois dias nao saia da fileira.
+      // Os distantes tambem tem lugar garantido no corte (cwo_corte reserva um terco).
       principal = nJ - nFuturos;
-      if (nFuturos)
-        printf("[desc] continuar assistindo: %d serie(s) ainda sem o proximo episodio, pela estreia, no fim\n",
-               nFuturos);
+      if (nFuturos || nPerto)
+        printf("[desc] continuar assistindo: %d serie(s) com episodio em ate 7 dias na frente; %d mais adiante "
+               "ou sem data, no fim\n", nPerto, nFuturos);
     }
     for (i = 0; i < nJ; i++) ordenados[i] = juntos[perm[i]];
     // O CORTE DE `max` COM RESERVA PARA OS FUTUROS (cwo_corte, cwordem.h).
@@ -3836,7 +3848,12 @@ static int montarContinuar(CatItem *saida, int max) {
       cwo_corte(principal - pausados, nJ - principal, max - pausados, &mp, &mf);
       mp += pausados;
     }
-    for (i = 0; i < mp; i++) juntos[i] = ordenados[i];
+    for (i = 0; i < mp; i++) {
+      juntos[i] = ordenados[i];
+      // Os de ate 7 dias estao na frente, mas continuam "ainda nao exibidos" para o cartao (cwo_e_futuro)
+      if (modo == CWO_PADRAO && nFut < CONT_MAX * 4 && cwo_futuro(&cwo[perm[i]], agora))
+        futIds[nFut++] = juntos[i].item->imdb;
+    }
     for (i = 0; i < mf; i++) {
       juntos[mp + i] = ordenados[principal + i];
       futIds[nFut++] = juntos[mp + i].item->imdb;

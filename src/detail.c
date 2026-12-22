@@ -6491,13 +6491,11 @@ static float faixaPremio(GfxRect r, float raio, const char *nome, int venceu, in
   TxtLinha lt = txt_linha_corta(TXT_MINI, rot, cr, cg, cb, 255, r.w - 16.0f - selo);
   float fh = (float)lt.h + 12.0f;
   float br = venceu ? 236 / 255.0f : 0.09f, bg = venceu ? 196 / 255.0f : 0.42f, bb = venceu ? 92 / 255.0f : 0.40f;
-  // 3 px acima e opaca: a borda suavizada fica fora do corte e o poster nao aparece por cima (badges_faixa_topo)
-  float rp = raio * r.h, alto = fh + 3.0f + rp * 2.0f;
 #ifdef NV_TOUCH_UI
   if (telefoneui_ativo()) gfx_cor((GfxRect){ r.x, r.y, r.w, fh }, 0.0f, br, bg, bb, a);
   else
 #endif
-  { (void)alto; badges_faixa_forma(r.x, r.y, r.w, fh, rp, 1, br, bg, bb, a); }
+  gfx_cor_fatia(r, raio, 0.0f, fh, br, bg, bb, a);   // a forma do proprio cartaz
   { float area = r.w - selo, tx = r.x + (area - (float)lt.w) * 0.5f;
     if (tx < r.x + 8.0f) tx = r.x + 8.0f;
     txt_desenhar_alpha(lt, tx, r.y + 6.0f, a); }

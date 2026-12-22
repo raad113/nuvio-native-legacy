@@ -495,6 +495,16 @@ int main(void) {
     CONFERE(r && !strcmp(r->genero, "Comedy") && !strcmp(r->titulo, "Ted Lasso"),
             "genero e nome sobreviveram ao disco: [%s]", r ? r->genero : "(nulo)"); }
 
+  // Nuvio Clean Legacy: an episode that has not aired can't have been watched. Marked as watched with the
+  // whole show (asked for the one after it, E9), it is still the next one; once it has aired, no longer.
+  { int t = 0, e = 0;
+    CONFERE(agenda_seguinte("tt10986410", 4, 9, &t, &e, NULL) == 1 && t == 4 && e == 8,
+            "marcado como visto antes de ir ao ar: segue sendo o proximo (T%dE%d)", t, e);
+    CONFERE(agenda_seguinte("tt10986410:4:8", 4, 8, &t, &e, NULL) == 1 && e == 8, "o proprio");
+    agenda_definir_hoje("2026-09-23");
+    CONFERE(agenda_seguinte("tt10986410", 4, 9, NULL, NULL, NULL) == 0, "no dia da estreia, visto = visto");
+    agenda_definir_hoje("2026-09-16"); }
+
   // Encerrada pelo Cinemeta: nenhum video futuro E a afirmacao de que nao ha
   // proximo — e a data velha que estivesse no cache tem de sumir.
   agenda_registrar("tt0944947", "", "", "Returning Series", 9, 1, "Velho", "2026-10-01", "");

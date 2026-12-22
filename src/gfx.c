@@ -2834,6 +2834,18 @@ void gfx_rect(GfxRect r, GLuint tex, GfxModo modo, float foco,
 void gfx_cor(GfxRect r, float raio, float cr, float cg, float cb, float ca) {
   gfx_rect(r, 0, GFX_COR, 0, 0, 0, raio, cr, cg, cb, ca);
 }
+// NUVIO CLEAN LEGACY: uma FATIA (y0..y1, em unidades a partir do alto) da forma arredondada `r`, 1 px do
+// alvo maior de cada lado: cobre tambem a borda suavizada do cartaz, em qualquer tamanho e raio.
+void gfx_cor_fatia(GfxRect r, float raio, float y0, float y1, float cr, float cg, float cb, float ca) {
+  float sub[4], pe = gfx_px_por_unidade() * escAtiva, g = pe > 0.01f ? 1.0f / pe : 1.0f, h = r.h + 2.0f * g;
+  if (r.w <= 0.0f || r.h <= 0.0f || y1 <= y0) return;
+  // Nas pontas a fatia leva tambem o pixel a mais; no meio o corte e exato.
+  y0 = y0 <= 0.0f ? 0.0f : (y0 + g) / h; y1 = y1 >= r.h ? 1.0f : (y1 + g) / h;
+  memcpy(sub, subAtual, sizeof sub);
+  subAtual[0] = 0.0f; subAtual[1] = y0; subAtual[2] = 1.0f; subAtual[3] = y1;
+  gfx_cor((GfxRect){ r.x - g, r.y - g, r.w + 2.0f * g, h }, raio > 0.0f ? (raio * r.h + g) / h : 0.0f, cr, cg, cb, ca);
+  memcpy(subAtual, sub, sizeof sub);
+}
 // SOMBRA SOB UM PAINEL OPACO, SEM O MIOLO. A mancha (GFX_SOMBRA) de uma ilha
 // cobre o retangulo da ilha inteira, e a ilha opaca pintada logo depois
 // esconde tudo o que caiu dentro dela: era preenchimento com mistura jogado

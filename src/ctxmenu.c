@@ -1,4 +1,5 @@
 #include "ctxmenu.h"
+#include "agenda.h"
 #include "colfixas.h"
 #include "perfisessao.h"
 #include "catalogo.h"
@@ -876,7 +877,10 @@ static void espelharAssistido(int atual, const CatItem *ci, int intencao) {
     // O CARIMBO DE "TIRAR DE CONTINUAR" (#244). Sem ele a proxima passada
     // readmitia o item pelo /sync/playback que o servidor ainda devolvia (ou
     // por uma pausa que o DELETE nao alcancou), so sem a barra.
-    prog_marcar_removido(ci->imdb);
+    // NUVIO CLEAN LEGACY: a serie que ainda tem episodio por vir nao leva o carimbo (o dono, 22/12/2026:
+    // Nocturne marcada como vista sumia do Continuar): o card volta com o proximo episodio e a data dele.
+    if (strcmp(ci->tipo, "series") || !agenda_seguinte(ci->imdb, ci->temporada, ci->episodio + 1, NULL, NULL, NULL))
+      prog_marcar_removido(ci->imdb);
     // E O CARD SAI DA FILEIRA NA HORA (#244): zerar a barra deixava os cards da
     // obra ali, "marca todos mas nao remove nenhum". Mesma remocao do "Tirar".
     // Depois de zerar: tirar desloca a janela e `atual` deixaria de valer.

@@ -638,7 +638,10 @@ int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long 
   if (ag.dataProx[0]) {
     int d = agenda_dias(ag.dataProx);
     if (d == AG_SEM_DATA || ag.temporada <= 0 || ag.episodio <= 0) return 0;
-    if (!(ag.temporada > t || (ag.temporada == t && ag.episodio >= e))) return 0;
+    // O QUE AINDA NAO FOI AO AR NAO PODE TER SIDO VISTO (o dono, 22/12/2026: Nocturne marcada inteira como
+    // vista, o S1E10 so no dia 24, e a serie saia do Continuar): com data de amanha em diante ele e o
+    // proximo, mesmo que o "ultimo visto" ja seja ele.
+    if (d <= 0 && !(ag.temporada > t || (ag.temporada == t && ag.episodio >= e))) return 0;
     if (pt) *pt = ag.temporada;
     if (pe) *pe = ag.episodio;
     if (ms) *ms = (long long)time(NULL) * 1000LL + (long long)d * 86400000LL + 1;

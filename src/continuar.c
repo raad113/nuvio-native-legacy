@@ -87,8 +87,11 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       snprintf(base, sizeof base, "%s", ci->imdb);
       { char *c = strchr(base, ':'); if (c) *c = 0; }
       if (agenda_registro_em(base, &ag)) {
+        int dp = ag.dataProx[0] ? agenda_dias(ag.dataProx) : AG_SEM_DATA;
+        // De amanha em diante: ninguem o viu ainda, mesmo marcado (a serie inteira marcada como vista)
         int depois = ag.temporada > ci->temporada ||
-                     (ag.temporada == ci->temporada && ag.episodio > ci->episodio);
+                     (ag.temporada == ci->temporada && ag.episodio > ci->episodio) ||
+                     (dp != AG_SEM_DATA && dp > 0);
         copia = *ci;
         copia.restanteMin = 0;
         copia.progresso = 0;
