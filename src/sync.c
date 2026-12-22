@@ -1577,8 +1577,16 @@ static double syncRelogioMs(void) {
 }
 enum { SP_ADDONS, SP_CRED, SP_ORDEM, SP_COLECOES, SP_SINCRONIZAR, SP_BIBLIOTECA,
        SP_VISTOS, SP_REMONTAR, SP_AJUSTES, SP_PROGRESSO, SP_N };
+extern void perfupd_marca(const char *) NV_PERFIL_OPCIONAL;
 static double spMs[SP_N], spMarca;
-static void spMarcar(int fase) { double t = syncRelogioMs(); spMs[fase] += t - spMarca; spMarca = t; }
+// Cada passo tambem com nome no "[quadro]" (perfupd.h): "app:5098" so dizia "a sincronizacao" (22/12/2026).
+static void spQuadro(const char *nome) { if (perfupd_marca) perfupd_marca(nome); }
+static void spMarcar(int fase) {
+  static const char *const Q[SP_N] = { "sync:addons", "sync:credenciais", "sync:ordem", "sync:colecoes",
+    "sync:sincronizar", "sync:biblioteca", "sync:vistos", "sync:remontar", "sync:ajustes", "sync:progresso" };
+  double t = syncRelogioMs(); spMs[fase] += t - spMarca; spMarca = t;
+  spQuadro(Q[fase]);
+}
 static void spRelatar(void) {
   static const char *const NOME[SP_N] = { "addons", "credenciais", "ordem", "colecoes",
     "sincronizar", "biblioteca", "vistos", "remontar", "ajustes", "progresso" };
@@ -1642,7 +1650,7 @@ void sync_passo(unsigned agoraMs) {
         desc_refazer_continuar();
       }
     } else syncprog_esquecer();
-  }
+  } spQuadro("sync:progresso-cedo");
   // ANTES DA PORTEIRA de `fioPronto`: ver o comentario em rodar(). O resto do
   // ciclo continua sendo aplicado de uma vez, no fim — addons e progresso
   // saem na frente para a descoberta e o retorno ao que estava sendo visto.
@@ -1662,7 +1670,7 @@ void sync_passo(unsigned agoraMs) {
           desc_repetir_addons(); }
       temAddonsRem = 0;
     }
-  }
+  } spQuadro("sync:addons-cedo");
   if (PRONTO_LER(estruturaCedo)) {
     __atomic_store_n(&estruturaCedo, 0, __ATOMIC_RELAXED);
     if (nv_perfil_sessao_travar(sessaoDoCiclo)) {
@@ -1684,7 +1692,8 @@ void sync_passo(unsigned agoraMs) {
   //
   // Custo no caso comum: uma comparacao de inteiro (cat_n) e um strcmp de 16
   // bytes. Nada e refeito enquanto o catalogo for o mesmo.
-  contalib_reconciliar();
+  spQuadro("sync:estrutura-cedo");
+  contalib_reconciliar(); spQuadro("sync:reconciliar");
   if (!fioVivo || !PRONTO_LER(fioPronto)) return;
   fioVivo = 0;
   __atomic_store_n(&fioPronto, 0, __ATOMIC_RELAXED);

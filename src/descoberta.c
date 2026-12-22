@@ -3953,6 +3953,94 @@ static volatile int cwVivo, cwDeNovo;
 static pthread_mutex_t cwFilaTrava = PTHREAD_MUTEX_INITIALIZER;
 void desc_refazer_continuar(void);
 
+// NUVIO CLEAN LEGACY: A FILEIRA COMO ESTA NA TELA, SALVA (cat_gravar_continuar) e devolvida na abertura.
+// `ultSalvo`: ids e barras da ultima gravada ou restaurada; igual, nada e escrito.
+static struct { char id[sizeof(((CatItem *)0)->imdb)]; int prog; } ultSalvo[CONT_MAX];
+static int nUltSalvo = -1;
+static NvPerfilSessao ultSalvoSessao;
+static pthread_mutex_t salvoTrava = PTHREAD_MUTEX_INITIALIZER;
+static int cwSeguir(const CatItem *c) {
+  return c->progresso == 0 && (trakt_e_a_seguir(c->imdb) || simkl_e_a_seguir(c->imdb) || cwo_cartao_a_seguir(c->imdb));
+}
+static int cwLembrar(const CatItem *v, int n, NvPerfilSessao sessao) {   // salvoTrava tomada; quantos lugares mudaram
+  int i, dif = nUltSalvo < 0 || ultSalvoSessao != sessao ? n + 1 : abs(n - nUltSalvo);
+  for (i = 0; i < n; i++) {
+    if (nUltSalvo >= 0 && ultSalvoSessao == sessao && i < nUltSalvo && (strcmp(ultSalvo[i].id, v[i].imdb) || ultSalvo[i].prog != v[i].progresso)) dif++;
+    snprintf(ultSalvo[i].id, sizeof ultSalvo[i].id, "%s", v[i].imdb);
+    ultSalvo[i].prog = v[i].progresso;
+  }
+  nUltSalvo = n; ultSalvoSessao = sessao;
+  return dif;
+}
+static void salvarContinuar(NvPerfilSessao sessao) {
+  const char *seg[CONT_MAX];
+  CatContExtra ex[CONT_MAX];
+  CatItem *v = malloc(sizeof(CatItem) * CONT_MAX);
+  int i, n = 0, k = 0, dif = 0;
+  if (!v) return;
+  pthread_mutex_lock(&salvoTrava);
+  if (nv_perfil_sessao_travar(sessao)) {
+    n = cat_copiar_fileira("continue_watching", v, CONT_MAX, NULL);
+    memset(ex, 0, sizeof ex);
+    for (i = 0; i < n; i++) {
+      ex[i].estreiaMs = cwo_estreia(v[i].imdb);
+      ex[i].futuro = cwo_e_futuro(v[i].imdb);
+      if ((ex[i].aSeguir = cwSeguir(&v[i]))) seg[k++] = v[i].imdb;
+    }
+    cwo_salvos_definir(seg, k);
+    dif = cwLembrar(v, n, sessao);
+    nv_perfil_sessao_destravar();
+    if (dif) {
+      int ok = cat_gravar_continuar(v, ex, n, sessao);
+      if (!ok) nUltSalvo = -1;   // tenta de novo na proxima
+      printf("[desc] continuar assistindo: fileira salva para a proxima abertura: %d, %d mudanca(s)%s\n", n, dif, ok ? "" : " (falhou)");
+    } else printf("[desc] continuar assistindo: igual a fileira salva (%d)\n", n);
+    fflush(stdout);
+  }
+  pthread_mutex_unlock(&salvoTrava);
+  free(v);
+}
+static void *fioSalvarContinuar(void *u) {
+  NvPerfilSessao s = *(NvPerfilSessao *)u;
+  free(u);
+  salvarContinuar(s);
+  return NULL;
+}
+// Do fio de desenho (sair do player, tirar um cartao): grava noutro fio.
+void desc_salvar_continuar(void) {
+  pthread_t t;
+  NvPerfilSessao *s = malloc(sizeof *s);
+  if (!s) return;
+  *s = nv_perfil_sessao_ler();
+  if (pthread_create(&t, NULL, fioSalvarContinuar, s)) free(s); else pthread_detach(t);
+}
+// Na abertura, logo depois de cat_ler_cache: a ultima fileira por cima da do cache.
+int desc_restaurar_continuar(void) {
+  const char *seg[CONT_MAX], *fut[CONT_MAX];
+  CatContExtra ex[CONT_MAX];
+  CatItem *v = malloc(sizeof(CatItem) * CONT_MAX);
+  int i, n, k = 0, kf = 0;
+  if (!v) return 0;
+  n = cat_ler_continuar(v, ex, CONT_MAX);
+  if (n >= 0) {
+    for (i = 0; i < n; i++) {
+      if (ex[i].estreiaMs != CWO_SEM_DATA) cwo_marcar_estreia(v[i].imdb, ex[i].estreiaMs);
+      if (ex[i].futuro && ex[i].estreiaMs != CWO_SEM_DATA && ex[i].estreiaMs > (long long)time(NULL) * 1000LL) fut[kf++] = v[i].imdb;
+      if (ex[i].aSeguir) seg[k++] = v[i].imdb;
+    }
+    cwo_publicar_futuros(fut, kf);
+    cwo_salvos_definir(seg, k);
+    cat_trocar_continuar(v, n);
+    pthread_mutex_lock(&salvoTrava);
+    cwLembrar(v, n, nv_perfil_sessao_ler());
+    pthread_mutex_unlock(&salvoTrava);
+    printf("[desc] continuar assistindo: fileira da ultima vez restaurada: %d\n", n);
+    fflush(stdout);
+  }
+  free(v);
+  return n > 0 ? n : 0;
+}
+
 static void *fioContinuar(void *u) {
   // static: 40 CatItem sao ~680 KB; um fio de refazagem por vez (cwVivo).
   static CatItem lote[CONT_MAX];
@@ -3974,6 +4062,7 @@ static void *fioContinuar(void *u) {
     }
     pthread_mutex_unlock(&cwPubTrava);
     nv_perfil_sessao_destravar();
+    salvarContinuar(sessao);
     localizarContinuarPublicado();
   }
 fim:
@@ -4046,6 +4135,7 @@ int desc_continuar_otimista(int indice) {
     if (travou) cwGerNaTela = __atomic_add_fetch(&cwGer, 1u, __ATOMIC_RELAXED);
   }
   if (travou) pthread_mutex_unlock(&cwPubTrava);
+  if (mudou) desc_salvar_continuar();
   printf("[desc] continuar assistindo: %s %s ao sair do player (local; a refacao confirma)\n",
          novo.imdb, mudou ? "na frente" : "ja estava na frente");
   fflush(stdout);
@@ -4087,6 +4177,7 @@ static void publicarMontagem(const CatItem *lote, int n, const CatFileira *fils,
   cat_definir_tudo(lote, n, fils, nf);
   cwDepoisDePublicar(cw, k);
   nv_perfil_sessao_destravar();
+  salvarContinuar(descSessao());
   printf("[perf] publicarMontagem: %d itens, %d fileiras, %.1f ms\n", n, nf, cat_relogio_ms() - t0);
   fflush(stdout);
 }
@@ -4125,7 +4216,7 @@ int desc_tirar_continuar(const char *imdb, int temporada, int episodio) {
   prog_chave(chave, sizeof chave, imdb, temporada, episodio);
   prog_remover(chave);
   prog_marcar_removido(imdb);
-  return cat_tirar_continuar(imdb);
+  { int r = cat_tirar_continuar(imdb); if (r) desc_salvar_continuar(); return r; }
 }
 
 // A ORDEM DOS CANDIDATOS A FILEIRA, com as preferencias de AGORA.

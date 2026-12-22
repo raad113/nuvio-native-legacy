@@ -399,7 +399,7 @@ static int historicoDe(const CatItem *ci) {
 // pergunta de continuar.c/home.c.
 static int itemASeguir(const CatItem *ci) {
   return ci && ci->progresso == 0 &&
-         (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_conta_a_seguir(ci->imdb));
+         (trakt_e_a_seguir(ci->imdb) || simkl_e_a_seguir(ci->imdb) || cwo_cartao_a_seguir(ci->imdb));
 }
 
 // O UNICO CAMINHO PARA DENTRO DE ops[]. Ver a nota em CTX_MAX.
@@ -887,7 +887,8 @@ static void espelharAssistido(int atual, const CatItem *ci, int intencao) {
     cat_zerar_progresso(atual);
     { char obra[sizeof ci->imdb];   // `ci` aponta para o bloco que a poda desloca
       snprintf(obra, sizeof obra, "%s", ci->imdb);
-      cat_tirar_continuar(obra); }
+      cat_tirar_continuar(obra);
+      desc_salvar_continuar(); }
   }
 }
 

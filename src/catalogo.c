@@ -1004,10 +1004,12 @@ int cat_apagar_cache(void) {
   caminhoCache(NULL, caminho, sizeof caminho);
   CACHE_FS_TRAVAR();
   foi = (remove(caminho) == 0);
+  { char cw[640]; snprintf(cw, sizeof cw, "%s.cw", caminho); if (remove(cw) == 0) foi = 1; }
   if (cachePorPerfil && cacheUltimoUsuario[0]) {
     for (int p = 1; p <= CONTA_PERFIL_MAX; p++) {
       caminhoCachePerfil(caminho, sizeof caminho, cacheUltimoUsuario, p);
       if (remove(caminho) == 0) foi = 1;
+      { char cw[640]; snprintf(cw, sizeof cw, "%s.cw", caminho); if (remove(cw) == 0) foi = 1; }
       snprintf(caminho, sizeof caminho, "%s/catalogo-%016llx-p%d.bin.tmp", dirCache,
                cacheDonoHash(cacheUltimoUsuario), p);
       remove(caminho);
@@ -1259,6 +1261,86 @@ int cat_ler_cache(const char *dirArte) {
 }
 
 int cat_do_cache(void) { return veioDoCache; }
+
+// A FILEIRA "CONTINUAR ASSISTINDO" NO DISCO (ver catalogo.h). `caminho`.cw, ao lado do cache.
+static void cabecalhoContinuar(CacheCab *c, int qtd) {
+  memset(c, 0, sizeof *c);
+  c->magia = CACHE_MAGIA_RLE; c->versao = CACHE_VERSAO;
+  c->tamItem = (unsigned)sizeof(CatItem); c->tamFileira = (unsigned)sizeof(CatContExtra);
+  c->nItens = qtd; c->ingles = ajustes_idioma();
+  snprintf(c->metadataLanguage, sizeof c->metadataLanguage, "%s", cacheMetadataLanguage());
+  identidadeAtual(c->usuario, sizeof c->usuario, &c->perfil);
+}
+int cat_gravar_continuar(const CatItem *lista, const CatContExtra *ex, int qtd, uint64_t sessaoEsperada) {
+  static pthread_mutex_t gravaTrava = PTHREAD_MUTEX_INITIALIZER;
+  char caminho[600], alvo[640], tmp[680];
+  CacheCab c;
+  unsigned char *enc;
+  unsigned long long encN;
+  size_t rawN;
+  FILE *f = NULL;
+  int fd, ok;
+  if (!lista || !ex || qtd < 0 || !nv_perfil_sessao_travar(sessaoEsperada)) return 0;
+  caminhoCache(NULL, caminho, sizeof caminho);
+  cabecalhoContinuar(&c, qtd);
+  nv_perfil_sessao_destravar();
+  snprintf(alvo, sizeof alvo, "%s.cw", caminho);
+  snprintf(tmp, sizeof tmp, "%s.tmp-cw-XXXXXX", caminho);   // cat_apagar_cache varre este prefixo
+  rawN = sizeof(CatItem) * (size_t)qtd;
+  encN = rleCodificar((const unsigned char *)lista, rawN, NULL);
+  enc = malloc(encN ? (size_t)encN : 1);
+  if (!enc) return 0;
+  rleCodificar((const unsigned char *)lista, rawN, enc);
+  pthread_mutex_lock(&gravaTrava);
+  CACHE_FS_TRAVAR();
+  fd = mkstemp(tmp);
+  if (fd >= 0) {
+    if (fchmod(fd, 0600) == 0) f = fdopen(fd, "wb");
+    if (!f) { close(fd); remove(tmp); }
+  }
+  ok = f && fwrite(&c, sizeof c, 1, f) == 1 && fwrite(&encN, sizeof encN, 1, f) == 1 &&
+       fwrite(enc, 1, (size_t)encN, f) == (size_t)encN &&
+       (!qtd || fwrite(ex, sizeof *ex, (size_t)qtd, f) == (size_t)qtd);
+  if (f && fclose(f) != 0) ok = 0;
+  CACHE_FS_LIBERAR();
+  free(enc);
+  // Conta/perfil trocado durante a escrita: o arquivo temporario morre aqui.
+  if (f && ok && nv_perfil_sessao_travar(sessaoEsperada)) {
+    CACHE_FS_TRAVAR();
+    ok = rename(tmp, alvo) == 0;
+    CACHE_FS_LIBERAR();
+    nv_perfil_sessao_destravar();
+  } else ok = 0;
+  if (f && !ok) remove(tmp);
+  if (ok) CACHE_MARCAR_SUJO();
+  pthread_mutex_unlock(&gravaTrava);
+  return ok;
+}
+int cat_ler_continuar(CatItem *lista, CatContExtra *ex, int max) {
+  char caminho[600], alvo[640];
+  CacheCab c, quer;
+  unsigned long long encN = 0;
+  unsigned char *enc = NULL;
+  size_t rawN;
+  int r = -1;
+  FILE *f;
+  caminhoCache(NULL, caminho, sizeof caminho);
+  snprintf(alvo, sizeof alvo, "%s.cw", caminho);
+  if (!(f = fopen(alvo, "rb"))) return -1;
+  if (fread(&c, sizeof c, 1, f) == 1 && c.nItens >= 0 && c.nItens <= max) {
+    cabecalhoContinuar(&quer, c.nItens);
+    rawN = sizeof(CatItem) * (size_t)c.nItens;
+    if (!memcmp(&c, &quer, sizeof c) && fread(&encN, sizeof encN, 1, f) == 1 &&
+        encN <= (unsigned long long)rawN * 2 + 64 && (enc = malloc(encN ? (size_t)encN : 1)) &&
+        fread(enc, 1, (size_t)encN, f) == (size_t)encN &&
+        rleDecodificar(enc, (size_t)encN, (unsigned char *)lista, rawN) &&
+        (!c.nItens || fread(ex, sizeof *ex, (size_t)c.nItens, f) == (size_t)c.nItens))
+      r = c.nItens;
+  }
+  free(enc);
+  fclose(f);
+  return r;
+}
 
 // ASSINATURA DE UM CATALOGO: o que a home DESENHA dele — fileiras (chave,
 // titulo, janela) e a identidade de cada item (imdb, tipo). FNV-1a sobre isso.

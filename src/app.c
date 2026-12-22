@@ -3704,7 +3704,7 @@ static void perfilAbrirSessao(int antes) {
   if (antes > 0 && antes != perfis_ativo()) desc_esperar_conta();
   sync_abrir_sessao(antes);
   cat_cache_substituido();
-  cat_ler_cache(perfilDirArte);
+  if (cat_ler_cache(perfilDirArte)) desc_restaurar_continuar();
   debrid_abrir_sessao(perfis_sessao_geracao());
   ajustes_provedores_abrir_sessao();
   trocarSalvosDePerfil();

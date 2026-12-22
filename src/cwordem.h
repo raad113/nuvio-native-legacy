@@ -125,6 +125,9 @@ int cwo_data_curta(long long estreiaMs, long long agoraMs, int idioma, int maius
 void cwo_conta_definir(const char *const *ids, int n);
 // Tambem diz sim para os ajustados pela desmarcacao (cwo_ajustados_definir).
 int  cwo_conta_a_seguir(const char *id);
+// Os "a seguir" da fileira salva no disco, e a pergunta dos cartoes (conta ou salvos).
+void cwo_salvos_definir(const char *const *ids, int n);
+int  cwo_cartao_a_seguir(const char *id);
 void cwo_ajustados_definir(const char *const *ids, int n);
 // A virada de temporada do enfeite (S3E10 nao existe, vira S4E1) muda o id.
 void cwo_conta_trocar(const char *velho, const char *novo);

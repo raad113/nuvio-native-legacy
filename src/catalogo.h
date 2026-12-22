@@ -268,6 +268,13 @@ int  cat_apagar_cache(void);
 // tela vazia e ERRADO sobre o cache: a home iria de 16 fileiras para 1 e
 // voltaria a crescer na frente do dono. Com o cache no ar, ela espera o
 // catalogo completo. Sem cache, publica em partes como antes.
+// NUVIO CLEAN LEGACY: "Continuar assistindo" num arquivo so dela, gravado a cada mudanca da fileira. O cache
+// inteiro so sai no fim de uma montagem completa, entao a abertura mostrava uma fileira velha (o dono,
+// 22/12/2026). Mesma guarda de dono/perfil/idioma do cache. Nunca no fio de desenho (gravar).
+typedef struct { long long estreiaMs; int futuro, aSeguir; } CatContExtra;
+int cat_gravar_continuar(const CatItem *lista, const CatContExtra *ex, int qtd, uint64_t sessaoEsperada);
+// Le para `lista`/`ex` (ate `max`); -1 sem arquivo valido. Nao publica.
+int cat_ler_continuar(CatItem *lista, CatContExtra *ex, int max);
 int  cat_do_cache(void);
 void cat_cache_substituido(void);
 

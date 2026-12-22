@@ -332,6 +332,9 @@ void desc_localizar_indices(const int *idx, int n);
 void desc_sinopse_hero(const int *idx, int n);
 // Texto e arte localizados ja conhecidos (memoria + loc-texto.txt) aplicados ao
 // catalogo que veio do cache, sem rede (#213). Devolve quantos mudaram.
+// Nuvio Clean Legacy: a fileira Continuar assistindo como estava na ultima vez (depois de cat_ler_cache).
+int desc_restaurar_continuar(void);
+void desc_salvar_continuar(void);   // um cartao saiu da fileira: grava noutro fio
 int desc_localizar_catalogo_cache(void);
 // Esquece o texto localizado (memoria e arquivo). Logout.
 void desc_loc_apagar(void);

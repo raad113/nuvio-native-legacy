@@ -183,6 +183,28 @@ int cwo_conta_a_seguir(const char *id) {
   return sim;
 }
 
+// NUVIO CLEAN LEGACY: os "a seguir" da fileira SALVA. Na abertura o Trakt e o Simkl ainda nao responderam
+// e as tabelas deles estao vazias; sem isto os cartoes restaurados perdiam o "A seguir".
+static char salvoSeg[CWO_FILEIRA_MAX][64];
+static int nSalvoSeg;
+void cwo_salvos_definir(const char *const *ids, int n) {
+  int i, k = 0;
+  pthread_mutex_lock(&contaTrava);
+  for (i = 0; ids && i < n && k < CWO_FILEIRA_MAX; i++)
+    if (ids[i] && ids[i][0]) snprintf(salvoSeg[k++], sizeof salvoSeg[0], "%s", ids[i]);
+  nSalvoSeg = k;
+  pthread_mutex_unlock(&contaTrava);
+}
+int cwo_cartao_a_seguir(const char *id) {
+  int i, sim = 0;
+  if (!id || !id[0]) return 0;
+  if (cwo_conta_a_seguir(id)) return 1;
+  pthread_mutex_lock(&contaTrava);
+  for (i = 0; i < nSalvoSeg && !sim; i++) sim = !strcmp(salvoSeg[i], id);
+  pthread_mutex_unlock(&contaTrava);
+  return sim;
+}
+
 void cwo_conta_trocar(const char *velho, const char *novo) {
   int i;
   if (!velho || !novo || !novo[0]) return;
