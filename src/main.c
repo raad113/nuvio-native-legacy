@@ -2212,7 +2212,7 @@ int main(int argc, char **argv) {
     Uint64 t0 = NV_T0();
     tex_upl_n = 0; tex_upl_bytes = 0;
     // Not over a playing film: only the menus are being looked at.
-    amostra_ligar(ajustes_log_editor() && !player_aberto());
+    amostra_ligar(!player_aberto());
     amostra_quadro();
     gputempo_quadro_inicio();   // the GPU clock brackets uploads + draw
     NV_ETAPA("laco: texturas");

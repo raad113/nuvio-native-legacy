@@ -26,6 +26,7 @@ static Amo amo[N_AMO], pior[N_AMO];
 static volatile int nAmo;
 static int nPior, ligada, pronta;   // pronta: 1 = timer made, -1 = this TV can't
 static timer_t rel;
+static const char *motivo = "off";
 static uintptr_t baseNossa, codIni, codFim, pilhaFim;
 
 static int acharNossa(struct dl_phdr_info *i, size_t s, void *u) {
@@ -71,20 +72,26 @@ static void preparar(void) {
   struct sigevent ev;
   pthread_attr_t at;
   void *p = NULL; size_t t = 0;
-  pronta = -1;
+  pronta = -1; motivo = "own code or stack not found";
   dl_iterate_phdr(acharNossa, NULL);
   if (!codFim || pthread_getattr_np(pthread_self(), &at)) return;
   if (!pthread_attr_getstack(&at, &p, &t)) pilhaFim = (uintptr_t)p + t;
   pthread_attr_destroy(&at);
   if (!pilhaFim) return;
-  if (sigaction(SIGPROF, NULL, &ant) || (ant.sa_handler != SIG_DFL && ant.sa_handler != SIG_IGN)) return;   // someone else's
+  static const int SINAIS[] = { SIGPROF, SIGVTALRM, SIGUSR2 };
+  int sig = 0;
+  for (int i = 0; i < 3 && !sig; i++)   // never one somebody else uses
+    if (!sigaction(SINAIS[i], NULL, &ant) && (ant.sa_handler == SIG_DFL || ant.sa_handler == SIG_IGN)) sig = SINAIS[i];
+  if (!sig) { motivo = "no free signal"; return; }
   memset(&sa, 0, sizeof sa);
   sa.sa_sigaction = colher; sa.sa_flags = SA_SIGINFO | SA_RESTART | SA_ONSTACK;
-  if (sigaction(SIGPROF, &sa, NULL)) return;
+  if (sigaction(sig, &sa, NULL)) { motivo = "signal refused"; return; }
+  { sigset_t m; sigemptyset(&m); sigaddset(&m, sig); pthread_sigmask(SIG_UNBLOCK, &m, NULL); }
   memset(&ev, 0, sizeof ev);
-  ev.sigev_notify = SIGEV_THREAD_ID; ev.sigev_signo = SIGPROF;
+  ev.sigev_notify = SIGEV_THREAD_ID; ev.sigev_signo = sig;
   ev.sigev_notify_thread_id = (pid_t)syscall(SYS_gettid);
-  if (!timer_create(CLOCK_MONOTONIC, &ev, &rel)) pronta = 1;
+  if (timer_create(CLOCK_MONOTONIC, &ev, &rel)) { motivo = "timer refused"; return; }
+  pronta = 1; motivo = "on";
 }
 static void armar(int ini) {
   struct itimerspec t;
@@ -93,7 +100,7 @@ static void armar(int ini) {
   timer_settime(rel, 0, &t, NULL);
 }
 void amostra_ligar(int sim) {
-  if (sim && !pronta) preparar();
+  if (sim && !pronta) { preparar(); printf("[nuvioclean] slow-frame recorder: %s\n", motivo); fflush(stdout); }
   if (ligada && !sim) { armar(0); nAmo = nPior = 0; }
   ligada = sim && pronta == 1;
 }

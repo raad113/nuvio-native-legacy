@@ -1,6 +1,7 @@
 #ifndef NV_AMOSTRA_H
 #define NV_AMOSTRA_H
-// Nuvio Clean Legacy: WHAT WAS RUNNING IN A SLOW FRAME (Android, editors with "send the log" on).
+// Nuvio Clean Legacy: WHAT WAS RUNNING IN A SLOW FRAME (Android). It only goes in the log, which leaves the
+// TV when the viewer sends it. (3.1.6 needed a setting that was off, and the owner's log came without it.)
 // A timer wakes only when a frame is past AMOSTRA_INI_MS: a normal frame costs one timer call. Every
 // AMOSTRA_PASSO_MS it notes where the drawing thread is and which of our functions called it (return
 // addresses found on its own stack). Only code addresses, relative to the library; read them with
