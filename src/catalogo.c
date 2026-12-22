@@ -1170,6 +1170,7 @@ int cat_gravar_cache(const char *dirArte) {
   return cat_gravar_cache_se_identidade(dirArte, dono, perfil);
 }
 
+static __thread int lendoCache;
 int cat_ler_cache(const char *dirArte) {
   char caminho[600];
   char usuario[64];
@@ -1256,7 +1257,11 @@ int cat_ler_cache(const char *dirArte) {
   fclose(f);
   // Reaproveita o caminho de troca de bloco, que ja e o seguro para o fio de
   // desenho — e o que corta as janelas de fileira pelo tamanho real.
+  // Without the trend history: this is the order of the last visit, not today's (it was being saved as
+  // today's, so a title never moved), and its files must not hold the start.
+  lendoCache = 1;
   cat_definir_tudo(novo, c.nItens, lidas, nLidas);
+  lendoCache = 0;
   veioDoCache = 1;
   free(novo);
   printf("[cat] cache lido: %d titulos, %d fileiras\n", c.nItens, nLidas);
@@ -2656,7 +2661,7 @@ void cat_definir_tudo(const CatItem *lista, int qtd,
         CatFileira f = novasFils[k];
         if (f.ini < 0 || f.ini > novoN || (f.n < 1 && !f.estado)) continue;
         if (f.ini + f.n > novoN) f.n = novoN - f.ini;
-        if (f.n > 0) tend_registrar(&f, novo);
+        if (f.n > 0 && !lendoCache) tend_registrar(&f, novo);
       }
     }
     // O progresso e por imdb e vive em progresso.c, entao sobrevive a troca —

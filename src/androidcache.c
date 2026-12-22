@@ -124,6 +124,35 @@ void nv_android_cache_migrate(const char *data) {
   closedir(d);
 }
 #ifdef NV_ANDROID
+/* The size check walks the whole tree. It ran twice on every write, on the
+ * writer's thread: the daily trend job (2 files per Home row) held the start
+ * for 12 s on the owner's TV (22/12/2026). Now the writes are only counted; the
+ * walk runs on a thread of its own, when the count passes the limit or the size
+ * isn't known yet, and at most once every 20 s. main.c still trims at start. */
+#include <time.h>
+static pthread_mutex_t contaTrava = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t contaBytes; static int contaSabida, contaVivo; static time_t contaQuando;
+static time_t agoraMono(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return t.tv_sec; }
+static void *fioTrim(void *u) {
+  (void)u;
+  sleep(contaSabida ? 1 : 5);   /* the start and bursts of writes first */
+  pthread_mutex_lock(&contaTrava); contaBytes=0; pthread_mutex_unlock(&contaTrava);   /* what is written meanwhile counts again */
+  nv_android_cache_trim(NV_ANDROID_CACHE_BYTES);
+  uint64_t b=nv_android_cache_size();
+  pthread_mutex_lock(&contaTrava);
+  contaBytes+=b; contaSabida=1; contaQuando=agoraMono(); contaVivo=0;
+  pthread_mutex_unlock(&contaTrava);
+  return NULL;
+}
+static void contar(uint64_t bytes) {
+  pthread_mutex_lock(&contaTrava);
+  contaBytes+=bytes;
+  if (!contaVivo && (!contaSabida || (contaBytes>NV_ANDROID_CACHE_BYTES && agoraMono()-contaQuando>=20))) {
+    pthread_t t; contaVivo=1;
+    if (pthread_create(&t,NULL,fioTrim,NULL)) contaVivo=0; else pthread_detach(t);
+  }
+  pthread_mutex_unlock(&contaTrava);
+}
 /* Native cache writers include direct stdio (EPG/trailers) and atomic
  * rename (images/catalogues). Enforce the same budget at both boundaries. */
 int __real_fclose(FILE *f);
@@ -141,13 +170,15 @@ int __wrap_fclose(FILE *f) {
   int rc=__real_fclose(f);
   if (cached && !rc) {
     nv_android_cache_touch(p);
-    if (writing) nv_android_cache_trim(NV_ANDROID_CACHE_BYTES);
+    struct stat st;
+    if (writing) contar(!stat(p,&st) ? (uint64_t)st.st_size : 0);
   }
   return rc;
 }
 int __wrap_rename(const char *a,const char *b) {
   int rc=__real_rename(a,b);
-  if (!rc && cachePath(b)) nv_android_cache_trim(NV_ANDROID_CACHE_BYTES);
+  /* a file from inside the cache was counted when it was closed */
+  if (!rc && cachePath(b) && !cachePath(a)) { struct stat st; contar(!stat(b,&st) ? (uint64_t)st.st_size : 0); }
   return rc;
 }
 #endif
