@@ -541,6 +541,17 @@ class NuvioActivity : SDLActivity() {
         return true
     }
 
+    // Called from C (android_espaco_livre_mb), before an update is downloaded. Counts what Android
+    // would clear by itself (other apps' caches), as its installer does. -1 = unknown.
+    fun espacoLivreMb(): Int = try {
+        val livre = cacheDir.usableSpace
+        val total = if (Build.VERSION.SDK_INT >= 26) try {
+            val sm = getSystemService(android.os.storage.StorageManager::class.java)
+            maxOf(livre, sm.getAllocatableBytes(sm.getUuidForPath(cacheDir)))
+        } catch (e: java.io.IOException) { livre } else livre
+        (total / 1_000_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    } catch (e: Exception) { -1 }
+
     // Chamado pelo C (android_instalar_apk, atualizacao.c), do fio do SDL.
     // 1 = instalador aberto, 2 = falta a permissao "instalar apps desta fonte"
     // (abre a tela dela), 0 = falhou. Nao bloqueia: o resultado e do sistema.

@@ -38,6 +38,9 @@ modest TV boxes, and it uses the same skip data as the Nuvio Clean app for Andro
 2. Open it and type the code **`8453195`**.
 3. Choose **Install**. That's it: the app updates itself from then on.
 
+> **"App not installed"?** The TV is most likely full, although Android doesn't say so. The app needs about
+> **500 MB free**. Open Settings › Storage on the TV, delete an app you don't use, then type the code again.
+
 Prefer the file? Grab `NuvioCleanLegacy.apk` from the
 [latest release](https://github.com/raad113/nuvio-native-legacy/releases/latest).
 
@@ -161,6 +164,9 @@ The app speaks **English and Arabic** (and 29 more languages from Nuvio Legacy).
 1. على جهاز أندرويد TV أو Google TV، ثبّت تطبيق **Downloader** من متجر Play.
 2. افتحه واكتب الرمز **`8453195`**.
 3. اختر **تثبيت**. هذا كل شيء، وبعدها يحدّث التطبيق نفسه بنفسه.
+
+> **ظهرت رسالة «التطبيق ليس مثبتًا»؟** غالباً لا توجد مساحة كافية على التلفاز، لكن أندرويد لا يوضّح ذلك. يحتاج التطبيق
+> إلى نحو **500 ميجابايت** فارغة. افتح الإعدادات › التخزين، واحذف تطبيقاً لا تستخدمه، ثم اكتب الرمز مرة أخرى.
 
 تفضّل الملف مباشرة؟ نزّل `NuvioCleanLegacy.apk` من
 [أحدث إصدار](https://github.com/raad113/nuvio-native-legacy/releases/latest).

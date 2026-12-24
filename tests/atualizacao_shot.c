@@ -152,7 +152,7 @@ int main(int argc, char **argv) {
     snprintf(cam, sizeof cam, "%s/ajustes.txt", dir);
     f = fopen(cam, "w");
     assert(f);
-    fprintf(f, "idioma 0\nselected_theme 2\nvidroLocal %d\n", vid && *vid == '0' ? 1 : 0);
+    fprintf(f, "idioma %s\nselected_theme 2\nvidroLocal %d\n", getenv("NUVIO_SHOT_IDIOMA") ? getenv("NUVIO_SHOT_IDIOMA") : "0", vid && *vid == '0' ? 1 : 0);
     fclose(f);
     ajustes_dir(dir); }
   assert(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) == 0);
@@ -207,6 +207,10 @@ int main(int argc, char **argv) {
   soEncenada = 0;
   semear(AT_FALHOU, 0.0f, "Verificando", 1);
   quadros(20, "falhou");
+  semear(AT_FALHOU, 0.0f, "", 1);
+  semEspacoLivre = 120;
+  quadros(20, "sem-espaco");
+  semEspacoLivre = -1;
 
   // Rolar ate o fim nao mexe no foco e chega no fim.
   semear(AT_PARADO, 0.0f, "", 1);

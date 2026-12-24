@@ -323,6 +323,22 @@ int android_preparar_apk(const char *caminho) {
   return ok;
 }
 
+int android_espaco_livre_mb(void) {
+  JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+  jobject act = (jobject)SDL_AndroidGetActivity();
+  jclass cls;
+  jmethodID m;
+  int r = -1;
+  if (!env || !act) return -1;
+  cls = (*env)->GetObjectClass(env, act);
+  m = cls ? (*env)->GetMethodID(env, cls, "espacoLivreMb", "()I") : NULL;
+  if (m) r = (int)(*env)->CallIntMethod(env, act, m);
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); r = -1; }
+  if (cls) (*env)->DeleteLocalRef(env, cls);
+  (*env)->DeleteLocalRef(env, act);
+  return r;
+}
+
 int android_instalar_apk(const char *caminho) {
   JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
   jobject act = (jobject)SDL_AndroidGetActivity();

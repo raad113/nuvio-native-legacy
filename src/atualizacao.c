@@ -37,6 +37,7 @@
 #include "android.h"
 #include <sys/stat.h>
 #endif
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -222,6 +223,12 @@ static char soUrl[512];
 static char soHash[80];
 static char soVer[32];
 #endif
+// NO ROOM FOR THE UPDATE: Android only answers "App not installed", which tells nobody that the TV is full (a user
+// hit it, December 2026). Checked before the download; the card then says how much is needed and how much is free.
+static int  semEspacoLivre = -1;   // MB free when it failed for lack of room; -1 = failed for another reason
+// The APK (about 85 MB) is held twice while Android installs it, plus its libraries and compiled code.
+#define AT_MB_BAIXAR   300
+#define AT_MB_INSTALAR 200         // the APK is already on the TV
 #ifdef NV_ANDROID
 // Anexo "Nuvio-<versao>-android.apk" da release (auto-atualizacao no Android).
 // apkPerm: o sistema pediu a permissao de instalar apps desta fonte; o cartao
@@ -230,6 +237,8 @@ static char apkUrl[512];
 static char apkHash[80];
 static char apkVer[32];
 static int  apkPerm;
+static int espacoPreciso(int baixado) { return baixado ? AT_MB_INSTALAR : AT_MB_BAIXAR; }
+static int faltaEspaco(int livreMb, int baixado) { return livreMb >= 0 && livreMb < espacoPreciso(baixado); }
 #endif
 
 // INSTALAR DE DENTRO DO APP so existe no webOS, e a razao e de plataforma:
@@ -831,6 +840,12 @@ static void apkFalhou(void) {
   SDL_LockMutex(mtx); estado = AT_FALHOU; SDL_UnlockMutex(mtx);
 }
 
+static int apkSemEspaco(int livre) {
+  printf("[atualizacao] not enough free space for the update: %d MB free\n", livre); fflush(stdout);
+  SDL_LockMutex(mtx); semEspacoLivre = livre < 0 ? 0 : livre; estado = AT_FALHOU; SDL_UnlockMutex(mtx);
+  return 0;
+}
+
 static int fioInstalarApk(void *arg) {
   char dir[600] = "", nome[96], rel[128], arq[600] = "", hex[65] = "", ver[32], hash[80];
   char *buf = NULL;
@@ -866,7 +881,10 @@ static int fioInstalarApk(void *arg) {
     fclose(f);
     if (!ok) unlink(arq);
   }
+  { int livre = android_espaco_livre_mb();
+    if (faltaEspaco(livre, ok)) return apkSemEspaco(livre); }
   if (!ok) {
+    int cheio;
     printf("[atualizacao] baixando o APK (%s)\n", apkUrl); fflush(stdout);
     // TRES TENTATIVAS. Logo depois de um anexo novo o GitHub respondeu 504 por
     // uns minutos (medido em 01/10/2026 com a 1.6.5: o .ipk antigo baixava, o
@@ -892,15 +910,19 @@ static int fioInstalarApk(void *arg) {
     }
     f = fopen(arq, "wb");
     ok = 0;
+    errno = 0;
     if (f) {
       ok = fwrite(buf, 1, (size_t)n, f) == (size_t)n;
       if (fflush(f) != 0) ok = 0;
-      fclose(f);
     }
+    cheio = !ok && errno == ENOSPC;
+    if (f) fclose(f);
     free(buf);
     if (!ok) {
       printf("[atualizacao] nao consegui gravar %s\n", arq); fflush(stdout);
-      unlink(arq); apkFalhou(); return 0;
+      unlink(arq);
+      if (cheio) return apkSemEspaco(android_espaco_livre_mb());
+      apkFalhou(); return 0;
     }
   }
   SDL_LockMutex(mtx); snprintf(instPasso, sizeof instPasso, "Install"); SDL_UnlockMutex(mtx);
@@ -1100,6 +1122,10 @@ void atualizacao_mostrar_se_houver(void) {
 static void fechar(void) {
   char s[40];
   aberto = 0;
+  // A failed update can be tried again from Settings (it had stayed "failed" until the app was closed).
+  SDL_LockMutex(mtx);
+  if (estado == AT_FALHOU) { estado = AT_PARADO; semEspacoLivre = -1; instPasso[0] = 0; instPct = 0.0f; }
+  SDL_UnlockMutex(mtx);
   snprintf(s, sizeof s, "%s\n", tagNova);
   dados_gravar(AT_ARQ, s);
 }
@@ -1523,6 +1549,7 @@ void atualizacao_desenhar(Uint32 agora) {
   float t, tr, rpx, raio, a, ca, x, y, w, cr, cg, cb;
   int est, etapa, falhaEm = -1;
   float pct;
+  int semEsp;
   char passo[48], buf[200], resumo[512];
   size_t pulo;
   (void)agora;
@@ -1562,6 +1589,7 @@ void atualizacao_desenhar(Uint32 agora) {
   est = estado;
   pct = instPct;
   snprintf(passo, sizeof passo, "%s", instPasso);
+  semEsp = est == AT_FALHOU ? semEspacoLivre : -1;
   SDL_UnlockMutex(mtx);
   etapa = etapaDe(est, passo);
   if (est == AT_FALHOU) falhaEm = etapaDe(AT_INSTALANDO, passo);
@@ -1717,8 +1745,13 @@ void atualizacao_desenhar(Uint32 agora) {
       float yc;
       etapas(x, y + 15.0f, 0, falhaEm, ca);
       yc = y + 30.0f + 22.0f + 33.5f;
-      { TxtLinha l = txt_linha(TXT_G30B, i18n("Não foi possível atualizar por aqui."), AT_TX, 255);
-        TxtLinha u = txt_linha(TXT_ILHA_CORPO, paginaCurta(), AT_TX, 255);
+      { TxtLinha l, u;
+        if (semEsp >= 0)
+          snprintf(buf, sizeof buf, i18n("Livre: %d MB. Necessário: %d MB. Apague um app que não usa e tente de novo."),
+                   semEsp, AT_MB_BAIXAR);
+        l = txt_linha(TXT_G30B, semEsp >= 0 ? i18n("Não há espaço livre suficiente nesta TV")
+                                            : i18n("Não foi possível atualizar por aqui."), AT_TX, 255);
+        u = txt_linha(TXT_ILHA_CORPO, semEsp >= 0 ? buf : paginaCurta(), AT_TX, 255);
         txt_desenhar_alpha(l, x, y + 52.0f + (34.0f - (float)l.h) * 0.5f, ca);
         txt_desenhar_alpha(u, x, y + 52.0f + 40.0f + (27.0f - (float)u.h) * 0.5f, ca * 0.60f); }
       k2[0] = "\xe2\x86\x91 \xe2\x86\x93"; r2[0] = i18n("Mais notas");

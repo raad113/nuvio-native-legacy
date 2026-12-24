@@ -26,6 +26,7 @@
 
 int android_instalar_apk(const char *c) { (void)c; return 0; }
 int android_preparar_apk(const char *c) { (void)c; return 0; }
+int android_espaco_livre_mb(void) { return -1; }
 
 static int falhas = 0;
 #define CONFERE(c, ...) do { if (!(c)) { falhas++; printf("FALHA: " __VA_ARGS__); printf("\n"); } } while (0)
@@ -60,6 +61,14 @@ int main(void) {
                     url, sizeof url, hash, sizeof hash), "Lite never falls back to universal APKs");
 #endif
   CONFERE(!acharApk("{\"assets\":[]}", url, sizeof url, hash, sizeof hash), "sem anexo devolve 0");
+  CONFERE(faltaEspaco(120, 0) && faltaEspaco(299, 0) && !faltaEspaco(300, 0), "room to download and install");
+  CONFERE(faltaEspaco(199, 1) && !faltaEspaco(200, 1), "room to install what is already downloaded");
+  CONFERE(!faltaEspaco(-1, 0) && !faltaEspaco(-1, 1), "unknown free space never blocks an update");
+  mtx = SDL_CreateMutex();
+  apkSemEspaco(120);
+  CONFERE(estado == AT_FALHOU && semEspacoLivre == 120, "no room: failed, with the free space");
+  fechar();
+  CONFERE(estado == AT_PARADO && semEspacoLivre == -1, "closing the card lets the update be tried again");
   printf(falhas ? "atualizacao_android: %d FALHA(S)\n" : "atualizacao_android: ok\n", falhas);
   return falhas != 0;
 }
