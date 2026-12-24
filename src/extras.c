@@ -2308,7 +2308,18 @@ void extras_trailer_abrir(int i) {
 #elif defined(NV_ANDROID)
   // NUVIO CLEAN LEGACY: no Android o app do YouTube (Intent), e o Voltar volta ao app. Era "TODO": o
   // trailer de serie nao tocava nunca (a Apple quase so tem filmes, o IMDb recusa apps com HTTP 403).
-  if (android_abrir_youtube(yt, "")) printf("[trailer] opened in the YouTube app\n");
+  // Desde 24/12/2026 (o dono) toca DENTRO do app, no player embutido do YouTube; o app do YouTube so quando nao da.
+  char ids[4 * 24] = "";
+  int postos = 0;
+  for (int k = -1; k < extras_n_trailers() && postos < 4; k++) {   // o escolhido, depois os outros do titulo
+    const char *v = k < 0 ? yt : extras_trailer_yt(k);
+    size_t l = strlen(ids);
+    if (!v[0] || (k >= 0 && k == i) || l + strlen(v) + 2 > sizeof ids) continue;
+    snprintf(ids + l, sizeof ids - l, "%s%s", l ? "," : "", v);
+    postos++;
+  }
+  if (android_tocar_youtube(ids)) printf("[trailer] youtube inside the app (%d video(s) to try)\n", postos);
+  else if (android_abrir_youtube(yt, "")) printf("[trailer] opened in the YouTube app\n");
   else printf("[trailer] no app on this TV opens YouTube videos\n");
   fflush(stdout);
 #elif defined(__EMSCRIPTEN__) || defined(NV_TPK)

@@ -689,6 +689,28 @@ class NuvioActivity : SDLActivity() {
         return false
     }
 
+    // NUVIO CLEAN LEGACY: o trailer do YouTube DENTRO do app (TrailerYoutube.kt). `ids` separados por virgula, o
+    // escolhido primeiro. Sem WebView na TV, ou nenhum video que toque aqui, abre o app do YouTube.
+    private var trailerYt: TrailerYoutube? = null
+    private val teclasDoTrailer = HashSet<Int>()   // desceram com o trailer na tela: a subida delas tambem e dele
+    fun tocarYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
+        val lista = ids.split(',').filter { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }.distinct()
+        if (lista.isEmpty() || mBrokenLibraries) return false
+        runOnUiThread {
+            if (isFinishing || !trailerNaFrente || trailerYt != null) return@runOnUiThread
+            try {
+                trailerYt = TrailerYoutube(this, mLayout, lista, { trailerYt = null; devolverFoco() },
+                    { abrirYoutube(lista[0], "") })
+            } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
+                Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")
+                trailerYt = null
+                abrirYoutube(lista[0], "")
+            }
+        }
+        return true
+    }
+    private var trailerNaFrente = false
+
     // A loja (Google Play) na pagina do app; sem pacote, a busca pelo nome.
     fun abrirLoja(pacote: String, nome: String): Boolean {
         val alvo = if (pacote.isNotEmpty()) "market://details?id=$pacote"
@@ -793,6 +815,7 @@ class NuvioActivity : SDLActivity() {
 
     override fun onResume() {
         trimResumida = true
+        trailerNaFrente = true
         super.onResume()
         aplicarOrientacaoTouch()
         telaCheiaTouch()
@@ -811,6 +834,8 @@ class NuvioActivity : SDLActivity() {
     // 2.0.3). Direto no logcat: o printf do C passa por um pipe e pode esperar.
     override fun onPause() {
         trimResumida = false
+        trailerNaFrente = false
+        trailerYt?.fechar()
         checkpoint()
         val ini = SystemClock.elapsedRealtime()
         vigia?.frente(false)
@@ -1387,6 +1412,17 @@ class NuvioActivity : SDLActivity() {
 
     // Controle remoto: troca a tecla ANTES do SDL, para cair no SDLK que o app espera.
     override fun dispatchKeyEvent(ev: KeyEvent): Boolean {
+        // O trailer do YouTube por cima fica com o controle. A subida de uma tecla que desceu antes dele segue
+        // para o SDL (senao o OK que o abriu ficava preso), e a de uma que desceu nele nao chega ao app.
+        if (ev.action == KeyEvent.ACTION_UP && teclasDoTrailer.remove(ev.keyCode)) return true
+        if (ev.action == KeyEvent.ACTION_DOWN) {
+            if (ev.repeatCount > 0 && ev.keyCode in teclasDoTrailer && trailerYt == null) return true
+            if (ev.repeatCount == 0) teclasDoTrailer.remove(ev.keyCode)
+            trailerYt?.let { t ->
+                if (ev.repeatCount > 0 && ev.keyCode !in teclasDoTrailer) return true   // o OK que o abriu, segurado
+                if (t.tecla(ev)) { teclasDoTrailer.add(ev.keyCode); return true }
+            }
+        }
         if (ev.action == KeyEvent.ACTION_DOWN && !campoAberto && mSurface?.isFocused == false) {
             Log.w("Nuvio", "foco fora da SDLSurface: devolvendo antes da tecla ${ev.keyCode}")
             devolverFoco()

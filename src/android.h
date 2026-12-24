@@ -58,6 +58,7 @@ char *android_listar_apps(void);
 int android_abrir_app(const char *pacote);
 int android_abrir_loja(const char *pacote, const char *nome);
 int android_abrir_youtube(const char *id, const char *titulo);   // Nuvio Clean Legacy: trailer no app do YouTube
+int android_tocar_youtube(const char *ids);   // Nuvio Clean Legacy: trailer do YouTube dentro do app
 // #501: entrega a URL a outro player (ACTION_VIEW, video/*). `pacote` vazio =
 // o sistema escolhe. 1 = abriu.
 int android_abrir_externo(const char *url, const char *titulo, const char *pacote);

@@ -558,6 +558,11 @@ int android_abrir_youtube(const char *id, const char *titulo) {
   return chamarBool("abrirYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", id, titulo ? titulo : "");
 }
 
+// O trailer do YouTube dentro do app (TrailerYoutube.kt); `ids` separados por virgula.
+int android_tocar_youtube(const char *ids) {
+  return chamarBool("tocarYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, "");
+}
+
 // Ver android.h. A resposta vem como byte[]: 4 bytes de status (big-endian) e
 // 4 bytes de Retry-After em segundos e o corpo; status 0 = falha de transporte.
 char *android_http(const char *verbo, const char *url, const char *cabs,

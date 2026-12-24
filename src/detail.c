@@ -512,6 +512,11 @@ static TrailerCinema trailerCinema;
 static char trailerCheiaLogada[32];
 #endif
 static int trailerSemFonteLogado = 0;
+// NUVIO CLEAN LEGACY: OK no trailer antes de a Apple responder ia direto ao YouTube, mesmo com trailer na Apple.
+static int    trailerNaEspera = 0;      // a ultima trailerFonte: uma fonte ainda pode chegar
+static int    trailerCheiaK = -1;       // o trailer pedido em tela cheia que espera por ela, -1 nenhum
+static Uint32 trailerCheiaAte = 0;
+#define NV_TRAILER_OK_ESPERA_MS 4000
 static const char *trailerFonte(int k, int *qual, int cheia) {
   const CatItem *ci = cat_item(idx);
   TrailerCandidatos c;
@@ -540,6 +545,7 @@ static const char *trailerFonte(int k, int *qual, int cheia) {
   c.youtubeRespondeu = !extras_carregando();
   d = cheia ? trailerfonte_escolher_cheia(aj, tz, trailerfonte_com_som(tz), &c, &u, &q)
             : trailerfonte_escolher(aj, tz, &c, &u, &q);
+  trailerNaEspera = d == TRF_ESPERA;
   if (d == TRF_ABRE) {
     if (qual) *qual = q;
 #ifdef NV_TPK
@@ -1607,6 +1613,7 @@ static void abrirInterno(const HomeItem *it) {
   colListaScroll = colListaVel = 0.0f; pedAbrir = -1; ratTemp = 0; ratSinc = 0;
   trailerDesde = 0; trailerTentado = 0; trailerFade = 0.0f;
   trailerEtapa = 0; trailerPrazo = 0;
+  trailerCheiaK = -1;
   trailerSemFonteLogado = 0;
   trailercinema_zerar(&trailerCinema);
   idx = it->indice;
@@ -2738,8 +2745,15 @@ static void tocarTrailerCheio(int k) {
     trailer_abrir(extras_trailer_yt(k), tela, ajustes_trailer_som(), 1);
   }
 #else
-  else extras_trailer_abrir(k);
+  else if (trailer_suportado() && trailerNaEspera &&
+           (trailerCheiaK < 0 || (Sint32)(SDL_GetTicks() - trailerCheiaAte) < 0)) {
+    if (trailerCheiaK < 0) trailerCheiaAte = SDL_GetTicks() + NV_TRAILER_OK_ESPERA_MS;
+    trailerCheiaK = k;                  // detail_atualizar pergunta de novo
+    return;
+  }
+  else { trailerTentado = 1; extras_trailer_abrir(k); }   // o de fundo nao comeca embaixo dele
 #endif
+  trailerCheiaK = -1;
 }
 
 #ifdef __EMSCRIPTEN__
@@ -3804,6 +3818,10 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     else if (!trailerDesde) trailerDesde = agora;
     if (trailer_aberto() && !trailer_cheia() && !topo) trailer_fechar();
     if (saindo && trailer_aberto()) trailer_fechar();
+    if (trailerCheiaK >= 0) {
+      if (saindo || pessoaAberta || player_aberto() || trailer_cheia()) trailerCheiaK = -1;
+      else tocarTrailerCheio(trailerCheiaK);
+    }
     if (!trailer_aberto() && !trailerTentado && trailerDesde && topo &&
         agora - trailerDesde >= NV_TRAILER_ESPERA_MS &&
         ajustes_trailer_auto()) {
