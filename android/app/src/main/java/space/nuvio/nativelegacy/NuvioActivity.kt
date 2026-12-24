@@ -703,7 +703,7 @@ class NuvioActivity : SDLActivity() {
             trailerYt = TrailerYoutube(this, mLayout, lista,
                 { estado, ms -> trailerVisivel = estado != 0; if (!mBrokenLibraries) nativeTrailerYt(estado, ms) },
                 { trailerYt = null; devolverFoco() },
-                { abrirYoutube(lista[0], "") })
+                { nativeTrailerYt(4, 0); abrirYoutube(lista[0], "") })
             true
         } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
             Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")

@@ -563,9 +563,11 @@ static int trailerYtEstado;   // 0 fechado, 1 na tela, 2 tocando
 JNIEXPORT void JNICALL
 Java_space_nuvio_nativelegacy_NuvioActivity_nativeTrailerYt(JNIEnv *env, jobject act, jint estado, jint ms) {
   (void)env; (void)act;
-  __atomic_store_n(&trailerYtEstado, (int)estado, __ATOMIC_RELEASE);
-  printf("[nuvioclean] trailer on youtube, inside the app: %s, %d ms after OK\n",
-         estado == 2 ? "playing" : estado ? "shown" : "closed", (int)ms);
+  if (estado < 3) __atomic_store_n(&trailerYtEstado, (int)estado, __ATOMIC_RELEASE);
+  if (estado >= 200) printf("[nuvioclean] trailer on youtube: too slow, player state %d, %d ms after OK\n", (int)estado - 203, (int)ms);
+  else if (estado >= 100) printf("[nuvioclean] trailer on youtube: error %d, %d ms after OK\n", (int)estado - 100, (int)ms);
+  else printf("[nuvioclean] trailer on youtube, inside the app: %s, %d ms after OK\n",
+              estado == 4 ? "opening the YouTube app" : estado == 3 ? "loading again" : estado == 2 ? "playing" : estado ? "shown" : "closed", (int)ms);
   fflush(stdout);
 }
 int android_trailer_yt_cobre(void) { return __atomic_load_n(&trailerYtEstado, __ATOMIC_ACQUIRE) != 0; }
