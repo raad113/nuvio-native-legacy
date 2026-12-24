@@ -26,8 +26,9 @@ import android.widget.ProgressBar
 // A video whose owner doesn't allow embedding, or that doesn't start (9 s, twice), gives way to the title's next one;
 // with none left, `falhou` opens the YouTube app as before. Everything here runs on the UI thread.
 // The web view and YouTube's script are made ready HIDDEN when the remote rests on a trailer (starting them takes the
-// TV a second or more, which the owner saw as lag after OK). The PLAYER is only made once visible: in 3.1.11 it was
-// made hidden too, and on the owner's TV it never started (12 s, then given up). While shown, the app under it does not
+// TV a second or more, which the owner saw as lag after OK). The PLAYER is only made once visible.
+// The page ASKS for the video when it loads (Ponte.video), and comecar() is for a page already there: in 3.1.11 and
+// 3.1.12 an OK given before the page had loaded was lost with the empty page, and nothing played for 9-12 s. While shown, the app under it does not
 // draw (`cobriu`, android_trailer_yt_cobre in main.c): both at once fought for the processor.
 @SuppressLint("SetJavaScriptEnabled")
 class TrailerYoutube(
@@ -45,6 +46,7 @@ class TrailerYoutube(
     private var qual = 0
     private var tocou = false
     private var denovo = false      // this video was already loaded a second time
+    @Volatile private var alvo = "" // the video to play now; "" while only prepared
     private var estadoYt = -2       // the player's last state: -2 no player yet, -1 made, 3 loading, 5 ready
     private var fim = false
     private var visivel = false
@@ -97,7 +99,8 @@ class TrailerYoutube(
         cobriu(1, desde)
         ids = lista; qual = 0
         contarPrazo()
-        js("comecar('${ids[0]}')")
+        alvo = ids[0]                 // before the call: a page still loading reads it itself
+        js("window.comecar && comecar('$alvo')")
     }
 
     private fun contarPrazo() {
@@ -111,8 +114,9 @@ class TrailerYoutube(
         espera.visibility = View.VISIBLE
         contarPrazo()
         // YouTube asks an app to name itself by its package as the page's address (else error 153)
+        alvo = if (visivel) ids[qual] else ""
         val casa = "https://" + act.packageName.lowercase()
-        web.loadDataWithBaseURL("$casa/", pagina(if (visivel) ids[qual] else "", casa), "text/html", "utf-8", null)
+        web.loadDataWithBaseURL("$casa/", pagina(casa), "text/html", "utf-8", null)
     }
 
     private fun proximo() {
@@ -161,8 +165,9 @@ class TrailerYoutube(
         return true
     }
 
-    // Called from the page, on a web view thread. The frames inside it see it too: it only takes numbers.
+    // Called from the page, on a web view thread. The frames inside it see it too: it only takes numbers and names the video.
     private inner class Ponte {
+        @JavascriptInterface fun video(): String = alvo
         @JavascriptInterface fun estado(video: Int, s: Int) { mao.post {
             if (!fim && video == qual) estadoYt = s
             if (!fim && video == qual) when (s) {
@@ -181,12 +186,12 @@ class TrailerYoutube(
         } } }
     }
 
-    private fun pagina(id: String, casa: String) = """<!DOCTYPE html><html><head>
+    private fun pagina(casa: String) = """<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body>
 <div id="p"></div><script>
-var p, pronto = false, api = false, video = '$id';
+var p, pronto = false, api = false, video = nuvio.video();
 function criar() {
   if (p || !api || !video) return;
   p = new YT.Player('p', { width: '100%', height: '100%', videoId: video,

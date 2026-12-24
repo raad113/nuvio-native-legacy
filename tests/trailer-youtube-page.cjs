@@ -1,17 +1,17 @@
 // The page of the in-app YouTube player (TrailerYoutube.kt) with a stand-in for YouTube: no player while hidden, one after OK.
 const {chromium}=require('playwright'),fs=require('fs'),assert=require('assert');
 const k=fs.readFileSync(__dirname+'/../android/app/src/main/java/space/nuvio/nativelegacy/TrailerYoutube.kt','utf8');
-const H=id=>k.slice(k.indexOf('"""')+3,k.lastIndexOf('"""')).replaceAll('$id',id).replaceAll('$casa','https://com.x').replaceAll('$qual','0');
+const H=()=>k.slice(k.indexOf('"""')+3,k.lastIndexOf('"""')).replaceAll('$casa','https://com.x').replaceAll('$qual','0');
 (async()=>{const b=await chromium.launch();
- for(const [nome,id,atraso] of [['prepared','',0],['prepared, OK before the script',"",400],['direct','abcDEF12345',0]]){
+ for(const [nome,id,atraso] of [['prepared','',0],['prepared, OK before the script',"",400],['direct','abcDEF12345',0],['OK before the page','cedo',0]]){
  const p=await b.newPage(),erros=[];p.on('pageerror',e=>erros.push(String(e)));
- await p.addInitScript(()=>{window.ev=[];window.feitos=0;window.nuvio={estado:(v,s)=>ev.push(['s',v,s]),erro:(v,c)=>ev.push(['e',v,c])}});
+ await p.addInitScript(alvo=>{window.ev=[];window.feitos=0;window.nuvio={video:()=>alvo,estado:(v,s)=>ev.push(['s',v,s]),erro:(v,c)=>ev.push(['e',v,c])}},id=='cedo'?'abcDEF12345':id);
  await p.route('**/*',async r=>{const u=r.request().url();
-  if(u=='https://com.x/')return r.fulfill({contentType:'text/html',body:H(id)});
+  if(u=='https://com.x/')return r.fulfill({contentType:'text/html',body:H()});
   if(u.includes('iframe_api')){await new Promise(f=>setTimeout(f,atraso));return r.fulfill({contentType:'text/javascript',body:`window.YT={Player:function(i,o){feitos++;window.op=o;let s=-1;const me=this,set=x=>{s=x;o.events.onStateChange({data:x})};me.playVideo=()=>set(1);me.pauseVideo=()=>set(2);me.getPlayerState=()=>s;me.getCurrentTime=()=>20;me.seekTo=x=>{window.t=x};setTimeout(()=>o.events.onReady(),10)}};onYouTubeIframeAPIReady()`})}
   return r.abort()});
- p.goto('https://com.x/').catch(()=>{});await p.waitForTimeout(250);
- if(!id){assert.equal(await p.evaluate(()=>feitos),0,'player made while hidden');await p.evaluate(()=>comecar('abcDEF12345'))}
+ if(id=='cedo')await p.evaluate(()=>window.comecar&&comecar('abcDEF12345'));p.goto('https://com.x/').catch(()=>{});await p.waitForTimeout(250);
+ if(!id){assert.equal(await p.evaluate(()=>feitos),0,'player made while hidden');await p.evaluate(()=>window.comecar&&comecar('abcDEF12345'))}
  await p.waitForTimeout(500);await p.evaluate(()=>{alternar();alternar();andar(10)});
  const r=await p.evaluate(()=>({ev,t,feitos,id:op.videoId}));assert.deepEqual(r,{ev:[['s',0,1],['s',0,2],['s',0,1]],t:30,feitos:1,id:'abcDEF12345'});assert.deepEqual(erros,[]);console.log(nome,'ok')}
  await b.close()})().catch(e=>{console.error(e);process.exit(1)});
