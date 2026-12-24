@@ -3818,6 +3818,21 @@ static void detail_atualizar_(float dt, Uint32 agora) {
     else if (!trailerDesde) trailerDesde = agora;
     if (trailer_aberto() && !trailer_cheia() && !topo) trailer_fechar();
     if (saindo && trailer_aberto()) trailer_fechar();
+#ifdef NV_ANDROID
+    // NUVIO CLEAN LEGACY: parado 0,4 s num trailer que so o YouTube tem, o player dele ja se prepara, escondido;
+    // 5 s fora dele (ou a pagina fechando), solta a memoria. Um pedido por parada.
+    { static int alvo = -1, pronto = -1; static Uint32 desde;
+      int k = saindo || nivel != 0 || pessoaAberta || player_aberto() ? -1 :
+              detmais_aberto() ? (detmais_acao(detmais_foco()) == DMAIS_TRAILER ? 0 : -1) :
+              foco.fileira == SEC_TRAILERS ? foco.coluna : -1;
+      if (k != alvo) { alvo = k; desde = agora; }
+      if (k >= 0 && k != pronto && agora - desde >= 400u && k < extras_n_trailers() &&
+          trailer_suportado() && !trailerFonte(k, NULL, 1) && !trailerNaEspera) {
+        pronto = k; extras_trailer_preparar(k);
+      } else if (k < 0 && pronto >= 0 && (saindo || agora - desde >= 5000u)) {
+        pronto = -1; extras_trailer_preparar(-1);
+      } }
+#endif
     if (trailerCheiaK >= 0) {
       if (saindo || pessoaAberta || player_aberto() || trailer_cheia()) trailerCheiaK = -1;
       else tocarTrailerCheio(trailerCheiaK);

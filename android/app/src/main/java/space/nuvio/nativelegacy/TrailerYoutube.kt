@@ -5,9 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.View
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
 import android.webkit.RenderProcessGoneDetail
@@ -23,11 +25,15 @@ import android.widget.ProgressBar
 // the focus: NuvioActivity.dispatchKeyEvent hands it the remote (OK pauses, left/right 10 s, Back closes).
 // A video whose owner doesn't allow embedding, or that doesn't start in 12 s, gives way to the title's next one;
 // with none left, `falhou` opens the YouTube app as before. Everything here runs on the UI thread.
+// It is made HIDDEN when the remote rests on a trailer (starting the web view and YouTube's player takes the TV a
+// second or more, which the owner saw as lag after OK) and shown by mostrar(). While shown, the app under it does not
+// draw (`cobriu`, android_trailer_yt_cobre in main.c): both at once fought for the processor.
 @SuppressLint("SetJavaScriptEnabled")
 class TrailerYoutube(
     private val act: NuvioActivity,
     private val pai: ViewGroup,
-    private val ids: List<String>,
+    private var ids: List<String>,
+    private val cobriu: (Int, Int) -> Unit,   // 1 shown, 2 playing, 0 closed; ms since OK
     private val fechou: () -> Unit,
     private val falhou: () -> Unit
 ) {
@@ -38,12 +44,15 @@ class TrailerYoutube(
     private var qual = 0
     private var tocou = false
     private var fim = false
+    private var visivel = false
+    private var pedidoEm = 0L
+    private val desde get() = if (pedidoEm == 0L) 0 else (SystemClock.elapsedRealtime() - pedidoEm).toInt()
     private val prazo = Runnable { proximo("did not start in 12 s") }
 
     init {
         caixa.setBackgroundColor(Color.BLACK)
         caixa.isClickable = true          // touch screens: nothing under it is pressed
-        caixa.keepScreenOn = true
+        caixa.visibility = View.INVISIBLE
         web.setBackgroundColor(Color.BLACK)
         web.isFocusable = false
         web.isFocusableInTouchMode = false
@@ -72,11 +81,29 @@ class TrailerYoutube(
         carregar()
     }
 
+    // OK on the trailer. `lista`: the chosen video first, then the title's others.
+    fun mostrar(lista: List<String>, quando: Long) {
+        if (fim || visivel) return
+        pedidoEm = quando
+        visivel = true
+        caixa.visibility = View.VISIBLE
+        caixa.keepScreenOn = true
+        cobriu(1, desde)
+        if (lista[0] != ids[qual]) { ids = lista; qual = 0; carregar(); return }
+        ids = lista; qual = 0
+        contarPrazo()
+        js("comecar()")
+    }
+
+    private fun contarPrazo() {
+        mao.removeCallbacks(prazo)
+        if (visivel) mao.postDelayed(prazo, 12_000)
+    }
+
     private fun carregar() {
         tocou = false
-        espera.visibility = ProgressBar.VISIBLE
-        mao.removeCallbacks(prazo)
-        mao.postDelayed(prazo, 12_000)
+        espera.visibility = View.VISIBLE
+        contarPrazo()
         // YouTube asks an app to name itself by its package as the page's address (else error 153)
         val casa = "https://" + act.packageName.lowercase()
         web.loadDataWithBaseURL("$casa/", pagina(ids[qual], casa), "text/html", "utf-8", null)
@@ -84,6 +111,7 @@ class TrailerYoutube(
 
     private fun proximo(porque: String) {
         if (fim) return
+        if (!visivel) { fechar(); return }   // only prepared: OK tries again from the start
         Log.i("nuvio", "[trailer] youtube inside the app: video ${qual + 1} of ${ids.size}: $porque")
         if (qual + 1 < ids.size) { qual++; carregar() } else desistir("no video left")
     }
@@ -91,8 +119,9 @@ class TrailerYoutube(
     private fun desistir(porque: String) {
         if (fim) return
         Log.i("nuvio", "[trailer] youtube inside the app: gave up ($porque)")
+        val pedido = visivel
         fechar()
-        falhou()
+        if (pedido) falhou()
     }
 
     fun fechar() {
@@ -103,6 +132,7 @@ class TrailerYoutube(
         caixa.removeAllViews()
         web.removeJavascriptInterface("nuvio")
         web.destroy()
+        if (visivel) cobriu(0, desde)
         fechou()
     }
 
@@ -131,8 +161,8 @@ class TrailerYoutube(
             if (!fim && video == qual) when (s) {
                 1 -> {
                     mao.removeCallbacks(prazo)
-                    espera.visibility = ProgressBar.GONE
-                    if (!tocou) Log.i("nuvio", "[trailer] youtube inside the app: playing")
+                    espera.visibility = View.GONE
+                    if (!tocou && visivel) cobriu(2, desde)
                     tocou = true
                 }
                 0 -> if (tocou) fechar()
@@ -146,11 +176,12 @@ class TrailerYoutube(
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body>
 <div id="p"></div><script>
-var p, pronto = false;
+var p, pronto = false, querer = ${if (visivel) "true" else "false"};
+function comecar() { querer = true; if (pronto) p.playVideo(); }
 function onYouTubeIframeAPIReady() {
   p = new YT.Player('p', { width: '100%', height: '100%', videoId: '$id',
-    playerVars: { autoplay: 1, controls: 1, rel: 0, fs: 0, playsinline: 1, disablekb: 1, origin: '$casa' },
-    events: { onReady: function () { pronto = true; p.playVideo(); },
+    playerVars: { autoplay: 0, controls: 1, rel: 0, fs: 0, playsinline: 1, disablekb: 1, origin: '$casa' },
+    events: { onReady: function () { pronto = true; if (querer) p.playVideo(); },
               onStateChange: function (e) { nuvio.estado($qual, e.data); },
               onError: function (e) { nuvio.erro($qual, e.data); } } });
 }

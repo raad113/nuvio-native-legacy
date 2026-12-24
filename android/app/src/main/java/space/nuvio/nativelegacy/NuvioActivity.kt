@@ -693,19 +693,43 @@ class NuvioActivity : SDLActivity() {
     // escolhido primeiro. Sem WebView na TV, ou nenhum video que toque aqui, abre o app do YouTube.
     private var trailerYt: TrailerYoutube? = null
     private val teclasDoTrailer = HashSet<Int>()   // desceram com o trailer na tela: a subida delas tambem e dele
-    fun tocarYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
-        val lista = ids.split(',').filter { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }.distinct()
-        if (lista.isEmpty() || mBrokenLibraries) return false
+    private var trailerVisivel = false
+    private fun idsYoutube(ids: String) =
+        ids.split(',').filter { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }.distinct()
+    private external fun nativeTrailerYt(estado: Int, ms: Int)
+    private fun criarTrailerYt(lista: List<String>): Boolean {
+        if (trailerYt != null) return true
+        return try {
+            trailerYt = TrailerYoutube(this, mLayout, lista,
+                { estado, ms -> trailerVisivel = estado != 0; if (!mBrokenLibraries) nativeTrailerYt(estado, ms) },
+                { trailerYt = null; devolverFoco() },
+                { abrirYoutube(lista[0], "") })
+            true
+        } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
+            Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")
+            trailerYt = null
+            false
+        }
+    }
+    // O controle parou num trailer: o player ja se prepara, escondido. `ids` vazio desfaz o que nao foi usado.
+    fun prepararYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
+        val lista = idsYoutube(ids)
         runOnUiThread {
-            if (isFinishing || !trailerNaFrente || trailerYt != null) return@runOnUiThread
-            try {
-                trailerYt = TrailerYoutube(this, mLayout, lista, { trailerYt = null; devolverFoco() },
-                    { abrirYoutube(lista[0], "") })
-            } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
-                Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")
-                trailerYt = null
-                abrirYoutube(lista[0], "")
-            }
+            if (lista.isEmpty()) { if (!trailerVisivel) trailerYt?.fechar() }
+            else if (!isFinishing && trailerNaFrente && !poucaMemoria) criarTrailerYt(lista)
+        }
+        return true
+    }
+    private val poucaMemoria by lazy {
+        (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
+    }
+    fun tocarYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
+        val lista = idsYoutube(ids)
+        if (lista.isEmpty() || mBrokenLibraries) return false
+        val quando = SystemClock.elapsedRealtime()
+        runOnUiThread {
+            if (isFinishing || !trailerNaFrente || trailerVisivel) return@runOnUiThread
+            if (criarTrailerYt(lista)) trailerYt?.mostrar(lista, quando) else abrirYoutube(lista[0], "")
         }
         return true
     }
@@ -1416,9 +1440,9 @@ class NuvioActivity : SDLActivity() {
         // para o SDL (senao o OK que o abriu ficava preso), e a de uma que desceu nele nao chega ao app.
         if (ev.action == KeyEvent.ACTION_UP && teclasDoTrailer.remove(ev.keyCode)) return true
         if (ev.action == KeyEvent.ACTION_DOWN) {
-            if (ev.repeatCount > 0 && ev.keyCode in teclasDoTrailer && trailerYt == null) return true
+            if (ev.repeatCount > 0 && ev.keyCode in teclasDoTrailer && !trailerVisivel) return true
             if (ev.repeatCount == 0) teclasDoTrailer.remove(ev.keyCode)
-            trailerYt?.let { t ->
+            if (trailerVisivel) trailerYt?.let { t ->
                 if (ev.repeatCount > 0 && ev.keyCode !in teclasDoTrailer) return true   // o OK que o abriu, segurado
                 if (t.tecla(ev)) { teclasDoTrailer.add(ev.keyCode); return true }
             }

@@ -2293,6 +2293,29 @@ int extras_hero_trailer_idioma_preferido(const char *imdb) {
   return preferido;
 }
 
+#ifdef NV_ANDROID
+// Os videos do titulo para o player embutido: o escolhido, depois os outros (ate 4), separados por virgula.
+static int trailerIds(int i, char *ids, size_t cap) {
+  const char *yt = extras_trailer_yt(i);
+  int postos = 0;
+  ids[0] = 0;
+  for (int k = -1; k < extras_n_trailers() && postos < 4; k++) {
+    const char *v = k < 0 ? yt : extras_trailer_yt(k);
+    size_t l = strlen(ids);
+    if (!v[0] || (k >= 0 && k == i) || l + strlen(v) + 2 > cap) continue;
+    snprintf(ids + l, cap - l, "%s%s", l ? "," : "", v);
+    postos++;
+  }
+  return postos;
+}
+// O controle parou no trailer `i` (-1: saiu dali): o player do YouTube se prepara antes do OK.
+void extras_trailer_preparar(int i) {
+  char ids[4 * 24] = "";
+  if (i >= 0 && !trailerIds(i, ids, sizeof ids)) return;
+  android_preparar_youtube(ids);
+}
+#endif
+
 // Abre o trailer no app nativo da plataforma. O app nao tem reprodutor de
 // YouTube embutido; em vez de prometer e nao cumprir, entrega o video ao
 // componente que cada plataforma ja tem: o navegador do webOS (via luna-send)
@@ -2309,15 +2332,8 @@ void extras_trailer_abrir(int i) {
   // NUVIO CLEAN LEGACY: no Android o app do YouTube (Intent), e o Voltar volta ao app. Era "TODO": o
   // trailer de serie nao tocava nunca (a Apple quase so tem filmes, o IMDb recusa apps com HTTP 403).
   // Desde 24/12/2026 (o dono) toca DENTRO do app, no player embutido do YouTube; o app do YouTube so quando nao da.
-  char ids[4 * 24] = "";
-  int postos = 0;
-  for (int k = -1; k < extras_n_trailers() && postos < 4; k++) {   // o escolhido, depois os outros do titulo
-    const char *v = k < 0 ? yt : extras_trailer_yt(k);
-    size_t l = strlen(ids);
-    if (!v[0] || (k >= 0 && k == i) || l + strlen(v) + 2 > sizeof ids) continue;
-    snprintf(ids + l, sizeof ids - l, "%s%s", l ? "," : "", v);
-    postos++;
-  }
+  char ids[4 * 24];
+  int postos = trailerIds(i, ids, sizeof ids);
   if (android_tocar_youtube(ids)) printf("[trailer] youtube inside the app (%d video(s) to try)\n", postos);
   else if (android_abrir_youtube(yt, "")) printf("[trailer] opened in the YouTube app\n");
   else printf("[trailer] no app on this TV opens YouTube videos\n");

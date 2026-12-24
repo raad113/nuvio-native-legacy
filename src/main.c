@@ -2067,6 +2067,19 @@ int main(int argc, char **argv) {
     interfaceViewport(win, &dw, &dh, &viewportModo);
 #endif
     texto_sistema_quadro();
+#ifdef NV_ANDROID
+    // NUVIO CLEAN LEGACY (24/12/2026): um trailer do YouTube cobre a tela (TrailerYoutube.kt). Desenhar a pagina que
+    // ninguem ve disputava o processador com ele (o dono: "lags when starting trailer"; ate 69 ms de fila na TV).
+    // O laco so atende eventos; o quadro que ficou reaparece no Voltar. O vigia e o descanso seguem vendo vida.
+    if (android_trailer_yt_cobre()) {
+      SDL_Delay(30);
+      android_quadro();
+      esmaecer_entrada(SDL_GetTicks(), 0);
+      quadroc_suspendeu(&quadroRel);
+      quadros = 0; ultRelato = SDL_GetTicks();
+      continue;
+    }
+#endif
     fEv = NV_DT(tEv);
     Uint64 tPre = NV_T0();   // Nuvio Clean Legacy: o trecho sem medida entre ev e bomb (relatorios, fpscena)
 

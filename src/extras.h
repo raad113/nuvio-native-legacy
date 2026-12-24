@@ -224,6 +224,7 @@ const char *extras_trailer_nome(int i);      // "Official Trailer"
 const char *extras_trailer_miniatura(int i);
 // Abre o trailer no app nativo (browser/YouTube). Sem retorno.
 void        extras_trailer_abrir(int i);
+void        extras_trailer_preparar(int i);   // Android: o player do YouTube antes do OK; -1 desfaz
 
 // Busca somente `videos` do TMDB para o trailer do hero. Esta fila e separada
 // dos extras da pagina de detalhe: trocar o destaque nao limpa creditos,

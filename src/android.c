@@ -559,6 +559,20 @@ int android_abrir_youtube(const char *id, const char *titulo) {
 }
 
 // O trailer do YouTube dentro do app (TrailerYoutube.kt); `ids` separados por virgula.
+static int trailerYtEstado;   // 0 fechado, 1 na tela, 2 tocando
+JNIEXPORT void JNICALL
+Java_space_nuvio_nativelegacy_NuvioActivity_nativeTrailerYt(JNIEnv *env, jobject act, jint estado, jint ms) {
+  (void)env; (void)act;
+  __atomic_store_n(&trailerYtEstado, (int)estado, __ATOMIC_RELEASE);
+  printf("[nuvioclean] trailer on youtube, inside the app: %s, %d ms after OK\n",
+         estado == 2 ? "playing" : estado ? "shown" : "closed", (int)ms);
+  fflush(stdout);
+}
+int android_trailer_yt_cobre(void) { return __atomic_load_n(&trailerYtEstado, __ATOMIC_ACQUIRE) != 0; }
+// O controle parou num trailer: o player se prepara escondido. "" desfaz.
+int android_preparar_youtube(const char *ids) {
+  return chamarBool("prepararYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, "");
+}
 int android_tocar_youtube(const char *ids) {
   return chamarBool("tocarYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, "");
 }
