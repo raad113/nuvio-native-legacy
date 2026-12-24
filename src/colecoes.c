@@ -122,6 +122,7 @@ static unsigned long long assinatura(void) {
 static char dirPacote[600];
 static int semConta;
 static int contaAplicada;
+static int contaMexida;   // the account's folders were changed after they were read (package, pruning)
 static void localiza(char *value,size_t cap,const char *dir) {
   if(!value[0]||strstr(value,"://")||value[0]=='/')return;
   char rel[600];snprintf(rel,sizeof rel,"%s",value);snprintf(value,cap,"%s/%s",dir,rel);
@@ -216,7 +217,7 @@ static int lerBase(const char *s, const char *se, const char *chave, ColSource *
 static void resolverBases(ColFolder *v) {
   for (int s = 0; s < v->nSources; s++)
     if (!v->sources[s].prov[0] && !v->sources[s].base[0] && v->sources[s].addonId[0])
-      baseCabe(&v->sources[s], addons_base_por_id(v->sources[s].addonId));
+      v->sources[s].porId = 1, baseCabe(&v->sources[s], addons_base_por_id(v->sources[s].addonId));
 }
 const ColFolder *col_folder(int i) {
   pthread_mutex_lock(&colTrava);
@@ -513,7 +514,7 @@ static int arteEditorial(char *saida,size_t n,const char *dir,const char *sub,
 }
 
 static int carregarPacote(const char *dir) {
-  revisao++;
+  revisao++; contaMexida = 1;
   semConta = 0;
   if (dir && dir != dirPacote) snprintf(dirPacote, sizeof dirPacote, "%s", dir);
   char path[700];snprintf(path,sizeof path,"%s/collections.json",dir);
@@ -692,7 +693,7 @@ static int lerColecaoWeb(const char *c, const char *ce) {
       if (!lerBase(s, se, "addonBaseUrl", a, v->title)) lerBase(s, se, "addon_base_url", a, v->title);
       tirarManifest(a->base);
       js_texto(s, se, "addonId", a->addonId, sizeof a->addonId);
-      if (!a->base[0]) baseCabe(a, addons_base_por_id(a->addonId));
+      if (!a->base[0]) { a->porId = 1; baseCabe(a, addons_base_por_id(a->addonId)); }
       js_texto(s, se, "type", a->type, sizeof a->type);
       if (!js_texto(s, se, "catalogId", a->catId, sizeof a->catId)) js_texto(s, se, "catalog_id", a->catId, sizeof a->catId);
       if (!js_texto(s, se, "title", a->title, sizeof a->title) && !js_texto(s, se, "catalogName", a->title, sizeof a->title))
@@ -980,19 +981,39 @@ int col_resposta_valida(const char *json) {
 }
 
 // NUVIO CLEAN LEGACY: O MESMO TEXTO DE NOVO NAO E RELIDO (22/12/2026). Cada partida aplica as colecoes guardadas
-// e, segundos depois, a resposta da conta, que quase sempre e o mesmo texto: reler as 243 pastas parava a Home 70 a
-// 90 ms para chegar ao mesmo conjunto. So pula com tudo igual: o texto, o conjunto (revisao: pacote, extras, poda e
-// troca de perfil a mudam), a lista de addons (os enderecos das fontes saem dela) e a arte da conta.
-unsigned addons_versao(void) __attribute__((weak));
-static struct { int vale, nConta, arte; unsigned rev, addons; } igualVista;
-static unsigned versaoAddons(void) { return addons_versao ? addons_versao() : 0; }
+// e, segundos depois, a resposta da conta, que quase sempre e o mesmo texto: reler as 243 pastas parava a Home 50 a
+// 90 ms para chegar ao mesmo conjunto. A primeira versao (3.1.8) exigia col_revisao() e addons_versao() iguais e
+// quase nunca pulava: no arranque a lista de addons e as listas fixadas andam entre as duas. So importa o que muda
+// ESTE conjunto: o texto, a arte da conta, o pacote ou uma poda (contaMexida), e o endereco das fontes que vieram
+// sem um, que e procurado de novo aqui.
+static struct { int vale, nConta, arte; } igualVista;
+// 1 when an address looked up by addon id is another one now (the addon moved or was removed).
+static int basesDeNovo(void) {
+  int mudou = 0;
+  for (int i = 0; i < count; i++) {
+    ColFolder *v = &PASTA(i);
+    for (int s = 0; s < v->nSources; s++) {
+      ColSource *a = &v->sources[s];
+      if (a->prov[0] || !a->addonId[0] || (a->base[0] && !a->porId)) continue;
+      const char *b = addons_base_por_id(a->addonId);
+      if (!strcmp(a->base, b ? b : "")) continue;
+      a->porId = 1; a->base[0] = 0;
+      baseCabe(a, b);
+      mudou = 1;
+    }
+  }
+  return mudou;
+}
 static int definirJson(const char *json) {
-  if (json && igualVista.vale && ultimoJson && contaAplicada && !semConta && igualVista.rev == revisao &&
-      igualVista.addons == versaoAddons() && igualVista.arte == arteConta && !strcmp(json, ultimoJson)) {
-    for (int i = 0; i < count; i++) resolverBases(&PASTA(i));
-    printf("[collections] same account snapshot: nothing to redo (%d folders)\n", igualVista.nConta);
+  const char *porque = !igualVista.vale || !ultimoJson || !contaAplicada || semConta ? "first" :
+                       contaMexida ? "folders touched" : igualVista.arte != arteConta ? "artwork setting" :
+                       !json || strcmp(json, ultimoJson) ? "another text" : NULL;
+  if (!porque) {
+    if (basesDeNovo()) revisao++;
+    printf("[colecoes] same account snapshot: nothing to redo (%d folders)\n", igualVista.nConta);
     return igualVista.nConta;
   }
+  printf("[colecoes] account snapshot read: %s\n", porque);
   igualVista.vale = 0;
   char *solto = NULL;
   int fundosXp = 0, arteDaConta = 0;
@@ -1170,7 +1191,7 @@ static int definirJson(const char *json) {
   ultimoComConta = nConta > 0;
   igualVista.vale = nConta > 0 && ultimoJson && !strcmp(ultimoJson, original);
   igualVista.nConta = nConta; igualVista.arte = arteConta;
-  igualVista.rev = revisao; igualVista.addons = versaoAddons();
+  contaMexida = 0;
   printf("[collections] account snapshot: %d folders, revision=%u, changed=%d\n",
          nConta, revisao, mudou);
   // MEMORIA DO CONJUNTO (#255): blocos de pastas alocados + bloco de fontes.
@@ -1209,7 +1230,7 @@ int col_podar_fontes_addon(int (*ausente)(const char *id, const char *base)) {
     if (w != i) PASTA(w) = *f;
     w++;
   }
-  if (removidas) { count = w; fecharSobras(); revisao++; }
+  if (removidas) { count = w; fecharSobras(); revisao++; contaMexida = 1; }
   pthread_mutex_unlock(&colTrava);
   return removidas;
 }

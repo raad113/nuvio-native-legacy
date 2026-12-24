@@ -53,9 +53,17 @@ int main(void) {
   // one letter in the last folder
   assert(colfileiras_receber(b) == 243 && col_revisao() != r && !strcmp(col_folder(242)->title, "Foldes 242"));
   assert(colfileiras_receber(a) == 243 && !strcmp(col_folder(242)->title, "Folder 242"));
+  // what really happens at the start: the addon list and the pinned lists are applied in between (3.1.8 read all again)
+  versao++; { ColFolder x; ColSource so; memset(&x, 0, sizeof x); memset(&so, 0, sizeof so);
+    strcpy(x.id, "lista_trakt_1"); strcpy(x.title, "Mine"); x.sources = &so; x.nSources = 1; col_extra_definir(&x, 1); }
+  assert(col_n() == 244);
+  t0 = ms(); assert(colfileiras_receber(igual) == 243); double comExtra = ms() - t0;
+  fprintf(stderr, "same text after the start's other changes %.2f ms\n", comExtra);
+  assert(comExtra < cheio / 3 && col_n() == 244 && !strcmp(col_folder(243)->title, "Mine"));
+  col_extra_definir(NULL, 0); assert(col_n() == 243);
   // an addon moved to another address: the sources must follow it
-  base = "https://two.example"; versao++;
-  colfileiras_receber(a); assert(!strcmp(col_folder(0)->sources[0].base, "https://two.example"));
+  base = "https://two.example"; versao++; r = col_revisao();
+  colfileiras_receber(a); assert(col_revisao() != r); assert(!strcmp(col_folder(0)->sources[0].base, "https://two.example"));
   // an addon removed, then installed again: its sources come back
   int antes = col_folder(7)->nSources;
   sumiu = 1; col_podar_fontes_addon(ausente); assert(col_folder(7)->nSources == antes - 1);

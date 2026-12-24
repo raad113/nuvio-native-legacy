@@ -1,6 +1,7 @@
-#ifdef NV_ANDROID
-#include <unistd.h>   // access (fontes de /system/fonts)
-#endif
+#include <unistd.h>   // access (fontes de /system/fonts), close
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
 #include "text.h"
 #include "legfontes.h"
 #include "sdlcompat.h"
@@ -669,6 +670,40 @@ static Escrita variacaoCjk(void) {
   return lg == IDIOMA_ZHCN ? ESC_CJK_SC : lg == IDIOMA_ZHTW ? ESC_CJK_TC : ESC_CJK;
 }
 
+// NUVIO CLEAN LEGACY (24/12/2026): FONTE DE ARQUIVO LIDA DA MEMORIA. TTF_OpenFont(caminho) le o arquivo aos pedacos,
+// um seek e um read por tabela e por glifo, NO FIO DO DESENHO: 18 das 43 amostras de um quadro de 98 ms da Home na
+// TV do dono (3.1.8). Aqui o arquivo e mapeado uma vez, serve a todos os tamanhos e nunca e solto (as faces apontam
+// para ele; o sistema recupera as paginas sozinho). So para arquivos que nao mudam com o app aberto: os do sistema e
+// os do pacote. As fontes importadas pela pessoa seguem por TTF_OpenFont, porque o arquivo delas pode ser trocado.
+#define FONTE_MAPA_N 24
+static TTF_Font *abrirFonteArquivo(const char *caminho, int corpo) {
+  static struct { char caminho[320]; void *p; int tam; } mapa[FONTE_MAPA_N];
+  int i, fd;
+  struct stat st;
+  if (!caminho || !caminho[0]) return NULL;
+  for (i = 0; i < FONTE_MAPA_N && mapa[i].p; i++)
+    if (!strcmp(mapa[i].caminho, caminho)) break;
+  if (i < FONTE_MAPA_N && !mapa[i].p && strlen(caminho) < sizeof mapa[i].caminho &&
+      (fd = open(caminho, O_RDONLY)) >= 0) {
+    if (!fstat(fd, &st) && st.st_size > 0 && st.st_size < 0x7fffffff) {
+      void *p = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, fd, 0);
+      if (p != MAP_FAILED) {
+        if (st.st_size <= 4 * 1024 * 1024) madvise(p, (size_t)st.st_size, MADV_WILLNEED);
+        snprintf(mapa[i].caminho, sizeof mapa[i].caminho, "%s", caminho);
+        mapa[i].tam = (int)st.st_size;
+        mapa[i].p = p;
+      }
+    }
+    close(fd);
+  }
+  if (i < FONTE_MAPA_N && mapa[i].p) {
+    SDL_RWops *rw = SDL_RWFromConstMem(mapa[i].p, mapa[i].tam);
+    TTF_Font *f = rw ? TTF_OpenFontRW(rw, 1, corpo) : NULL;   // 1: the RWops goes with the font
+    if (f) return f;
+  }
+  return TTF_OpenFont(caminho, corpo);   // an asset path, no room or no mmap: as before
+}
+
 // A fonte de reserva de `e` que melhor desenha `s`, na lista da escrita: a
 // primeira que desenha tudo, ou a que deixa menos de fora. NULL se nenhuma abriu.
 static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
@@ -678,7 +713,7 @@ static TTF_Font *reservaDe(Escrita e, TxtEstilo estilo, const char *s) {
     TTF_Font *f = reservas[e][c][estilo];
     int falta;
     if (!f && !reservaFalhou[e][c][estilo]) {
-      f = reservas[e][c][estilo] = TTF_OpenFont(caminhoReserva[e][c],
+      f = reservas[e][c][estilo] = abrirFonteArquivo(caminhoReserva[e][c],
                                                 (int)(corpoAtual(estilo) * ESC_T + 0.5f));
       if (!f) reservaFalhou[e][c][estilo] = 1;
     }
@@ -1029,9 +1064,9 @@ static TTF_Font *fonteLegendaDe(TxtEstilo estilo, const char *s,
     if (!fontesLegendaLG[i] && !tentouLegendaLG[i]) {
       tentouLegendaLG[i] = 1;
 #ifdef NV_ANDROID
-      fontesLegendaLG[i] = TTF_OpenFont("/system/fonts/Roboto-Regular.ttf",
+      fontesLegendaLG[i] = abrirFonteArquivo("/system/fonts/Roboto-Regular.ttf",
 #else
-      fontesLegendaLG[i] = TTF_OpenFont("/usr/share/fonts/LG_Display-Regular.ttf",
+      fontesLegendaLG[i] = abrirFonteArquivo("/usr/share/fonts/LG_Display-Regular.ttf",
 #endif
           (int)(corpoAtual(estilo) * ESC_T + 0.5f));
       if (!fontesLegendaLG[i] && !avisoFallback[TXT_FAMILIA_LG]) {
@@ -1565,12 +1600,12 @@ static TTF_Font *arabeBoldFace(TTF_Font *regular) {
     if (!arabeBoldCache[camada][i].corpo) {
       arabeBoldCache[camada][i].corpo = arabeCorpo;   // tentou: f NULL = arquivo ausente
       arabeBoldCache[camada][i].regular = regular;
-      arabeBoldCache[camada][i].f = TTF_OpenFont(path, arabeCorpo);
+      arabeBoldCache[camada][i].f = abrirFonteArquivo(path, arabeCorpo);
       int corpo = arabeBoldCache[camada][i].f ?
           corpoNegrito(regular, arabeBoldCache[camada][i].f, arabeCorpo, 0xFEE1) : arabeCorpo;
       if (arabeBoldCache[camada][i].f && corpo != arabeCorpo && corpo >= 4) {
         TTF_CloseFont(arabeBoldCache[camada][i].f);
-        arabeBoldCache[camada][i].f = TTF_OpenFont(path, corpo);
+        arabeBoldCache[camada][i].f = abrirFonteArquivo(path, corpo);
       }
       if (arabeBoldCache[camada][i].f)
         printf("[leg] negrito arabe: face Bold real, %d px\n", corpo);
@@ -1589,7 +1624,7 @@ static TTF_Font *naskhRegularFace(void) {
     if (naskhRegCache[camada][i].corpo == arabeCorpo) return naskhRegCache[camada][i].f;
     if (!naskhRegCache[camada][i].corpo) {
       naskhRegCache[camada][i].corpo = arabeCorpo;
-      naskhRegCache[camada][i].f = TTF_OpenFont(naskhRegCaminho, arabeCorpo);
+      naskhRegCache[camada][i].f = abrirFonteArquivo(naskhRegCaminho, arabeCorpo);
       return naskhRegCache[camada][i].f;
     }
   }
