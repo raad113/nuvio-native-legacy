@@ -5806,7 +5806,9 @@ static void desenhaEpisodioCorpo(GfxRect r, int c, float f, float a, Uint32 agor
     if (!mergedVeil) gfx_cor(th, raioTh, 0, 0, 0, .12f * a);
     desenhaAssistidoEpisodio(th, a);
   }
-  desenhaMinhaNotaEpisodio(th, serie->imdb, ep->temporada, ep->episodio, a);
+  // NUVIO CLEAN LEGACY: a lista pode ser trocada pelo fio dos metadados no meio do quadro, e ai `ep` e NULL
+  // (a queda de 25/12/2026, na pagina de The Handmaid's Tale: 66 episodios virando 191).
+  if (ep && serie) desenhaMinhaNotaEpisodio(th, serie->imdb, ep->temporada, ep->episodio, a);
 
   // NADA DE RESERVA INVENTADA. Aqui as quatro linhas caiam numa tabela de
   // demonstracao (nome, duracao, data e sinopse de "Shrinking"), entao um
