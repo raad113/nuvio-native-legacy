@@ -997,7 +997,10 @@ class NuvioActivity : SDLActivity() {
         if (Build.VERSION.SDK_INT < 30) return ""
         return try {
             val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
-            val r = am.getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull() ?: return ""
+            // Nuvio Clean Legacy: so o processo DO APP. O mais novo pode ser um processo isolado (o do WebView
+            // dos trailers): na queda de 25/12/2026 ele escondeu o motivo e a pilha.
+            val meus = am.getHistoricalProcessExitReasons(packageName, 0, 0).filter { it.processName == packageName }
+            val r = meus.firstOrNull() ?: return ""
             val nome = when (r.reason) {
                 android.app.ApplicationExitInfo.REASON_ANR -> "ANR"
                 android.app.ApplicationExitInfo.REASON_CRASH -> "crash-java"
@@ -1014,7 +1017,15 @@ class NuvioActivity : SDLActivity() {
                 android.app.ApplicationExitInfo.REASON_OTHER -> "outro"
                 else -> "desconhecido"
             }
-            if (r.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE) quedaAnterior = Tombstone.doExitInfo(r)
+            // O crash nativo mais novo dos ultimos 3 dias, mesmo que ja tenha havido outra saida depois (o
+            // Android guarda o registro atraves de atualizacoes): vai em todo registro, com a data.
+            meus.firstOrNull { it.reason == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE }
+                ?.takeIf { System.currentTimeMillis() - it.timestamp < 3L * 24 * 3600 * 1000 }
+                ?.let { q ->
+                    val quando = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(q.timestamp))
+                    quedaAnterior = listOf("[queda] crash em $quando" + if (q === r) "" else " (nao foi a ultima saida)") +
+                        Tombstone.doExitInfo(q)
+                }
             val ha = (System.currentTimeMillis() - r.timestamp) / 1000
             val desc = (r.description ?: "").replace('\n', ' ').take(120)
             "motivo=$nome(${r.reason}) status=${r.status} importancia=${r.importance} " +

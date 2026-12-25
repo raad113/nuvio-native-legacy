@@ -79,7 +79,8 @@ int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares
   if (!imdb || !imdb[0] || !pares || n < 1) return 0;
   if (n > VT_LOTE) n = VT_LOTE;
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
+  contapend_fila_travar();
+  if (!nv_perfil_sessao_travar(sessao)) { contapend_fila_destravar(); return 0; }
   long long ms = contapend_gesto(imdb, tipo, pares, n, visto, destinos, NULL, 0);
   // Ordem: Trakt, Simkl, conta. Nenhum depende do outro; a falha de um nao
   // impede os seguintes (cada um diz no log o que aconteceu).
@@ -88,6 +89,7 @@ int visto_episodios_ja(const char *imdb, const char *tipo, const VistoPar *pares
   contapend_confirmar_gesto(imdb, pares, n, ms, enviados);
   ok &= enviados == trackers;
   nv_perfil_sessao_destravar();
+  contapend_fila_destravar();
   // A CONTA PASSA PELO JORNAL (contapend.c): o gesto fica em disco antes da
   // rede e so sai de la com 2xx. Era uma RPC solta — sem rede, a marca se
   // perdia. Quem ja registrou (visto_episodios) manda VISTO_CONTA_JORNAL.
@@ -102,7 +104,8 @@ int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
   int ok = 1;
   if (!imdb || !imdb[0]) return 0;
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
-  if (!nv_perfil_sessao_travar(sessao)) return 0;
+  contapend_fila_travar();
+  if (!nv_perfil_sessao_travar(sessao)) { contapend_fila_destravar(); return 0; }
   long long ms = contapend_gesto(imdb, tipo, NULL, 0, visto, destinos, temporadas, nt);
   int trackers = destinos & (VISTO_TRAKT | VISTO_SIMKL);
   int enviados = visto_reenviar(imdb, tipo, NULL, 0, visto, trackers,
@@ -111,6 +114,7 @@ int visto_titulo_ja(const char *imdb, const char *tipo, const int *temporadas,
   if (enviados) ok &= contapend_reenviar_overrides(imdb, ms) >= 0;
   ok &= enviados == trackers;
   nv_perfil_sessao_destravar();
+  contapend_fila_destravar();
   if (destinos & VISTO_CONTA) {
     ok &= contapend_enviar() >= 0 ? 1 : 0;
   }
@@ -135,7 +139,10 @@ static void *fio(void *u) {
   // The UI/journal already received the gesture before this worker started.
   // Serialize tracker writes with retries through confirmation.
   // ponytail: profile-wide gate; use per-item gates if write throughput matters.
-  if (!nv_perfil_sessao_travar(e->sessao)) { free(e); return NULL; }
+  // NUVIO CLEAN LEGACY: the order is kept by the marks queue; the profile lock is NOT held during the
+  // requests (the screen asks for it every frame). The account was captured with the gesture.
+  contapend_fila_travar();
+  if (!nv_perfil_sessao_travar(e->sessao)) { contapend_fila_destravar(); free(e); return NULL; }
   // Keep only journal entries still owned by this queued gesture.
   int n = 0, temAlvoTrakt = 0;
   for (int i = 0; i < e->n; i++)
@@ -148,8 +155,9 @@ static void *fio(void *u) {
   e->n = n;
   if (e->temAlvoTrakt) e->temAlvoTrakt = temAlvoTrakt;
   if (e->titulo ? !contapend_gesto_atual(e->imdb, 0, 0, e->ms) : !n) {
-    nv_perfil_sessao_destravar(); free(e); return NULL;
+    nv_perfil_sessao_destravar(); contapend_fila_destravar(); free(e); return NULL;
   }
+  nv_perfil_sessao_destravar();
   // A catalog revision during identity capture makes this Trakt batch unsafe.
   // Mark that destination handled in the retry journal without sending a
   // potentially wrong numeric pair later; independent destinations proceed.
@@ -173,9 +181,13 @@ static void *fio(void *u) {
            : simkl_episodios_marcar(e->imdb, e->pares, e->n, e->visto);
     if (ok) enviados |= VISTO_SIMKL;
   }
-  contapend_confirmar_gesto(e->imdb, e->pares, e->n, e->ms, enviados);
-  if (e->titulo && enviados) contapend_reenviar_overrides(e->imdb, e->ms);
-  nv_perfil_sessao_destravar();
+  // Another profile since then: its journal is not this one's, so the mark stays pending there.
+  if (nv_perfil_sessao_travar(e->sessao)) {
+    contapend_confirmar_gesto(e->imdb, e->pares, e->n, e->ms, enviados);
+    nv_perfil_sessao_destravar();
+    if (e->titulo && enviados) contapend_reenviar_overrides(e->imdb, e->ms);
+  }
+  contapend_fila_destravar();
   if (e->destinos & VISTO_CONTA) contapend_enviar(); // each journal record owns its account/profile
   memset(e, 0, sizeof *e);
   free(e);

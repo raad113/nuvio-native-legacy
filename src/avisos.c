@@ -554,6 +554,10 @@ static void *enviarRegistro(void *u) {
       int k = 0;
       if (cg && cg[0]) k = snprintf(alinh, sizeof alinh, "THE APP FROZE in the previous session:\n%.1500s\n\n", cg);
       if (k < 0 || k >= (int)sizeof alinh) k = 0;
+      // Nuvio Clean Legacy: a pilha do crash que o Android guardou vai no topo (o meio do log e cortado)
+      { const char *qd = getenv("NUVIO_QUEDA_ANDROID");
+        if (qd && qd[0]) { int q = snprintf(alinh + k, sizeof alinh - (size_t)k, "THE APP CRASHED earlier (Android's record):\n%.1800s\n\n", qd);
+          if (q > 0 && q < (int)sizeof alinh - k) k += q; } }
       k += cleanrelato_anotacoes(alinh + k, sizeof alinh - (size_t)k);
       if (k < (int)sizeof alinh - 2) cleanstream_relato(alinh + k, sizeof alinh - (size_t)k); }   // o ultimo alinhamento das cenas, sempre inteiro
     // AUTO_ATUAL: o registro que o editor manda sozinho (avisos_log_editor_*), kind "log" no servidor

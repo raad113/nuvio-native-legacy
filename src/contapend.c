@@ -891,8 +891,24 @@ static int enviarJa(void) {
   return falhou ? -1 : total;
 }
 
-static int reenviar(const char *id, long long ms) {
-  if (!contapend_reenviar_existe()) return 0;
+// NUVIO CLEAN LEGACY: A FILA DAS MARCAS. Um envio ao Trakt/Simkl de cada vez, da conferencia ate a
+// confirmacao. Antes quem garantia a ordem era a trava do PERFIL, segura durante a rede (ate 20 s): a
+// tela, que a pede a cada quadro, parava junto (1,7 s no log da 3.1.15). Ordem fixa: fila, depois perfil.
+static pthread_mutex_t fila;
+static pthread_once_t filaUmaVez = PTHREAD_ONCE_INIT;
+static int filaFundo;   // so muda com a fila na mao
+static void filaIniciar(void) {
+  pthread_mutexattr_t a;
+  pthread_mutexattr_init(&a);
+  pthread_mutexattr_settype(&a, PTHREAD_MUTEX_RECURSIVE);
+  pthread_mutex_init(&fila, &a);
+  pthread_mutexattr_destroy(&a);
+}
+void contapend_fila_travar(void) { pthread_once(&filaUmaVez, filaIniciar); pthread_mutex_lock(&fila); filaFundo++; }
+void contapend_fila_destravar(void) { filaFundo--; pthread_mutex_unlock(&fila); }
+int contapend_fila_presa(void) { return filaFundo > 0; }
+
+static int reenviarNaFila(const char *id, long long ms) {
   NvPerfilSessao sessao = nv_perfil_sessao_ler();
   Ent *snap;
   char usu[80];
@@ -939,6 +955,15 @@ static int reenviar(const char *id, long long ms) {
   }
   free(snap);
   return falhou ? -1 : n;
+}
+
+static int reenviar(const char *id, long long ms) {
+  int r;
+  if (!contapend_reenviar_existe()) return 0;
+  contapend_fila_travar();
+  r = reenviarNaFila(id, ms);
+  contapend_fila_destravar();
+  return r;
 }
 
 int contapend_reenviar(void) { return reenviar(NULL, 0); }

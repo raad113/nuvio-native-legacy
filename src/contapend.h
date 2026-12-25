@@ -74,6 +74,10 @@ int contapend_estado(const char *id, const char *tipo, int t, int e, long long r
 int  contapend_enviar(void);
 // Replay newer episode overrides rearmed by a successful whole-series write.
 int contapend_reenviar_overrides(const char *id, long long ms);
+// Nuvio Clean Legacy: one mark at a time to Trakt/Simkl (recursive). Taken BEFORE the profile lock.
+void contapend_fila_travar(void);
+void contapend_fila_destravar(void);
+int  contapend_fila_presa(void);
 int  contapend_reenviar(void); // Retry pending Trakt/Simkl for the active profile.
 void contapend_reenviar_com(int (*f)(const char *, const char *, const VistoPar *,
                                      int, int, int, const int *, int,

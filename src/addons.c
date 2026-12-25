@@ -400,7 +400,14 @@ void addons_capturar_escopo(FontecacheEscopo *e) {
 
 static int escopoAindaAtual(const FontecacheEscopo *e) {
   FontecacheEscopo atual;
+  // NUVIO CLEAN LEGACY: perguntado a cada quadro, entao nunca espera pela trava do perfil. Ocupada: a sessao
+  // (que muda com a conta e o perfil), o perfil e a lista de addons ja respondem sem ela.
+  int t = nv_perfil_sessao_tentar(e->sessao);
+  if (t == 0) return 0;
+  if (t < 0) return nv_perfil_sessao_atual(e->sessao) && perfis_ativo() == e->perfil &&
+                    versaoLista == e->addons && fontecache_vod_geracao() == e->geracao;
   addons_capturar_escopo(&atual);
+  nv_perfil_sessao_destravar();
   return nv_perfil_sessao_atual(e->sessao) && atual.sessao == e->sessao && atual.perfil == e->perfil && atual.addons == e->addons &&
          atual.geracao == e->geracao && !strcmp(atual.conta, e->conta);
 }

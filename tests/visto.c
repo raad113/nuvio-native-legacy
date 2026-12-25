@@ -53,7 +53,8 @@ int perfis_sessao_atual(uint64_t g) { (void)g; return 1; }
 const char *sessao_usuario(void) { return logada ? "usuario-teste" : ""; }
 char *contacache_ler(const char *s, int p, const char *u, long *q) { (void)s; (void)p; (void)u; (void)q; return NULL; }
 int perfis_ativo(void) { return perfil; }
-uint64_t perfis_sessao_geracao(void) { return 1; }
+static uint64_t sessaoTeste;
+uint64_t perfis_sessao_geracao(void) { return sessaoTeste; }
 
 // Capture workers instead of scheduling threads; tests choose their exact order.
 static struct { void *(*run)(void *); void *arg; } workers[2];
@@ -68,7 +69,8 @@ int visto_test_create(pthread_t *t, const pthread_attr_t *a,
 int visto_test_detach(pthread_t t) { (void)t; return 0; }
 
 static int replaceOnGate;
-static int gateDepth;
+static int gateDepth, soltaNaRede, trocaNaRede;
+static uint64_t sessaoTeste = 1;
 int perfis_sessao_travar(uint64_t g) {
   if (replaceOnGate) {
     VistoPar pair = {1, 1};
@@ -76,7 +78,7 @@ int perfis_sessao_travar(uint64_t g) {
     assert(visto_episodios_ja("tt5480099", "series", &pair, 1, 0, VISTO_TRAKT | VISTO_SIMKL));
     assert(contapend_pendentes() == 0);
   }
-  if (g != 1) return 0;
+  if (g != sessaoTeste) return 0;
   gateDepth++;
   return 1;
 }
@@ -132,7 +134,9 @@ static const char *respostaSimkl = "{\"added\":{\"episodes\":3},\"not_found\":{\
 char *rede_postar_st(const char *url, int s, const char *const *cab, const char *corpo, int *st) {
   int k;
   (void)s;
-  if (corpo && strstr(corpo, "tt5480099")) assert(gateDepth > 0);
+  if (corpo && strstr(corpo, "tt5480099")) assert(contapend_fila_presa());   // one mark at a time; the profile lock may be free
+  if (soltaNaRede) assert(gateDepth == 0);
+  if (trocaNaRede) { trocaNaRede = 0; sessaoTeste++; }
   assert(nPost < MAXP);
   snprintf(post[nPost].url, sizeof post[nPost].url, "%s", url);
   snprintf(post[nPost].corpo, sizeof post[nPost].corpo, "%s", corpo ? corpo : "");
@@ -404,6 +408,28 @@ int main(void) {
     assert(contapend_pendentes() == 0 && gateDepth == 0);
   }
   OK("initial episode/title workers skip marks superseded by a confirmed unmark");
+
+  // Nuvio Clean Legacy: the profile lock is free while a mark is being sent (the screen asks for it every frame).
+  for (int whole = 0; whole < 2; whole++) {
+    int temps[1] = {1};
+    free(journal); journal = NULL; contapend_esquecer(); zerar(); nWorkers = 0;
+    assert(whole ? visto_titulo("tt5480099", "series", temps, 1, 1, VISTO_TRAKT | VISTO_SIMKL)
+                 : visto_episodios("tt5480099", "series", tres, 1, 1, VISTO_TRAKT | VISTO_SIMKL));
+    soltaNaRede = 1;
+    workers[0].run(workers[0].arg);
+    soltaNaRede = 0;
+    assert(nPost == 2 && contapend_pendentes() == 0 && gateDepth == 0 && !contapend_fila_presa());
+  }
+  OK("profile lock free during the request");
+
+  // The profile changes while the request is out: nothing is confirmed in the other profile's session.
+  free(journal); journal = NULL; contapend_esquecer(); zerar(); nWorkers = 0;
+  assert(visto_episodios("tt5480099", "series", tres, 1, 1, VISTO_TRAKT | VISTO_SIMKL));
+  trocaNaRede = 1;
+  workers[0].run(workers[0].arg);
+  assert(contapend_pendentes() == 1 && gateDepth == 0 && !contapend_fila_presa());
+  sessaoTeste = 1;
+  OK("a profile change during the request leaves the mark pending");
 
   free(journal); journal = NULL; contapend_esquecer(); zerar(); nWorkers = 0;
   assert(visto_episodios("tt5480099", "series", tres, 2, 1, visto_destinos()));
