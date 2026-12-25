@@ -51,6 +51,7 @@
 
 // Optional imports belong to consumers: public declarations keep producers strong.
 extern int contapend_reenviar(void) NV_PERFIL_OPCIONAL;
+extern int vistoep_ultimo_antes(const char *, int, int, int *, int *) NV_PERFIL_OPCIONAL;
 // Isolated legacy fixtures may omit this boundary: missing means DEFER,
 // never a fabricated empty/complete account list. Complete apps link addons.c.
 extern int addons_copiar_identidades(AddonIdentidade *, int, unsigned, int) NV_PERFIL_OPCIONAL;
@@ -3315,6 +3316,39 @@ static void ajustarASeguir(CatItem *it) {
     snprintf(ajustadosIds[nAjustados++], sizeof ajustadosIds[0], "%s", it->imdb);
 }
 
+// NUVIO CLEAN LEGACY: DESMARCOU E O "A SEGUIR" FICOU NO DESMARCADO (o dono, 25/12/2026: viu ate o S2E2, tirou
+// a marca posta por engano no S2E13, e o cartao ficou no S2E13). Com uma desmarcacao mais nova que o remoto,
+// o proximo e o seguinte ao ULTIMO VISTO antes dela, e nao o desmarcado. Um pausado so muda quando e ele
+// mesmo o desmarcado. Sem visto conhecido antes, ou sem a lista para passar de temporada, fica como veio.
+static int voltarAoUltimoVisto(CatItem *c, long long ms) {
+  char serie[sizeof c->imdb];
+  int nt, ne, vt, ve, t = 0, e = 0, idx, nEp, k;
+  const CatEp *eps;
+  if (!cwPrimeira || !vistoep_ultimo_antes || strcmp(c->tipo, "series") || c->temporada < 1 || c->episodio < 1) return 0;
+  if (c->progresso >= ajustes_cw_concluido()) return 0;
+  snprintf(serie, sizeof serie, "%s", c->imdb);
+  { char *dp = strchr(serie, ':'); if (dp) *dp = 0; }
+  if (!cwPrimeira(serie, c->temporada, c->episodio, ms, &nt, &ne)) return 0;
+  if (c->progresso > 0 && (nt != c->temporada || ne != c->episodio)) return 0;
+  if (!vistoep_ultimo_antes(serie, nt, ne, &vt, &ve)) return 0;
+  idx = cat_indice_titulo(serie, cat_indice_por_imdb(serie));
+  nEp = idx >= 0 ? cat_n_episodios(idx) : 0;
+  eps = nEp > 0 ? cat_episodio(idx, 0) : NULL;
+  k = eps ? prox_indice_seguinte(eps, nEp, vt, ve) : -1;
+  if (k >= 0) { t = eps[k].temporada; e = eps[k].episodio; }
+  else if (vt == nt) { t = vt; e = ve + 1; }
+  if (t < 1 || t > nt || (t == nt && e > ne) || (t == c->temporada && e == c->episodio)) return 0;
+  printf("[nuvioclean] continue watching: %s T%dE%d was unmarked; last watched T%dE%d, next T%dE%d\n",
+         serie, c->temporada, c->episodio, vt, ve, t, e);
+  c->temporada = t; c->episodio = e; c->progresso = 0; c->restanteMin = 0;
+  snprintf(c->nomeEpisodio, sizeof c->nomeEpisodio, "%s", k >= 0 ? eps[k].nome : "");
+  snprintf(c->imdb, sizeof c->imdb, "%s:%d:%d", serie, t, e);
+  descCwoEstreia(c->imdb, 0);
+  if (nAjustados < (int)(sizeof ajustadosIds / sizeof *ajustadosIds))
+    snprintf(ajustadosIds[nAjustados++], sizeof ajustadosIds[0], "%s", c->imdb);
+  return 1;
+}
+
 // Aplica a um lote REMOTO (Trakt ou Simkl) os limites de 1% a 90% e o
 // cruzamento com o registro local mais novo. Compacta no lugar; devolve quantos
 // ficaram. `aSeguir` diz quais itens sao "a seguir" (entram com 0%).
@@ -3726,6 +3760,15 @@ static int montarContinuar(CatItem *saida, int max) {
     if (ocultos)
       printf("[desc] continuar assistindo: %d oculto(s) pela pessoa\n", ocultos); }
 
+  { int mudou = 0;
+    for (i = 0; i < nJ; i++) mudou += voltarAoUltimoVisto(juntos[i].item, juntos[i].ms);
+    if (mudou) {
+      const char *aj[CONT_MAX * 4];
+      int k;
+      for (k = 0; k < nAjustados; k++) aj[k] = ajustadosIds[k];
+      descCwoDefinir(cwo_ajustados_definir, aj, nAjustados);
+    } }
+
   // Insercao: estavel, nJ <= 36, e roda uma vez por ciclo de descoberta.
   for (i = 1; i < nJ; i++) {
     int k = i;
@@ -3799,7 +3842,8 @@ static int montarContinuar(CatItem *saida, int max) {
           if (d != AG_SEM_DATA && d > 0 && t && (ag.temporada < t || (ag.temporada == t && ag.episodio <= e))) dele = 1;
           if (d != AG_SEM_DATA && d >= 0 && dele)
             x.estreiaMs = agora + (long long)d * 86400000LL + 1;
-          else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0)
+          else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0 &&
+                   !agenda_ja_saiu(&ag, t, fim ? e + 1 : e))
             x.estreiaMs = agora + 3650LL * 86400000LL;   // sem proximo anunciado: o fim da fila
           if (x.estreiaMs != CWO_SEM_DATA)
             printf("[desc] continuar assistindo: a seguir %s sem data no Cinemeta; pela Agenda: %s\n",

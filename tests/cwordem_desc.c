@@ -245,6 +245,11 @@ static const SemFalsa CONTA[] = {
 static long long contaBaseMs;
 static const char *contaAntigaId;     // semente cuja ancora foi ha 61 dias
 static const char *vistoEmOutraTeste; // episodio "id:t:e" que outra fonte viu
+static int vistoAteT, vistoAteE;
+int vistoep_ultimo_antes(const char *id, int t, int e, int *vt, int *ve) {
+  (void)id; (void)t; (void)e; if (!vistoAteT) return 0; *vt = vistoAteT; *ve = vistoAteE; return 1; }
+static int primeiraTeste(const char *id, int t, int e, long long ms, int *pt, int *pe) {
+  (void)ms; if (strcmp(id, "ttH") || t < 2 || (t == 2 && e < 13)) return 0; *pt = 2; *pe = 13; return 1; }
 int vistoep_estado(const char *imdb, int t, int e) {
   char k[48];
   snprintf(k, sizeof k, "%s:%d:%d", imdb, t, e);
@@ -672,6 +677,36 @@ int main(void) {
       assert(nc == 2 && !strcmp(lote[0].imdb, "tt1") && !strncmp(lote[1].imdb, "ttN", 3) && cwo_fim(lote[1].imdb)); }
     memset(&agTeste, 0, sizeof agTeste); nTabela = 0; tabela = FALSO; fonteTeste = 0;
     puts("ok  ultimo episodio visto no dia em que saiu: fim da fileira, ou fora se a serie acabou"); }
+  // The Handmaid's Tale (the owner, 25/12/2026): watched to S2E2, a mistaken mark on S2E13 taken off.
+  { static Falso H[] = { { "ttH:2:13", 1, 0, 0, 0 }, { "tt1", 0, 40, 100, 0 } };
+    CatItem lote[CONT_MAX]; int nc;
+    tabela = H; nTabela = 2; fonteTeste = 2; modoTeste = CWO_PADRAO;
+    H[0].quando = agoraMs;
+    agDefinir("", 0, 0, "finale", "-200", AG_VOLTANDO);
+    agTeste.ultT = 6; agTeste.ultE = 10;
+    desc_lapides_primeira(primeiraTeste); vistoAteT = 2; vistoAteE = 2;
+    nc = montarContinuar(lote, CONT_MAX);
+    assert(nc == 2 && !strcmp(lote[0].imdb, "ttH:2:3") && lote[0].temporada == 2 && lote[0].episodio == 3);
+    assert(!cwo_fim("ttH:2:3") && cwo_cartao_a_seguir("ttH:2:3"));
+    // Paused on the unmarked episode itself: the same
+    H[0].seguir = 0; H[0].prog = 40;
+    nc = montarContinuar(lote, CONT_MAX);
+    assert(nc == 2 && !strcmp(lote[0].imdb, "ttH:2:3") && lote[0].progresso == 0);
+    // Paused on another one, further on: it stays
+    snprintf(H[0].id, sizeof H[0].id, "ttH:3:4");
+    nc = montarContinuar(lote, CONT_MAX);
+    assert(!strcmp(lote[0].imdb, "ttH:3:4") && lote[0].progresso == 40);
+    // Nothing known as watched before it: stays as it came
+    snprintf(H[0].id, sizeof H[0].id, "ttH:2:13"); vistoAteT = 0;
+    nc = montarContinuar(lote, CONT_MAX);
+    assert(!strcmp(lote[0].imdb, "ttH:2:13"));
+    // "Nothing announced" is about after the last aired episode, not an episode in the middle
+    assert(agenda_ja_saiu(&agTeste, 2, 3) && agenda_ja_saiu(&agTeste, 6, 10) && !agenda_ja_saiu(&agTeste, 7, 1));
+    agTeste.ultT = agTeste.ultE = 0;
+    assert(!agenda_ja_saiu(&agTeste, 2, 3)); agTeste.situacao = AG_ENCERRADA; assert(agenda_ja_saiu(&agTeste, 2, 3));
+    desc_lapides_primeira(NULL);
+    memset(&agTeste, 0, sizeof agTeste); nTabela = 0; tabela = FALSO; fonteTeste = 0;
+    puts("ok  desmarcado: o cartao volta ao seguinte do ultimo visto"); }
   puts("cwordem_desc: tudo ok");
   return 0;
 }

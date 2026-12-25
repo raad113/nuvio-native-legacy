@@ -151,4 +151,6 @@ unsigned vistoep_revisao(void);
 int  vistoep_n(void);          // total de episodios no mapa, para log e teste
 void vistoep_esquecer(void);   // logout
 
+// Nuvio Clean Legacy: the highest watched episode before (t, e); 0 = none known.
+int vistoep_ultimo_antes(const char *imdb, int t, int e, int *vt, int *ve);
 #endif

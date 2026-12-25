@@ -184,6 +184,13 @@ int agenda_dias(const char *iso);
 // Trakt doesn't know (the owner, 21/12/2026: shows airing in a couple of days were missing). (t, e) is
 // the episode that would come next. 1 = TMDB announced the next one: *pt/*pe and its day (*ms, ms
 // since 1970); 2 = still running, nothing announced yet; 0 = not in the Schedule, ended or cancelled.
+// NUVIO CLEAN LEGACY: o episodio (t, e) JA FOI AO AR? "Nada anunciado" fala do que vem depois do ultimo que
+// saiu, e nao de quem ainda esta no meio (The Handmaid's Tale no S2E3, 25/12/2026: "Nova temporada sem data").
+// Sem o numero do ultimo, uma serie encerrada ja teve todos.
+static inline int agenda_ja_saiu(const AgItem *ag, int t, int e) {
+  if (ag->ultT > 0 && ag->ultE > 0) return t > 0 && (ag->ultT > t || (ag->ultT == t && ag->ultE >= e));
+  return ag->situacao == AG_ENCERRADA || ag->situacao == AG_CANCELADA;
+}
 int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long *ms);
 // Continue Watching tells the Schedule about each show it builds; one the Schedule doesn't have (or
 // has older than 12 h) is fetched at once in the background, and Continue Watching rebuilds when it comes.

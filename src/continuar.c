@@ -118,8 +118,10 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
         } else if (!ag.dataProx[0] && ag.dataUlt[0] && agenda_dias(ag.dataUlt) < 0) {
           copia.episodio = 0;              // sem a linha do episodio visto
           copia.nomeEpisodio[0] = 0;
+          // Ha episodios ja exibidos depois do visto e a lista ainda nao os trouxe: "A seguir", sem numero
+          semProx = !(ag.ultT > 0 && agenda_ja_saiu(&ag, ci->temporada, ci->episodio + 1));
           ci = &copia;
-          trocado = semProx = 1;
+          trocado = 1;
         }
       }
     }
@@ -166,7 +168,7 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       // Nada anunciado (a temporada acabou, a proxima sem data) e o Cinemeta tambem sem data: diz isso
       // (ela vai para o fim da fileira, descoberta.c), e nao "A seguir"
       else if (ag && !ag->dataProx[0] && ag->dataUlt[0] && agenda_dias(ag->dataUlt) < 0 &&
-               cwo_estreia(ci->imdb) == CWO_SEM_DATA) {
+               cwo_estreia(ci->imdb) == CWO_SEM_DATA && !agenda_ja_saiu(ag, t, e)) {
         snprintf(quandoAg, sizeof quandoAg, "-");
         semProx = 1;   // o episodio do cartao e um palpite: sem a linha dele
       }

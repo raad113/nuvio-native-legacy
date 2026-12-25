@@ -269,6 +269,24 @@ int vistoep_primeiro_nao_visto(const char *imdb, int *temporada, int *episodio) 
   return 1;
 }
 
+// NUVIO CLEAN LEGACY: o visto mais alto ANTES de (t, e). 0 = nenhum que o mapa conheca.
+int vistoep_ultimo_antes(const char *imdb, int t, int e, int *vt, int *ve) {
+  char id[16];
+  int i, bt = 0, be = 0;
+  base(imdb, id, sizeof id);
+  if (!id[0]) return 0;
+  pthread_mutex_lock(&trava);
+  for (i = 0; i < n; i++) {
+    if (mapa[i].visto != 1 || mapa[i].temp < 1 || strcmp(mapa[i].id, id)) continue;
+    if (mapa[i].temp > t || (mapa[i].temp == t && mapa[i].ep >= e)) continue;
+    if (mapa[i].temp > bt || (mapa[i].temp == bt && mapa[i].ep > be)) { bt = mapa[i].temp; be = mapa[i].ep; }
+  }
+  pthread_mutex_unlock(&trava);
+  if (!bt) return 0;
+  *vt = bt; *ve = be;
+  return 1;
+}
+
 int vistoep_aplicar(const char *imdb, const VistoPar *lote, int n, int visto,
                     VistoPar *envio, int *ja) {
   int i, k = 0;
