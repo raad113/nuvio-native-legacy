@@ -100,13 +100,17 @@ static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch, cha
 // aconteceram, e os primeiros passos [t] da sessao.
 #define CLEANRELATO_LENTO 9000
 #define LENTO_N 16
+#define GPU_N 8
 static void lentos(const char *t, char *dst, size_t cap) {
   struct { double pior; const char *ini; size_t k; } top[LENTO_N]; int nt = 0;
   size_t k = 0, kt = 0; char passos[1600]; int np = 0;
+  struct { const char *ini; size_t k; } gpu[GPU_N]; int ng = 0;
   passos[0] = 0; dst[0] = 0;
   for (const char *l = t; *l; ) {
     const char *f = strchr(l, '\n'); size_t n = f ? (size_t)(f - l + 1) : strlen(l);
-    if (!strncmp(l, "[quadro] pior=", 14)) {
+    // A tela de descanso parada nao e o que a pessoa sente: fora dos piores quadros.
+    const char *td = strstr(l, "tela=descanso");
+    if (!strncmp(l, "[quadro] pior=", 14) && !(td && td < l + n)) {
       double v = atof(l + 14);
       // a linha e as que a explicam logo depois
       size_t tot = n; const char *q = l + n;
@@ -117,6 +121,9 @@ static void lentos(const char *t, char *dst, size_t cap) {
       if (nt < LENTO_N) pos = nt++;
       else { int mi = 0; for (int i = 1; i < nt; i++) if (top[i].pior < top[mi].pior) mi = i; if (top[mi].pior < v) pos = mi; }
       if (pos >= 0) { top[pos].pior = v; top[pos].ini = l; top[pos].k = tot; }
+    } else if (!strncmp(l, "[gpu-", 5) || !strncmp(l, "[4k]", 4)) {
+      // ritmo da placa de video: as GPU_N ultimas linhas
+      if (n < 400) { gpu[ng % GPU_N].ini = l; gpu[ng % GPU_N].k = n; ng++; }
     } else if (!strncmp(l, "[t] ", 4) && np < 40 && kt + n < sizeof passos - 1) {
       memcpy(passos + kt, l, n); kt += n; passos[kt] = 0; np++;
     }
@@ -129,6 +136,14 @@ static void lentos(const char *t, char *dst, size_t cap) {
     size_t m = top[i].k; if (m > 1200) m = 1200;
     if (k + m + 2 >= cap) break;
     memcpy(dst + k, top[i].ini, m); k += m;
+    if (dst[k - 1] != '\n') dst[k++] = '\n';
+    dst[k] = 0;
+  }
+  for (int i = ng > GPU_N ? ng - GPU_N : 0, um = 1; i < ng; i++, um = 0) {
+    size_t m = gpu[i % GPU_N].k;
+    if (k + m + 40 >= cap) break;
+    if (um) k += (size_t)snprintf(dst + k, cap - k, "Graphics chip:\n");
+    memcpy(dst + k, gpu[i % GPU_N].ini, m); k += m;
     if (dst[k - 1] != '\n') dst[k++] = '\n';
     dst[k] = 0;
   }

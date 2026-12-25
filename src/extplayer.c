@@ -35,6 +35,8 @@ int extplayer_escolher(int anime, int modoFilme, const char *pkgFilme,
 #include "player.h"
 #include "video.h"
 #include <SDL2/SDL.h>
+#include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -44,8 +46,8 @@ int extplayer_escolher(int anime, int modoFilme, const char *pkgFilme,
 static struct { char pkg[96]; char nome[48]; } apps[EXTPLAYER_APPS_MAX];
 static int nApps;
 
-void extplayer_atualizar_apps(void) {
-  char *lista = android_listar_players(), *linha = lista;
+static void aplicarLista(char *lista) {
+  char *linha = lista;
   int n = 0;
   while (linha && *linha && n < EXTPLAYER_APPS_MAX) {
     char *nl = strchr(linha, '\n'), *tab;
@@ -61,6 +63,32 @@ void extplayer_atualizar_apps(void) {
   }
   if (lista) nApps = n;   // consulta que falhou mantem a lista anterior
   free(lista);
+}
+void extplayer_atualizar_apps(void) { aplicarLista(android_listar_players()); }
+
+// 0 parado, 1 consultando, 2 resposta pronta em listaFio
+static _Atomic int fioEstado;
+static char *listaFio;
+static void *consultarFio(void *u) {
+  (void)u;
+  listaFio = android_listar_players();
+  fioEstado = 2;
+  return NULL;
+}
+void extplayer_pedir_apps(void) {
+  pthread_t t;
+  if (fioEstado) return;
+  fioEstado = 1;
+  if (pthread_create(&t, NULL, consultarFio, NULL)) { fioEstado = 0; extplayer_atualizar_apps(); return; }
+  pthread_detach(t);
+}
+int extplayer_colher_apps(void) {
+  char *l;
+  if (fioEstado != 2) return 0;
+  l = listaFio; listaFio = NULL; fioEstado = 0;
+  if (!l) return 0;
+  aplicarLista(l);
+  return 1;
 }
 int extplayer_n_apps(void) { return nApps; }
 const char *extplayer_app_pkg(int i) { return i >= 0 && i < nApps ? apps[i].pkg : ""; }

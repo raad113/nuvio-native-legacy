@@ -59,6 +59,12 @@ int   esmaecer_estilo_atual(void);
 // 1 = a tela de descanso (vitrine ou relogio) esta no ar: estagio 2 com um
 // desses estilos e o veu ja no preto. descanso.c desenha por cima.
 int   esmaecer_descanso(void);
+// NUVIO CLEAN LEGACY: 1 = a tela de descanso cobre TUDO de preto e o app por baixo nao precisa ser
+// desenhado neste quadro (a TV desenhava a Home inteira escondida: 25 quadros por segundo, log de
+// 25/12/2026). Uma vez por segundo devolve 0, para os cartazes da tela de baixo continuarem na
+// memoria e acordar ser na hora. Chamar uma vez por quadro.
+#define ESM_COBERTA_MS 1000u
+int   esmaecer_cobre_tudo(unsigned agora);
 // 1 = a tela de descanso do Nuvio esta ligada (tempo e estilo vitrine/relogio):
 // o screensaver da TV deve ser segurado (video.c, webOS).
 int   esmaecer_segura_protetor_tv(void);

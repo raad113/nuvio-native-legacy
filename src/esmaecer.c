@@ -113,6 +113,14 @@ int   esmaecer_segura_protetor_tv(void) {
   return esmaecer_ms(escolhaAtual) > 0 && estiloAtual != ESM_ESTILO_ESCURECER;
 }
 int   esmaecer_descanso(void) { return estiloAtual != ESM_ESTILO_ESCURECER && esmaecer_apagado(); }
+int   esmaecer_cobre_tudo(unsigned agora) {
+  static unsigned ultimo;
+  static int coberta;
+  if (!esmaecer_descanso() || veu < 0.999f) { coberta = 0; return 0; }
+  if (!coberta) { coberta = 1; ultimo = agora; return 0; }
+  if (agora - ultimo >= ESM_COBERTA_MS) { ultimo = agora; return 0; }
+  return 1;
+}
 int   esmaecer_mudou_escuro(int *escuro) {
   if (avisoEscuro < 0) return 0;
   if (escuro) *escuro = avisoEscuro;

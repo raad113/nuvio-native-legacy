@@ -21,6 +21,10 @@ int extplayer_decidir(int modo, const char *cabs, int *avisar);
 #ifdef NV_ANDROID
 // Players de video instalados (nome ordenado). `atualizar` refaz a consulta.
 void        extplayer_atualizar_apps(void);
+// NUVIO CLEAN LEGACY: a mesma consulta num fio (abrir os Ajustes esperava ~20 ms por ela).
+// `colher` no fio principal: 1 uma vez quando a lista nova entrou.
+void        extplayer_pedir_apps(void);
+int         extplayer_colher_apps(void);
 int         extplayer_n_apps(void);
 const char *extplayer_app_pkg(int i);
 const char *extplayer_app_nome(int i);

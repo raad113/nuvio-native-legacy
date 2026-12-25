@@ -123,7 +123,11 @@ static void quadros_lentos(void) {
     k += (size_t)snprintf(t + k, cap - k, "[quadro-des] rects=%d tela=home\n", i);
     k += (size_t)snprintf(t + k, cap - k, "[home] something between frames %d\n", i);
   }
+  // the idle screen's own slow frames stay out; the graphics chip's lines are kept
+  k += (size_t)snprintf(t + k, cap - k, "[quadro] pior=400.0ms | ev=1 tela=descanso trans=-\n");
+  k += (size_t)snprintf(t + k, cap - k, "[gpu-modos] lento: fps=41.9 layout=0 tela=home\n");
   char *c = cleanrelato_corpo("error", "3.0.63", "android", NULL, t);
+  assert(c && !strstr(c, "pior=400.0ms") && strstr(c, "Graphics chip:\\n[gpu-modos] lento: fps=41.9"));
   assert(c && strstr(c, "Slow frames (worst 16, in order)"));
   assert(strstr(c, "pior=133.0ms") && strstr(c, "rects=99 tela=home") && !strstr(c, "pior=34.0ms"));
   assert(strstr(c, "pior=118.0ms") && !strstr(c, "pior=117.0ms"));

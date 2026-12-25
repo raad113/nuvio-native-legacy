@@ -6956,7 +6956,7 @@ int ajustes_iniciar(void) {
   ajEpgMemoriaAplicar();
   pediuRelogio = 0;
 #ifdef NV_ANDROID
-  extplayer_atualizar_apps();   // app instalado com o Nuvio aberto
+  extplayer_pedir_apps();   // app instalado com o Nuvio aberto; a resposta chega em ajustes_atualizar
 #endif
   ppReconciliar();
   pfEntrada();
@@ -10208,6 +10208,9 @@ void ajustes_fontes_atualizar(void) {
   if (fonteStatus) uxNotificar(fonteStatus);
 }
 void ajustes_atualizar(float dt, Uint32 agora) {
+#ifdef NV_ANDROID
+  if (extplayer_colher_apps()) ppReconciliar();
+#endif
   if(iptvForm.tipo && !nv_perfil_sessao_atual(iptvForm.sessao)) { ajIptvLimparForm();uxCancelar();stCampo=0;teclado_esquecer(); }
   ajLegendaEspelhar(); ajIptvEspelhar();
   AJ_ESCALA_INI();

@@ -10,6 +10,8 @@ static int tst_usb(void) { return ajustes_p2p_ligado() && tUsb; }
 #define NV_ANDROID 1   // only for ajustes.c: the other sources stay desktop
 void android_limpar_cache(void) {}
 void extplayer_atualizar_apps(void) {}
+void extplayer_pedir_apps(void) {}
+int extplayer_colher_apps(void) { return 0; }
 int extplayer_n_apps(void) { return 0; }
 const char *extplayer_app_pkg(int i) { (void)i; return ""; }
 const char *extplayer_app_nome(int i) { (void)i; return ""; }

@@ -122,6 +122,20 @@ int main(void) {
     assert(r < 0.055f && a > 0.87f && a < 0.89f); }
   { float r = 0, g = 0, b = 0, a = 0;             // o furo do video continua furo
     esmaecer_cor_hdr(HDR_UI_BRILHO, &r, &g, &b, &a); assert(a == 0); }
+  // NUVIO CLEAN LEGACY: sob a tela de descanso o app so e desenhado uma vez por segundo
+  { unsigned t = 1000u; int i, pulados = 0, desenhados = 0;
+    esmaecer_reiniciar(); esmaecer_escolha(1); esmaecer_estilo(ESM_ESTILO_VITRINE);
+    esmaecer_quadro(t, 0.016f, 0);
+    assert(!esmaecer_cobre_tudo(t));                       // aceso: sempre desenha
+    for (i = 0; i < 36000 / 16; i++) { t += 16; esmaecer_quadro(t, 0.016f, 0);
+      if (!esmaecer_descanso()) assert(!esmaecer_cobre_tudo(t)); }   // esmaecendo: desenha
+    for (; i < 60000 / 16; i++) { t += 16; esmaecer_quadro(t, 0.016f, 0); if (esmaecer_descanso()) break; }
+    assert(esmaecer_descanso());
+    for (i = 0; i < 10000 / 16; i++) { t += 16; esmaecer_quadro(t, 0.016f, 0);
+      if (esmaecer_cobre_tudo(t)) pulados++; else desenhados++; }
+    assert(desenhados >= 9 && desenhados <= 11 && pulados > 600);
+    assert(esmaecer_entrada(t, 1) == 1 && !esmaecer_cobre_tudo(t));  // acordou: desenha neste quadro
+    esmaecer_reiniciar(); }
   puts("esmaecer: estagios, tecla consumida, nunca tocando e brilho do OSD ok");
   return 0;
 }
