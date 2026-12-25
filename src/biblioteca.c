@@ -70,6 +70,7 @@
 #include "extras.h"
 #include "detail.h"
 #include "badges.h"
+#include "cartaztags.h"
 #include "listas.h"
 #include "teclado.h"
 #include "trakt.h"
@@ -1837,6 +1838,8 @@ static void desenhaCartaz(const CatItem *ci, GfxRect base, float f, float a,
   // Selo de assistido: o da Home (badges_selo_visto), no cartaz JA ESCALADO,
   // entao acompanha o foco de 1.08. Salvo local fora do catalogo chega como
   // CatItem temporario com imdb/tipo: o historico responde igual.
+  // Antes dele, por baixo, as faixas do premio e do lancamento, como na fileira da Home.
+  if (ci && tex) cartaztags_desenhar(card, raio, arte, ci, 1, ajustes_selo_visto() && cat_visto(ci), a * aArte);
   if (ci && ajustes_selo_visto() && cat_visto(ci))
     badges_selo_visto(card.x, card.y, card.w, a * aArte);
   if (ci) {
