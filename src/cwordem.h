@@ -128,6 +128,12 @@ int  cwo_conta_a_seguir(const char *id);
 // Os "a seguir" da fileira salva no disco, e a pergunta dos cartoes (conta ou salvos).
 void cwo_salvos_definir(const char *const *ids, int n);
 int  cwo_cartao_a_seguir(const char *id);
+// NUVIO CLEAN LEGACY: series da fileira sem NADA a seguir (a pessoa viu o ultimo episodio, nada anunciado):
+// o cartao diz "Nova temporada sem data", sem o episodio visto. Trocado inteiro a cada montagem.
+// CWO_FIM_MS: a "estreia" gravada com a fileira salva para lembrar isso na proxima abertura.
+#define CWO_FIM_MS (LLONG_MAX - 1)
+void cwo_fim_definir(const char *const *ids, int n);
+int  cwo_fim(const char *id);
 void cwo_ajustados_definir(const char *const *ids, int n);
 // A virada de temporada do enfeite (S3E10 nao existe, vira S4E1) muda o id.
 void cwo_conta_trocar(const char *velho, const char *novo);

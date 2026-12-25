@@ -10,6 +10,9 @@ float badges_selo_visto(float px, float py, float w, float a);
 // selodigital.h). Devolvem a altura (0 = nada desenhado).
 float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
                         float br, float bg, float bb, int letraEscura, int vistoAqui, float a);
+// A mesma faixa, mais "Nos cinemas" para o filme que esta nos cinemas e ainda sem data digital: so nos
+// posteres da Biblioteca (o dono, 25/12/2026); nas outras fileiras nada, como ele escolheu antes.
+float badges_faixa_lancamento_cinema(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a);
 float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a);
 // Nos posteres do BetterPosters (selo deles no alto): onde o dono escolheu (ajustes_lancamento_bp).
 float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const char *tipo, float a);

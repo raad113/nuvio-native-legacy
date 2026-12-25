@@ -3,7 +3,7 @@
 #include <stddef.h>
 // Nuvio Clean Legacy: the band at the top of a film's poster while it is not out digitally yet (the
 // owner's choice, 21/12/2026, style A at the top): purple "Digital · Jan 15" when the date is known.
-// In cinemas with no digital date: nothing (the owner's choice; BetterPosters already says so). Nothing once out, nothing for shows.
+// In cinemas with no digital date: nothing (the owner's choice; BetterPosters already says so). Nothing once out. A show not aired yet: its first date ("Release · Jan 15", 25/12/2026).
 // The status comes from the skip server (GET /api/badges?ids=..., 40 at most), kept 12 h per film.
 // SD_CINEMA_EM: not out anywhere yet, comes to cinemas on the date ("In cinemas · Jan 15");
 // SD_ESTREIA: not out yet, first on disc or TV ("Release · Jan 15"). Server status "r-<via>".
@@ -17,5 +17,6 @@ int selodigital_regra(const char *status, const char *data, const char *hoje, ch
 int selodigital_ler(const char *json, void (*fn)(const char *id, const char *status, const char *data, void *u), void *u);
 
 // The band for this film now (SD_*), asking the server in the background when not known yet.
-int selodigital_para(const char *imdb, char *dst, size_t n);
+// `serie` = a show: only SD_ESTREIA, while its first episode has not aired.
+int selodigital_para(const char *imdb, int serie, char *dst, size_t n);
 #endif

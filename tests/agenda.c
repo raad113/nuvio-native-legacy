@@ -500,9 +500,16 @@ int main(void) {
   { int t = 0, e = 0;
     CONFERE(agenda_seguinte("tt10986410", 4, 9, &t, &e, NULL) == 1 && t == 4 && e == 8,
             "marcado como visto antes de ir ao ar: segue sendo o proximo (T%dE%d)", t, e);
+    { AgItem it;   // the number of the last aired episode comes with its date and survives the disk
+      CONFERE(agenda_registro_em("tt10986410", &it) && it.ultT == 4 && it.ultE == 7, "ultimo no ar: T%dE%d", it.ultT, it.ultE);
+      agenda_registrar_ult("tt10986410", 4, 6);
+      agenda_registrar("tt10986410", "", "", "Returning Series", 4, 8, "", it.dataProx, it.dataUlt);
+      agenda_registro_em("tt10986410", &it); CONFERE(it.ultE == 6, "mesma data: o numero fica");
+      agenda_registrar_ult("tt10986410", 4, 7); }
     CONFERE(agenda_seguinte("tt10986410:4:8", 4, 8, &t, &e, NULL) == 1 && e == 8, "o proprio");
     agenda_definir_hoje("2026-09-23");
-    CONFERE(agenda_seguinte("tt10986410", 4, 9, NULL, NULL, NULL) == 0, "no dia da estreia, visto = visto");
+    CONFERE(agenda_seguinte("tt10986410", 4, 9, NULL, NULL, NULL) == 2, "no dia da estreia, visto = visto (nada anunciado depois)");
+    CONFERE(agenda_seguinte("tt10986410", 4, 8, NULL, NULL, NULL) == 1, "no dia da estreia, nao visto = o proximo");
     agenda_definir_hoje("2026-09-16"); }
 
   // Encerrada pelo Cinemeta: nenhum video futuro E a afirmacao de que nao ha

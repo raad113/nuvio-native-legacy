@@ -52,7 +52,7 @@ static void pedirEpisodios(int idx, const char *imdb) {
 void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   CatItem copia;
   ProxSugestao prox;
-  int idx, trocado = 0, semProx = 0, futuro = 0;
+  int idx, trocado = 0, semProx = 0, futuro = 0, emBreve = 0;
   if (!ci) return;
   // Episodio ja terminado (ajuste Percentual assistido): o card passa a
   // anunciar o PROXIMO (prox_seguinte, proximo.h). A decisao mora aqui, e nao
@@ -61,6 +61,20 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   //
   // A copia COM episodios, quando ha (cat_indice_titulo): a do card costuma
   // nao ter lista, e a do detalhe aberto antes tem.
+  // NUVIO CLEAN LEGACY: a pessoa viu o ultimo episodio e nada foi anunciado (descoberta.c decidiu): so a
+  // serie. "Nova temporada sem data"; no dia em que saiu um episodio que nao e o final, "Em breve".
+  if (cwo_fim(ci->imdb)) {
+    AgItem ag;
+    char base[24];
+    snprintf(base, sizeof base, "%s", ci->imdb);
+    { char *c = strchr(base, ':'); if (c) *c = 0; }
+    emBreve = agenda_registro_em(base, &ag) && ag.dataProx[0] && strcmp(ag.tipoEp, "finale");
+    copia = *ci;
+    copia.restanteMin = copia.progresso = copia.episodio = 0;
+    copia.nomeEpisodio[0] = 0;
+    ci = &copia;
+    trocado = semProx = 1;
+  }
   idx = cat_indice_titulo(ci->imdb, cat_indice_por_imdb(ci->imdb));
   if (idx >= 0 && !strcmp(ci->tipo, "series") && ci->temporada > 0 &&
       ci->episodio > 0 && ci->progresso >= ajustes_cw_concluido()) {
@@ -158,7 +172,8 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
       }
     }
     if (semProx) snprintf(quandoAg, sizeof quandoAg, "-");
-    if (!strcmp(quandoAg, "-")) snprintf(selo, sizeof selo, "%s", i18n("Nova temporada sem data"));
+    if (emBreve) snprintf(selo, sizeof selo, "%s", i18n("Em breve"));
+    else if (!strcmp(quandoAg, "-")) snprintf(selo, sizeof selo, "%s", i18n("Nova temporada sem data"));
     else if (quandoAg[0]) snprintf(selo, sizeof selo, i18n("Estreia %s"), quandoAg);
     else if (ci->progresso == 0 && cwo_e_futuro(ci->imdb) &&
         cwo_data_curta(cwo_estreia(ci->imdb), (long long)time(NULL) * 1000LL,

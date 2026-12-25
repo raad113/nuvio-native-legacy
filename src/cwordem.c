@@ -205,6 +205,25 @@ int cwo_cartao_a_seguir(const char *id) {
   return sim;
 }
 
+static char fimSeg[CWO_FILEIRA_MAX][64];
+static int nFimSeg;
+void cwo_fim_definir(const char *const *ids, int n) {
+  int i, k = 0;
+  pthread_mutex_lock(&contaTrava);
+  for (i = 0; ids && i < n && k < CWO_FILEIRA_MAX; i++)
+    if (ids[i] && ids[i][0]) snprintf(fimSeg[k++], sizeof fimSeg[0], "%s", ids[i]);
+  nFimSeg = k;
+  pthread_mutex_unlock(&contaTrava);
+}
+int cwo_fim(const char *id) {
+  int i, sim = 0;
+  if (!id || !id[0]) return 0;
+  pthread_mutex_lock(&contaTrava);
+  for (i = 0; i < nFimSeg && !sim; i++) sim = !strcmp(fimSeg[i], id);
+  pthread_mutex_unlock(&contaTrava);
+  return sim;
+}
+
 void cwo_conta_trocar(const char *velho, const char *novo) {
   int i;
   if (!velho || !novo || !novo[0]) return;

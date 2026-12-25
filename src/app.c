@@ -5725,7 +5725,7 @@ void app_atualizar(float dt, Uint32 agora) {
         cwEspera = 0;
         if (cw && !strcmp(cw->tipo, "series")) {
           cwTocarT = cw->temporada; cwTocarE = cw->episodio;
-          if (cw->episodio <= 0) tocar = 0;
+          if (cw->episodio <= 0 || cwo_fim(cw->imdb)) tocar = 0;   // nada a seguir: so a pagina
           // NUVIO CLEAN LEGACY: o "a seguir" que ainda nao foi ao ar (ou que a Agenda diz sem data) so
           // abre a pagina: nao ha o que tocar.
           if (tocar && cw->progresso == 0) {

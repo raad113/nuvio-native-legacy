@@ -307,6 +307,30 @@ static int tem(const CatItem *v, int n, const char *id) {
   return 0;
 }
 
+// Nuvio Clean Legacy: the Schedule, one show at a time; dates are "+n"/"-n" days from today.
+#include "../src/agenda.h"
+static AgItem agTeste;
+int agenda_registro_em(const char *id, AgItem *d) {
+  if (!agTeste.imdb[0] || strncmp(id, agTeste.imdb, strlen(agTeste.imdb))) return 0;
+  *d = agTeste; return 1;
+}
+int agenda_dias(const char *s) { return s && s[0] ? atoi(s) : AG_SEM_DATA; }
+void agenda_seguir(const char *id) { (void)id; }
+int agenda_seguinte(const char *id, int t, int e, int *pt, int *pe, long long *ms) {
+  (void)t; (void)e; (void)pt; (void)pe; (void)ms;   // asked only for the episode after the finished one
+  if (!agTeste.imdb[0] || strncmp(id, agTeste.imdb, strlen(agTeste.imdb))) return 0;
+  return agTeste.situacao == AG_ENCERRADA ? 0 : 2;
+}
+static void agDefinir(const char *prox, int t, int e, const char *tipo, const char *ult, int sit) {
+  memset(&agTeste, 0, sizeof agTeste);
+  snprintf(agTeste.imdb, sizeof agTeste.imdb, "ttN");
+  snprintf(agTeste.dataProx, sizeof agTeste.dataProx, "%s", prox);
+  snprintf(agTeste.dataUlt, sizeof agTeste.dataUlt, "%s", ult);
+  snprintf(agTeste.tipoEp, sizeof agTeste.tipoEp, "%s", tipo);
+  agTeste.temporada = t; agTeste.episodio = e; agTeste.situacao = sit;
+  agTeste.ultT = 1; agTeste.ultE = prox[0] ? 9 : 10;
+}
+
 int main(void) {
   prog_definir_relogio(relogioProg);
   agoraMs = (long long)time(NULL) * 1000LL;
@@ -609,6 +633,45 @@ int main(void) {
     assert(!strcmp(lote[0].imdb, "tt9000") && !strcmp(lote[29].imdb, "tt9029"));
     puts("ok  teto 40: 30 itens de progresso entregam 30 cards (#205)");
     nTabela = 0; tabela = FALSO; fonteTeste = 0; }
+  // Nuvio Clean Legacy (the owner, 25/12/2026): the season's last episode, watched on the night it aired.
+  { static Falso N[] = { { "ttN:1:10", 1, 0, 0, 0 }, { "tt1", 0, 40, 100, 0 } };
+    static const char *const fica[] = { "ttN:1:10", "tt1" }, *const fim[] = { "tt1", "ttN:1:10" }, *const so[] = { "tt1" };
+    ProgRegistro r;
+    tabela = N; nTabela = 2; fonteTeste = 2; modoTeste = CWO_PADRAO; naoExibidosTeste = 1;
+    N[0].quando = agoraMs - 5 * DIA;
+    agDefinir("0", 1, 10, "finale", "-7", AG_VOLTANDO);
+    conferir("final de hoje, nao visto", fica, 2); assert(!cwo_fim("ttN:1:10"));
+    vistoEmOutraTeste = "ttN:1:10";   // the whole show marked as watched 5 days before the finale aired
+    conferir("marcado antes de ir ao ar", fica, 2); assert(!cwo_fim("ttN:1:10"));
+    N[0].quando = agoraMs;
+    conferir("final de hoje, visto", fim, 2); assert(cwo_fim("ttN:1:10") && !cwo_fim("tt1"));
+    agDefinir("", 0, 0, "finale", "0", AG_VOLTANDO);
+    conferir("saiu hoje, nada anunciado", fim, 2); assert(cwo_fim("ttN:1:10"));
+    agTeste.ultE = 12;
+    conferir("ha episodios mais novos para ver", fica, 2); assert(!cwo_fim("ttN:1:10"));
+    agTeste.ultT = agTeste.ultE = 0;
+    conferir("nao se sabe qual foi o ultimo", fica, 2); assert(!cwo_fim("ttN:1:10"));
+    agDefinir("0", 1, 10, "standard", "-7", AG_VOLTANDO);
+    conferir("nao e o final, visto: fim tambem", fim, 2); assert(cwo_fim("ttN:1:10"));
+    snprintf(N[0].id, sizeof N[0].id, "ttN:1:11");   // Trakt already moved on to an episode nobody announced
+    { static const char *const palpite[] = { "tt1", "ttN:1:11" };
+      conferir("palpite depois do ultimo", palpite, 2); assert(cwo_fim("ttN:1:11")); }
+    snprintf(N[0].id, sizeof N[0].id, "ttN:1:10");
+    agDefinir("6", 1, 11, "standard", "0", AG_VOLTANDO);
+    conferir("ha um proximo marcado", fica, 2); assert(!cwo_fim("ttN:1:10"));
+    agDefinir("", 0, 0, "finale", "0", AG_ENCERRADA);
+    conferir("a serie acabou: sai", so, 1);
+    // Watched here only (this TV's own record), nothing marked elsewhere
+    vistoEmOutraTeste = NULL; N[0].quando = agoraMs - 5 * DIA;
+    memset(&r, 0, sizeof r);
+    snprintf(r.contentId, sizeof r.contentId, "ttN");
+    r.temporada = 1; r.episodio = 10; r.posSeg = 2437; r.durSeg = 2495; r.lastWatchedMs = agoraMs; r.tocou = 1;
+    assert(prog_aplicar_remoto(&r));
+    agDefinir("0", 1, 10, "finale", "-7", AG_VOLTANDO);
+    { CatItem lote[CONT_MAX]; int nc = montarContinuar(lote, CONT_MAX);
+      assert(nc == 2 && !strcmp(lote[0].imdb, "tt1") && !strncmp(lote[1].imdb, "ttN", 3) && cwo_fim(lote[1].imdb)); }
+    memset(&agTeste, 0, sizeof agTeste); nTabela = 0; tabela = FALSO; fonteTeste = 0;
+    puts("ok  ultimo episodio visto no dia em que saiu: fim da fileira, ou fora se a serie acabou"); }
   puts("cwordem_desc: tudo ok");
   return 0;
 }

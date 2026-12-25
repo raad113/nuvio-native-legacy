@@ -3,21 +3,22 @@
 // Nuvio Clean Legacy: the tags of a poster of the viewer's library, the same on the Home's Library row and on the
 // Library screen (the owner, 25/12/2026: "this is the library and no tags here?"): the award band on top, the
 // release band ("Digital · 15 Jan", "In cinemas · 6 Feb") under it; on a BetterPosters picture only the release
-// tag, where Settings puts it. `arte` is the picture drawn, `r`/`raio` the card as drawn (enlarged when focused).
+// tag, where Settings puts it. `biblioteca` = a library poster: awards, and "In cinemas" for a film in cinemas with
+// no digital date yet (25/12/2026); other rows get only the dated release band. `arte` is the picture drawn, `r`/`raio` the card as drawn (enlarged when focused).
 #include <stdio.h>
 #include "badges.h"
 #include "catalogo.h"
 #include "idioma.h"
 #include "premioslib.h"
 static inline void cartaztags_desenhar(GfxRect r, float raio, const char *arte, const CatItem *ci,
-                                       int comPremio, int vistoSelo, float a) {
+                                       int biblioteca, int vistoSelo, float a) {
   float hp = 0.0f;
   if (!ci) return;
   if (badges_poster_betterposters(arte, ci->origem, ci->poster)) {   // their own tag stays on top
     badges_faixa_lancamento_bp(r, raio, ci->imdb, ci->tipo, a);
     return;
   }
-  if (comPremio) {
+  if (biblioteca) {
     char nome[32]; int venceu = 0, outros = 0;
     if (premioslib_selo(ci->imdb, ci->tipo, nome, sizeof nome, &venceu, &outros)) {
       char base[48], rot[64];
@@ -27,6 +28,7 @@ static inline void cartaztags_desenhar(GfxRect r, float raio, const char *arte, 
                              venceu ? 92 / 255.0f : 0.40f, venceu, vistoSelo, a);
     }
   }
-  badges_faixa_lancamento(r, raio, hp, ci->imdb, ci->tipo, vistoSelo && hp <= 0.0f, a);
+  if (biblioteca) badges_faixa_lancamento_cinema(r, raio, hp, ci->imdb, ci->tipo, vistoSelo && hp <= 0.0f, a);
+  else badges_faixa_lancamento(r, raio, hp, ci->imdb, ci->tipo, vistoSelo && hp <= 0.0f, a);
 }
 #endif

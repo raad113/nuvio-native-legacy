@@ -570,9 +570,10 @@ float badges_faixa_topo(GfxRect r, float raio, float yOff, const char *rot,
 #include "selodigital.h"
 // O texto e a cor da faixa de lancamento; 0 = nada. Roxa "Digital · 15 jan"; vermelha "Nos cinemas ·
 // 6 fev" (ainda nao saiu em lugar nenhum, estreia nos cinemas; o dono, 21/12/2026); azul "Lancamento ·".
-static int lancamentoRotulo(const char *imdb, char *rot, size_t n, float *br, float *bg, float *bb) {
+static int ehFilmeOuSerie(const char *tipo) { return tipo && (!strcmp(tipo, "movie") || !strcmp(tipo, "series")); }
+static int lancamentoRotulo(const char *imdb, int serie, char *rot, size_t n, float *br, float *bg, float *bb) {
   char data[32];
-  int k = selodigital_para(imdb, data, sizeof data);
+  int k = selodigital_para(imdb, serie, data, sizeof data);
   if (k == SD_DATA) { snprintf(rot, n, i18n("Digital \xc2\xb7 %s"), data); *br = 150 / 255.0f; *bg = 70 / 255.0f; *bb = 200 / 255.0f; return 1; }
   if (k == SD_CINEMA_EM) { snprintf(rot, n, i18n("Nos cinemas \xc2\xb7 %s"), data); *br = 196 / 255.0f; *bg = 40 / 255.0f; *bb = 52 / 255.0f; return 1; }
   if (k == SD_ESTREIA) { snprintf(rot, n, i18n("Lan\xc3\xa7" "amento \xc2\xb7 %s"), data); *br = 30 / 255.0f; *bg = 100 / 255.0f; *bb = 190 / 255.0f; return 1; }
@@ -580,12 +581,20 @@ static int lancamentoRotulo(const char *imdb, char *rot, size_t n, float *br, fl
 }
 float badges_faixa_lancamento(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
   char rot[64]; float br, bg, bb;
-  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
-  if (lancamentoRotulo(imdb, rot, sizeof rot, &br, &bg, &bb))
+  if (!ehFilmeOuSerie(tipo) || !ajustes_selo_lancamento()) return 0.0f;
+  if (lancamentoRotulo(imdb, !strcmp(tipo, "series"), rot, sizeof rot, &br, &bg, &bb))
     return badges_faixa_topo(r, raio, yOff, rot, br, bg, bb, 0, vistoAqui, a);
   // So nos cinemas, sem data digital: nada (o dono, 21/12/2026: o selo do BetterPosters ja diz
   // "nos cinemas"; o nosso so aparece quando ha a data do digital)
   return 0.0f;
+}
+
+float badges_faixa_lancamento_cinema(GfxRect r, float raio, float yOff, const char *imdb, const char *tipo, int vistoAqui, float a) {
+  float h = badges_faixa_lancamento(r, raio, yOff, imdb, tipo, vistoAqui, a);
+  char data[32];
+  if (h > 0.0f || !tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return h;
+  if (selodigital_para(imdb, 0, data, sizeof data) != SD_CINEMA) return 0.0f;
+  return badges_faixa_topo(r, raio, yOff, i18n("Nos cinemas"), 196 / 255.0f, 40 / 255.0f, 52 / 255.0f, 0, vistoAqui, a);
 }
 
 // NUVIO CLEAN LEGACY: nos posteres do BetterPosters o selo deles fica no alto (#1 hoje, indicado ao
@@ -609,8 +618,8 @@ void badges_lancamento_em(GfxRect r, float raio, int onde, const char *rot, floa
 }
 float badges_faixa_lancamento_bp(GfxRect r, float raio, const char *imdb, const char *tipo, float a) {
   char rot[64]; float br, bg, bb;
-  if (!tipo || strcmp(tipo, "movie") || !ajustes_selo_lancamento()) return 0.0f;
-  if (lancamentoRotulo(imdb, rot, sizeof rot, &br, &bg, &bb)) {
+  if (!ehFilmeOuSerie(tipo) || !ajustes_selo_lancamento()) return 0.0f;
+  if (lancamentoRotulo(imdb, !strcmp(tipo, "series"), rot, sizeof rot, &br, &bg, &bb)) {
     badges_lancamento_em(r, raio, ajustes_lancamento_bp(), rot, br, bg, bb, a); return 1.0f; }
   return 0.0f;   // nos cinemas sem data digital: nada (ver badges_faixa_lancamento)
 }

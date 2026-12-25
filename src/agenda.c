@@ -60,6 +60,7 @@ typedef struct {
   char genero[48];
   // Arte de paisagem (still do proximo episodio ou backdrop). 17o campo.
   char fundo[512];
+  int  ultT, ultE;       // o episodio de dataUlt; 0 = nao se sabe
 } AgReg;
 
 static AgReg cache[AG_CACHE_MAX];
@@ -390,13 +391,14 @@ static void gravarCache(void) {
     limpo(fu, sizeof fu, cache[i].fundo);
     usado += (size_t)snprintf(txt + usado, cap - usado,
                               "%s\t%s\t%s\t%d\t%d\t%d\t%s\t%s\t%s\t%lld"
-                              "\t%s\t%s\t%s\t%d\t%d\t%s\t%s\n",
+                              "\t%s\t%s\t%s\t%d\t%d\t%s\t%s\t%d\t%d\n",
                               cache[i].imdb, t, po, cache[i].situacao,
                               cache[i].temporada, cache[i].episodio, ne,
                               cache[i].dataProx, cache[i].dataUlt,
                               cache[i].visto,
                               si, cache[i].tipoEp, re,
-                              cache[i].duracao, cache[i].temporadas, ge, fu);
+                              cache[i].duracao, cache[i].temporadas, ge, fu,
+                              cache[i].ultT, cache[i].ultE);
     if (usado + AG_LINHA_BYTES >= cap) break;
   }
   dados_gravar_leve(arquivo("agenda"), txt);
@@ -432,6 +434,8 @@ static void lerCache(void) {
     q = campo(q, n, sizeof n); r.temporadas = atoi(n);
     q = campo(q, r.genero, sizeof r.genero);
     q = campo(q, r.fundo, sizeof r.fundo);
+    q = campo(q, n, sizeof n); r.ultT = atoi(n);
+    q = campo(q, n, sizeof n); r.ultE = atoi(n);
     (void)q;
     if (r.imdb[0]) cache[nCache++] = r;
     while (*p && *p != '\n') p++;
@@ -575,7 +579,10 @@ void agenda_registrar(const char *imdb, const char *titulo, const char *poster,
     r->dataProx[0] = 0; r->nomeEp[0] = 0;
     r->temporada = 0; r->episodio = 0;
   }
-  if (dataUlt && ehIso(dataUlt)) snprintf(r->dataUlt, sizeof r->dataUlt, "%.10s", dataUlt);
+  if (dataUlt && ehIso(dataUlt)) {
+    if (strncmp(r->dataUlt, dataUlt, 10)) r->ultT = r->ultE = 0;   // outro episodio: o numero vem a parte
+    snprintf(r->dataUlt, sizeof r->dataUlt, "%.10s", dataUlt);
+  }
   r->visto = (long long)time(NULL);
   cacheSujo = 1;
   { // Adiamento: se a data do lembrete mudou, o aviso daquele dia nao vale
@@ -616,6 +623,22 @@ void agenda_registrar_extra(const char *imdb, const char *sinopse,
   pthread_mutex_unlock(&trava);
 }
 
+void agenda_registrar_ult(const char *imdb, int temporada, int episodio) {
+  char id[24];
+  AgReg *r;
+  if (temporada <= 0 || episodio <= 0) return;
+  serieDe(id, sizeof id, imdb);
+  if (!id[0]) return;
+  pthread_mutex_lock(&trava);
+  r = acharTrancado(id);
+  if (r && (r->ultT != temporada || r->ultE != episodio)) {
+    r->ultT = temporada; r->ultE = episodio;
+    cacheSujo = 1;
+    gravarCache();
+  }
+  pthread_mutex_unlock(&trava);
+}
+
 void agenda_registrar_fundo(const char *imdb, const char *url) {
   char id[24];
   AgReg *r;
@@ -642,7 +665,10 @@ int agenda_seguinte(const char *imdb, int t, int e, int *pt, int *pe, long long 
     // O QUE AINDA NAO FOI AO AR NAO PODE TER SIDO VISTO (o dono, 22/12/2026: Nocturne marcada inteira como
     // vista, o S1E10 so no dia 24, e a serie saia do Continuar): com data de amanha em diante ele e o
     // proximo, mesmo que o "ultimo visto" ja seja ele.
-    if (d <= 0 && !(ag.temporada > t || (ag.temporada == t && ag.episodio >= e))) return 0;
+    // Ja foi ao ar e a pessoa ja passou dele (o ultimo episodio visto no dia em que saiu; Nocturne,
+    // 25/12/2026): nada anunciado depois dele por enquanto, como sem data, e nao "acabou".
+    if (d <= 0 && !(ag.temporada > t || (ag.temporada == t && ag.episodio >= e)))
+      return ag.situacao == AG_ENCERRADA || ag.situacao == AG_CANCELADA ? 0 : 2;
     if (pt) *pt = ag.temporada;
     if (pe) *pe = ag.episodio;
     if (ms) *ms = (long long)time(NULL) * 1000LL + (long long)d * 86400000LL + 1;
@@ -675,6 +701,7 @@ int agenda_registro_em(const char *imdb, AgItem *dst) {
   snprintf(it.genero, sizeof it.genero, "%s", r->genero);
   snprintf(it.fundo, sizeof it.fundo, "%s", r->fundo);
   it.duracao = r->duracao; it.temporadas = r->temporadas;
+  it.ultT = r->ultT; it.ultE = r->ultE;
   pthread_mutex_unlock(&trava);
   it.lembrete = agenda_lembrete(id);
   if (dst) *dst = it;
@@ -1012,6 +1039,7 @@ static void poe(const char *imdb, const char *titulo, const char *poster) {
     snprintf(it->genero, sizeof it->genero, "%s", r->genero);
     snprintf(it->fundo, sizeof it->fundo, "%s", r->fundo);
     it->duracao = r->duracao; it->temporadas = r->temporadas;
+    it->ultT = r->ultT; it->ultE = r->ultE;
     // O cache e quem tem o titulo bom quando o catalogo ainda nao publicou —
     // e o caso do primeiro arranque, em que a tela abre antes da descoberta.
     if (!it->titulo[0] && r->titulo[0])
@@ -1190,7 +1218,7 @@ static char *metaGetAg(const char *url, int seg, int *st, void *ctx) {
 // (inclusive "nao ha"), e a seguinte nao mexe mais nele.
 typedef struct {
   char titulo[160], poster[NV_ARTE_URL_MAX], status[32];
-  int  temp, ep;
+  int  temp, ep, ultT, ultE;
   char nomeEp[120], dataProx[16], dataUlt[16];
   char sinopse[400], tipoEp[24], rede[64], genero[48];
   char fundo[512];         // still do proximo episodio, senao backdrop
@@ -1250,6 +1278,8 @@ static int tmdbLer(AgBusca *b, const char *corpo) {
     if (o && (!nulo || nulo > o)) {
       const char *of = js_fim(o);
       js_texto(o, of, "air_date", b->dataUlt, sizeof b->dataUlt);
+      b->ultT = (int)js_num(o, of, "season_number", 0.0);
+      b->ultE = (int)js_num(o, of, "episode_number", 0.0);
       // SINOPSE DO ULTIMO so quando nao ha proximo: a serie encerrada e a que
       // esperou anuncio sao as duas linhas da tela que ficariam so com o nome,
       // e o que se pode dizer delas com verdade e o episodio que JA foi ao ar.
@@ -1424,6 +1454,7 @@ static void traktBuscar(AgBusca *b, const char *imdb) {
     if (r >= 0) b->ult = 1;
     if (r == 1 && ehIso(data)) {
       snprintf(b->dataUlt, sizeof b->dataUlt, "%s", data);
+      b->ultT = t; b->ultE = e;
       // Mesma regra do TMDB: a sinopse do ULTIMO so quando nao ha proximo.
       if (!b->dataProx[0]) copiaSeVazio(b->sinopse, sizeof b->sinopse, sin);
       if (!b->dataProx[0]) copiaSeVazio(b->tipoEp, sizeof b->tipoEp, tipo);
@@ -1453,7 +1484,7 @@ static int cinemetaLer(AgBusca *b, const char *corpo, const char *hoje) {
   const char *fim, *v;
   char s[160];
   int achouAlgo = 0;
-  int pT = 0, pE = 0, maxT = 0;
+  int pT = 0, pE = 0, maxT = 0, uT = 0, uE = 0;
   char pData[12] = "", pNome[120] = "", pSin[400] = "", uData[12] = "";
   if (!m || !(m = strchr(m, '{'))) return 0;
   fim = js_fim(m);
@@ -1506,8 +1537,10 @@ static int cinemetaLer(AgBusca *b, const char *corpo, const char *hoje) {
           if (!pNome[0]) js_texto_raiz_em(v, vf, "title", pNome, sizeof pNome);
           js_texto_raiz_em(v, vf, "overview", pSin, sizeof pSin);
         }
-      } else if (strcmp(dia, uData) > 0) {
+      } else if (strcmp(dia, uData) > 0 ||
+                 (!strcmp(dia, uData) && (t > uT || (t == uT && e > uE)))) {   // varios no mesmo dia: o ultimo
         snprintf(uData, sizeof uData, "%s", dia);
+        uT = t; uE = e;
       }
     }
     v = js_prox(vf);
@@ -1528,7 +1561,7 @@ static int cinemetaLer(AgBusca *b, const char *corpo, const char *hoje) {
     }
     if (!b->ult) {
       b->ult = 1;
-      if (uData[0]) snprintf(b->dataUlt, sizeof b->dataUlt, "%s", uData);
+      if (uData[0]) { snprintf(b->dataUlt, sizeof b->dataUlt, "%s", uData); b->ultT = uT; b->ultE = uE; }
     }
     achouAlgo = 1;
   }
@@ -1553,6 +1586,7 @@ static int gravarBusca(const char *imdb, const char *titulo, const AgBusca *b) {
                    b->nomeEp, b->dataProx, b->dataUlt);
   agenda_registrar_extra(imdb, b->sinopse, b->tipoEp, b->rede, b->genero,
                          b->duracao, b->temporadas);
+  agenda_registrar_ult(imdb, b->ultT, b->ultE);
   agenda_registrar_fundo(imdb, b->fundo);
   return 1;
 }

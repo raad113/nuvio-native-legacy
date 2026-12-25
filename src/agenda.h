@@ -103,6 +103,7 @@ typedef struct {
   // `background` do Cinemeta), senao o backdrop do catalogo. "" = so o cartaz.
   // Sai dos MESMOS corpos que o fio ja baixa: nenhum pedido novo.
   char fundo[512];
+  int  ultT, ultE;        // NUVIO CLEAN LEGACY: temporada e episodio de `dataUlt`; 0 = nao se sabe
 } AgItem;
 
 // Le o cache e os lembretes do perfil ativo. Chamar depois de dados_iniciar.
@@ -130,6 +131,9 @@ void agenda_registrar_extra(const char *imdb, const char *sinopse,
 
 // A arte de paisagem (still do episodio ou backdrop) no MESMO registro.
 // Vazio nao apaga o que ja estava; sem registro nao cria.
+// O numero do ultimo episodio que foi ao ar (o de `dataUlt`); chamar depois de agenda_registrar, que o
+// esquece quando `dataUlt` muda.
+void agenda_registrar_ult(const char *imdb, int temporada, int episodio);
 void agenda_registrar_fundo(const char *imdb, const char *url);
 
 // Registro guardado, ou NULL. O ponteiro vale ate a proxima escrita — copie

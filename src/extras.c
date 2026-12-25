@@ -266,7 +266,7 @@ static int  fichaDur;
 // neste corpo; o parse antigo os jogava fora, como jogava fora status e
 // runtime do filme antes da ficha tecnica existir.
 static char agStatus[32], agDataProx[16], agDataUlt[16], agNomeEp[120];
-static int  agTemp, agEp;
+static int  agTemp, agEp, agUltT, agUltE;
 static struct { char yt[16], nome[80], mini[80]; int idiomaPreferido; } trailer[EX_TRAILER_MAX];
 static int  nTrailer;
 // O hero precisa de um trailer antes de a pessoa abrir a pagina de detalhe,
@@ -1155,7 +1155,7 @@ static void *buscar(void *arg) {
         // seguinte do corpo e a serie encerrada herdaria a data de outra coisa.
         if (serie) {
           const char *b = strstr(corpo, "\"next_episode_to_air\"");
-          agTemp = agEp = 0;
+          agTemp = agEp = agUltT = agUltE = 0;
           agDataProx[0] = agNomeEp[0] = agDataUlt[0] = 0;
           js_texto(corpo, fimC, "status", agStatus, sizeof agStatus);
           if (b) {
@@ -1174,7 +1174,11 @@ static void *buscar(void *arg) {
             const char *o = strchr(b, '{');
             const char *nulo = strstr(b, "null");
             if (o && (!nulo || nulo > o))
+{
               js_texto(o, js_fim(o), "air_date", agDataUlt, sizeof agDataUlt);
+              agUltT = (int)js_num(o, js_fim(o), "season_number", 0.0);
+              agUltE = (int)js_num(o, js_fim(o), "episode_number", 0.0);
+            }
           }
         }
         if (!serie) {
@@ -1381,9 +1385,11 @@ static void *buscar(void *arg) {
         // FORA DA TRAVA de proposito: agenda_registrar grava em disco e tem
         // trava propria. Segurar a deste modulo durante uma escrita de arquivo
         // faria o desenho esperar o disco no fio principal.
-        if (serie && (agStatus[0] || agDataProx[0]))
+        if (serie && (agStatus[0] || agDataProx[0])) {
           agenda_registrar(id, NULL, NULL, agStatus, agTemp, agEp, agNomeEp,
                            agDataProx, agDataUlt);
+          agenda_registrar_ult(id, agUltT, agUltE);
+        }
         // TRAILER DA TEMPORADA MAIS RECENTE, quando a obra nao tem nenhum
         // (#123). Um GET a mais so nesse caso; o trailer de temporada e da
         // serie, nao de episodio.

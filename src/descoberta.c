@@ -3207,6 +3207,44 @@ static int candidatoVence(const CatItem *novo, const CatItem *velho) {
   return ms > antes;
 }
 
+// NUVIO CLEAN LEGACY: A PESSOA JA VIU O ULTIMO EPISODIO? (o dono, 25/12/2026: viu o S1E10 de Nocturne, o
+// final, na noite em que saiu, e ele continuava na fileira: so valia o que saiu ANTES de hoje.) O episodio
+// do item (t, e) foi visto de verdade: a barra dele, ou o registro desta TV; marcado como visto so conta
+// quando a marca nao e de antes da estreia (a serie inteira marcada antes de o final ir ao ar).
+// 0 = ha ou pode haver o que ver; 1 = nada a seguir, fica no fim; 2 = a serie acabou, sai.
+static int nadaASeguir(const CatItem *c, const char *base, int t, int e, const AgItem *ag) {
+  int dp = ag->dataProx[0] ? agenda_dias(ag->dataProx) : AG_SEM_DATA;
+  int du = ag->dataUlt[0] ? agenda_dias(ag->dataUlt) : AG_SEM_DATA;
+  int saiu, visto = c->progresso >= ajustes_cw_concluido(), acabou = 0;
+  if (t < 1 || e < 1) return 0;
+  if (ag->dataProx[0]) {
+    if (dp == AG_SEM_DATA || dp > 0) return 0;               // ha um episodio marcado
+    if (ag->temporada > t || (ag->temporada == t && ag->episodio > e)) return 0;
+    // O item ja e o seguinte ao ultimo que foi ao ar: um palpite, ninguem o anunciou ainda
+    if (ag->temporada < t || ag->episodio < e) acabou = 1;
+    saiu = dp;
+  } else {
+    // So com o numero do ultimo que foi ao ar: antes dele ainda ha episodios para ver
+    if (du == AG_SEM_DATA || du > 0 || ag->ultT < 1 || ag->ultE < 1) return 0;
+    if (ag->ultT > t || (ag->ultT == t && ag->ultE > e)) return 0;
+    if (ag->ultT < t || ag->ultE < e) acabou = 1;
+    saiu = du;
+  }
+  if (!acabou && !visto) {
+    ProgRegistro r;
+    char chave[48];
+    prog_chave(chave, sizeof chave, base, t, e);
+    visto = prog_por_chave(chave, &r) && r.tocou != 0 && r.durSeg > 1.0 &&
+            100.0 * r.posSeg / r.durSeg >= ajustes_cw_concluido();
+    if (!visto && vistoep_estado(base, t, e) == 1) {
+      long long estreou = ((long long)time(NULL) + (long long)(saiu - 1) * 86400LL) * 1000LL;
+      visto = c->retomadoMs >= estreou || trakt_cw_concluiu(chave, estreou);
+    }
+  }
+  if (!acabou && !visto) return 0;
+  return ag->situacao == AG_ENCERRADA || ag->situacao == AG_CANCELADA ? 2 : 1;
+}
+
 // Um candidato da fileira, com o que se sabe sobre QUANDO ele aconteceu.
 typedef struct { CatItem *item; long long ms; int ord; } Cand;
 
@@ -3309,6 +3347,10 @@ static int filtrarRemoto(CatItem *v, int n, int (*aSeguir)(const char *),
         // sendo "a seguir" (progresso 0); do fim para cima (>90%) sai, como
         // antes, porque ai terminou. Vale para Trakt e Simkl (aSeguir).
         if (pct < 1 && aSeguir(v[i].imdb)) pct = 0;
+        // NUVIO CLEAN LEGACY: terminado aqui e nada anunciado depois dele: a serie nao some, vai para o
+        // fim da fileira (nadaASeguir, abaixo)
+        else if (pct >= ajustes_cw_concluido() && aSeguir(v[i].imdb) &&
+                 agenda_seguinte(id, tt, ee + 1, NULL, NULL, NULL) == 2) pct = pct > 100 ? 100 : pct;
         else if (!emAndamento(pct)) { (*fora)++; continue; }
         v[i].progresso = pct;
       } }
@@ -3715,7 +3757,8 @@ static int montarContinuar(CatItem *saida, int max) {
     static unsigned char cwoNovo[CONT_MAX * 4];   // 1 = episodio saido nos ultimos 7 dias
     long long agora = (long long)time(NULL) * 1000LL;
     int modo = ajustes_cw_ordem(), naoExibidos = ajustes_cw_mostrar_nao_exibidos();
-    int proxFora = 0, escondidos = 0, semData = 0, principal, nFut = 0, mp, mf, w = 0;
+    int proxFora = 0, escondidos = 0, semData = 0, principal, nFut = 0, mp, mf, w = 0, nFim = 0;
+    static const char *fimIds[CONT_MAX * 4];
     for (i = 0; i < nJ; i++)   // a Agenda busca ja a data das series que ela ainda nao tem
       if (juntos[i].item && !strcmp(juntos[i].item->tipo, "series")) agenda_seguir(juntos[i].item->imdb);
     for (i = 0; i < nJ; i++) {
@@ -3763,6 +3806,20 @@ static int montarContinuar(CatItem *saida, int max) {
                    c->imdb, ag.dataProx[0] ? ag.dataProx : "nada anunciado (vai para o fim)");
         }
       }
+      if ((x.aSeguir || c->progresso >= ajustes_cw_concluido()) && !strcmp(c->tipo, "series") &&
+          (x.estreiaMs == CWO_SEM_DATA || x.estreiaMs <= agora + 86400000LL)) {
+        AgItem ag; char base[24]; int t = c->temporada, e = c->episodio, fim = 0;
+        snprintf(base, sizeof base, "%s", c->imdb);
+        { char *cc = strchr(base, ':'); if (cc) { *cc = 0; if (t < 1 || e < 1) sscanf(cc + 1, "%d:%d", &t, &e); } }
+        if (agenda_registro_em(base, &ag) && (fim = nadaASeguir(c, base, t, e, &ag)) != 0)
+          printf("[nuvioclean] continue watching: %s watched to its last episode (T%dE%d); %s\n", base, t, e,
+                 fim == 2 ? "the show ended, taken out" : "nothing announced, goes to the end");
+        if (fim == 2) continue;
+        if (fim) {
+          x.estreiaMs = agora + 3650LL * 86400000LL;
+          if (nFim < CONT_MAX * 4) fimIds[nFim++] = c->imdb;
+        }
+      }
       // POR ITEM, para o log de campo dizer POR QUE um "a seguir" nao virou
       // futuro: sem data ele conta como exibido (como o `hasAired !== false`
       // do web) e a Ordenacao nao o move.
@@ -3793,6 +3850,7 @@ static int montarContinuar(CatItem *saida, int max) {
       cwo[w++] = x;
     }
     nJ = w;
+    descCwoDefinir(cwo_fim_definir, fimIds, nFim);
     if (proxFora)
       printf("[desc] continuar assistindo: %d proximo(s) fora (Proximo episodio no Continuar desligado)\n", proxFora);
     principal = cwo_ordenar(cwo, nJ, modo, agora, perm);
@@ -3987,7 +4045,7 @@ static void salvarContinuar(NvPerfilSessao sessao) {
     n = cat_copiar_fileira("continue_watching", v, CONT_MAX, NULL);
     memset(ex, 0, sizeof ex);
     for (i = 0; i < n; i++) {
-      ex[i].estreiaMs = cwo_estreia(v[i].imdb);
+      ex[i].estreiaMs = cwo_fim(v[i].imdb) ? CWO_FIM_MS : cwo_estreia(v[i].imdb);
       ex[i].futuro = cwo_e_futuro(v[i].imdb);
       if ((ex[i].aSeguir = cwSeguir(&v[i]))) seg[k++] = v[i].imdb;
     }
@@ -4020,19 +4078,21 @@ void desc_salvar_continuar(void) {
 }
 // Na abertura, logo depois de cat_ler_cache: a ultima fileira por cima da do cache.
 int desc_restaurar_continuar(void) {
-  const char *seg[CONT_MAX], *fut[CONT_MAX];
+  const char *seg[CONT_MAX], *fut[CONT_MAX], *fim[CONT_MAX];
   CatContExtra ex[CONT_MAX];
   CatItem *v = malloc(sizeof(CatItem) * CONT_MAX);
-  int i, n, k = 0, kf = 0;
+  int i, n, k = 0, kf = 0, kfim = 0;
   if (!v) return 0;
   n = cat_ler_continuar(v, ex, CONT_MAX);
   if (n >= 0) {
     for (i = 0; i < n; i++) {
-      if (ex[i].estreiaMs != CWO_SEM_DATA) cwo_marcar_estreia(v[i].imdb, ex[i].estreiaMs);
+      if (ex[i].estreiaMs == CWO_FIM_MS) fim[kfim++] = v[i].imdb;
+      else if (ex[i].estreiaMs != CWO_SEM_DATA) cwo_marcar_estreia(v[i].imdb, ex[i].estreiaMs);
       if (ex[i].futuro && ex[i].estreiaMs != CWO_SEM_DATA && ex[i].estreiaMs > (long long)time(NULL) * 1000LL) fut[kf++] = v[i].imdb;
       if (ex[i].aSeguir) seg[k++] = v[i].imdb;
     }
     cwo_publicar_futuros(fut, kf);
+    cwo_fim_definir(fim, kfim);
     cwo_salvos_definir(seg, k);
     cat_trocar_continuar(v, n);
     pthread_mutex_lock(&salvoTrava);

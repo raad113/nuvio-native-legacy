@@ -66,6 +66,9 @@ int selodigital_ler(const char *json, void (*fn)(const char *, const char *, con
           if (!strcmp(kind, "release") && d2[0]) {
             snprintf(st, sizeof st, "r-%s", via[0] ? via : "cinema");
             snprintf(dt, sizeof dt, "%s", d2);
+          } else if (!strcmp(kind, "premiere") && d2[0]) {   // a show whose first episode hasn't aired (25/12/2026)
+            snprintf(st, sizeof st, "r-tv");
+            snprintf(dt, sizeof dt, "%s", d2);
           }
         }
       } }
@@ -84,7 +87,7 @@ int selodigital_ler(const char *json, void (*fn)(const char *, const char *, con
 
 #define SD_MAX 1500
 #define SD_PEDIDOS 40
-typedef struct { char id[16]; char st[12]; char dt[12]; time_t ate; int pedido; } SdItem;
+typedef struct { char id[16]; char st[12]; char dt[12]; time_t ate; int pedido, serie; } SdItem;
 static SdItem *tab; static int nTab;
 static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
 static int vivo;
@@ -120,17 +123,19 @@ static void guardar(const char *id, const char *st, const char *dt, void *u) {
 static void *buscar(void *arg) {
   (void)arg;
   for (;;) {
-    char ids[SD_PEDIDOS * 14 + 8]; size_t k = 0; int q = 0;
+    char ids[SD_PEDIDOS * 14 + 8], shows[SD_PEDIDOS * 14 + 8] = ""; size_t k = 0, ks = 0; int q = 0;
     pthread_mutex_lock(&trava);
     for (int i = 0; i < nTab && q < SD_PEDIDOS; i++)
-      if (tab[i].pedido == 1) { k += (size_t)snprintf(ids + k, sizeof ids - k, "%s%s", q ? "," : "", tab[i].id); tab[i].pedido = 2; q++; }
+      if (tab[i].pedido == 1) { k += (size_t)snprintf(ids + k, sizeof ids - k, "%s%s", q ? "," : "", tab[i].id);
+        if (tab[i].serie) ks += (size_t)snprintf(shows + ks, sizeof shows - ks, "%s%s", ks ? "," : "", tab[i].id);
+        tab[i].pedido = 2; q++; }
     if (!q) { vivo = 0; pthread_mutex_unlock(&trava); return NULL; }
     pthread_mutex_unlock(&trava);
     const char *b = cleanstream_base();
     char *corpo = NULL; int st = 0;
     if (b && b[0]) {
       size_t lb = strlen(b); while (lb && b[lb - 1] == '/') lb--;
-      char url[1200]; snprintf(url, sizeof url, "%.*s/api/badges?ids=%s", (int)lb, b, ids);
+      char url[1800]; snprintf(url, sizeof url, "%.*s/api/badges?ids=%s%s%s", (int)lb, b, ids, ks ? "&shows=" : "", shows);
       const char *cab[] = { "Accept: application/json", NULL };
       corpo = rede_baixar_st(url, 30, cab, &st);
       if (corpo && (st < 200 || st > 299)) { free(corpo); corpo = NULL; }
@@ -146,14 +151,14 @@ static void *buscar(void *arg) {
   }
 }
 
-int selodigital_para(const char *imdb, char *dst, size_t n) {
+int selodigital_para(const char *imdb, int serie, char *dst, size_t n) {
   if (dst && n) dst[0] = 0;
   if (!imdb || strncmp(imdb, "tt", 2) || strlen(imdb) > 12) return SD_NADA;
   char st[12] = "", dt[12] = ""; int pedir = 0;
   pthread_mutex_lock(&trava);
   if (!tab) tab = calloc(SD_MAX, sizeof *tab);
   SdItem *s = tab ? achar(imdb) : NULL;
-  if (!s && tab) s = novo(imdb);
+  if (!s && tab && (s = novo(imdb))) s->serie = serie;
   if (s) {
     if (s->pedido == 0 && s->ate <= time(NULL)) { s->pedido = 1; pedir = 1; }
     snprintf(st, sizeof st, "%s", s->st); snprintf(dt, sizeof dt, "%s", s->dt);

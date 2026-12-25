@@ -33,6 +33,11 @@ int main(void) {
   assert(selodigital_ler(k, cb, NULL) == 2);
   assert(!strcmp(visto[0][1], "r-cinema") && !strcmp(visto[0][2], "2026-02-06"));
   assert(!strcmp(visto[1][1], "upcoming") && !strcmp(visto[1][2], "2026-03-01"));
-  printf("ok: selodigital (5 tests)\n");
+  nv = 0;   // shows: only the first episode's date counts
+  assert(selodigital_ler("{\"tt7\":{\"digital\":null,\"upcoming\":{\"kind\":\"premiere\",\"date\":\"2026-02-06\"}},"
+                         "\"tt6\":{\"digital\":null,\"upcoming\":{\"kind\":\"episode\",\"date\":\"2026-02-06\",\"label\":\"S2E5\"}}}", cb, NULL) == 2);
+  assert(!strcmp(visto[0][1], "r-tv") && !strcmp(visto[0][2], "2026-02-06") && !visto[1][1][0]);
+  assert(selodigital_regra("r-tv", "2026-02-06", "2026-01-10", b, sizeof b) == SD_ESTREIA);
+  printf("ok: selodigital (6 tests)\n");
   return 0;
 }
