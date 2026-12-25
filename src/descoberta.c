@@ -19,6 +19,7 @@
 #include "armids.h"
 #include <SDL2/SDL.h>
 #include "catalogo.h"
+extern void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb) __attribute__((weak));
 #include "addons.h"
 #include "rede.h"
 #include "nuvem.h"
@@ -1439,7 +1440,7 @@ static int deMeta(const char *ini, const char *fim, const char *tipo, CatItem *d
   // serie: o id e de /movie ou /tv, e um canal nao tem nenhum dos dois.
   if (!strcmp(tipo, "movie") || !strcmp(tipo, "series")) {
     long mdb = (long)js_num(ini, fim, "moviedb_id", 0.0);
-    if (mdb > 0) d->tmdb = mdb;
+    if (mdb > 0) { d->tmdb = mdb; if (cat_historico_apelido) cat_historico_apelido(mdb, tipo, d->imdb); }
   }
   // O PAIS, que o catalogo do Cinemeta tambem traz ("Japan", "United States,
   // Canada"). O /meta regrava ao abrir; aqui ele serve a fonte "Anime" do
@@ -10275,6 +10276,7 @@ static void *buscarTitulo(void *arg) {
                !strcmp(sobTipo, "series") ? "tv" : "movie", sobTmdb, chave);
       corpo = rede_baixar(url, 15);
       if (corpo) { js_texto(corpo, NULL, "imdb_id", id, sizeof id); free(corpo); }
+      if (cat_historico_apelido) cat_historico_apelido(sobTmdb, sobTipo, id);
     }
     // No IMDb mapping: Nuvio still serves the native TMDB id and its videos.
     if (!idbase_e_imdb(id)) snprintf(id, sizeof id, "tmdb:%ld", sobTmdb);

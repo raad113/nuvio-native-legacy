@@ -124,6 +124,13 @@ static volatile int listaEstado, historicoEstado;
 extern const char *cat_tipo_por_imdb(const char *imdb);
 extern void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
 
+// O mesmo titulo pelo id do TMDB: as fileiras do TMDB trazem "tmdb:<n>" e o historico e por IMDb. Fraco:
+// os testes que compilam trakt.c sozinho nao tem catalogo.
+extern void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb) __attribute__((weak));
+static void apelidoTmdb(const char *ini, const char *fim, const char *tipo, const char *imdb) {
+  if (cat_historico_apelido) cat_historico_apelido((long)js_num(ini, fim, "tmdb", 0.0), tipo, imdb);
+}
+
 static const char *tipo_item(const char *tipo, const char *imdb) {
   if (tipo && (!strcmp(tipo, "series") || !strcmp(tipo, "show"))) return "series";
   if (tipo && !strcmp(tipo, "movie")) return "movie";
@@ -1380,6 +1387,7 @@ static void carregarSeriesVistas(const char *const *cab, HistoricoPedido pedido,
         js_texto(sh, js_fim(strchr(sh, '{')), "imdb", id, sizeof id);
         js_texto(p, sh, "last_watched_at", quando, sizeof quando);
         if (!quando[0]) js_texto(p, f, "last_watched_at", quando, sizeof quando);
+        apelidoTmdb(sh, js_fim(strchr(sh, '{')), "series", id);
         if (!strncmp(id, "tt", 2)) {
           long long ms = quando[0] ? js_ms_iso(quando) : 0;
           if (nAcc == cap) {
@@ -1488,14 +1496,15 @@ static int proxVale(const ProxMem *m) {
   AgItem ag;
   if (idade < 0) return 0;
   for (c = m->imdb; *c; c++) h = h * 31u + (unsigned char)*c;
-  if (m->estado == 1) return idade < 2 * 86400 + (long long)(h % 43200);
+  // Com o proximo anunciado e tudo visto, a estreia tambem muda a resposta (o selo sai): a mesma regra.
+  if (m->estado == 1 && m->visto != 1) return idade < 2 * 86400 + (long long)(h % 43200);
   if (idade >= 1800 && agenda_registro_em(m->imdb, &ag)) {
     int desde = (int)(idade / 86400) + 1, dp, du;
     dp = ag.dataProx[0] ? agenda_dias(ag.dataProx) : AG_SEM_DATA;
     du = ag.dataUlt[0] ? agenda_dias(ag.dataUlt) : AG_SEM_DATA;
     if ((dp != AG_SEM_DATA && dp <= 0) || (du != AG_SEM_DATA && du <= 0 && du >= -desde)) return 0;
   }
-  return idade < 86400 + (long long)(h % 21600);
+  return idade < (m->estado == 1 ? 2 : 1) * 86400LL + (long long)(h % 21600);
 }
 static void proxMemGuardar(const char *imdb, int tv, int ev, long long ms, int t, int e, int tvdbEp,
                            int estado, int visto, HistoricoPedido pedido) {
@@ -1582,8 +1591,11 @@ static void *fioProximo(void *x) {
     if (guardada && proxVale(&m)) {
     usar:
       tarefa->estado = m.estado; tarefa->t = m.t; tarefa->e = m.e; tarefa->tvdbEp = m.tvdbEp;
-      if (m.estado == 1) historicoDefinirPedido(imdb, "series", 0, fila->pedido);
-      else if (m.visto >= 0) historicoDefinirPedido(imdb, "series", m.visto, fila->pedido);
+      // A resposta guardada vale INTEIRA, tambem o "visto": com o proximo ja anunciado e ainda sem ir ao ar
+      // (MobLand T3E1), a pessoa viu tudo o que saiu. Escrever 0 aqui apagava o selo a cada arranque
+      // (o dono, 25/12/2026: "I watched MobLand before, but it shows without the watched tag").
+      if (m.visto >= 0) historicoDefinirPedido(imdb, "series", m.visto, fila->pedido);
+      else if (m.estado == 1) historicoDefinirPedido(imdb, "series", 0, fila->pedido);
       continue;
     }
     snprintf(url, sizeof url,
@@ -1706,7 +1718,11 @@ static int filmesLerPagina(const char *corpo, FilmesVistos *v) {
       const char *o = filmesPula(obj + 7);
       if (*o == ':') {
         o = filmesPula(o + 1);
-        if (*o == '{') js_texto(o, filmesObjetoFim(o), "imdb", id, sizeof id);
+        if (*o == '{') {
+          const char *fo = filmesObjetoFim(o);
+          js_texto(o, fo, "imdb", id, sizeof id);
+          apelidoTmdb(o, fo, "movie", id);
+        }
       }
     }
     if (id[0] && !filmesAdicionar(v, id)) return -1;

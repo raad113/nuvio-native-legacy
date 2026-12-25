@@ -22,6 +22,8 @@ char *rede_baixar_com(const char *url, int s, const char *const *cab) {
   if (strstr(url, "/progress/watched")) {
     __atomic_add_fetch(&pedidos, 1, __ATOMIC_RELAXED);
     if (semRede) return NULL;
+    // MobLand: tudo o que foi ao ar foi visto e o proximo (T3E1) so esta anunciado
+    if (num(url) == 4) return strdup("{\"aired\":20,\"completed\":20,\"seasons\":[],\"next_episode\":{\"season\":3,\"number\":1,\"title\":\"x\"}}");
     if (num(url) % 2) return strdup("{\"aired\":3,\"completed\":3,\"next_episode\":null,\"seasons\":[]}");
     return strdup("{\"aired\":5,\"completed\":1,\"seasons\":[],\"next_episode\":{\"season\":1,\"number\":2,\"title\":\"x\"}}");
   }
@@ -66,18 +68,19 @@ char *rede_baixar_st(const char *u, int s, const char *const *c, int *st) {
     char *r;
     if (semRede) { if (st) *st = 429; return NULL; }
     if (!strstr(u, "page=1&")) return strdup("[]");
-    r = calloc(1, 166 * 160);
+    r = calloc(1, 166 * 200);
     strcat(r, "[");
     for (int i = 0; i < 166; i++) {
-      char item[160];
-      snprintf(item, sizeof item, "%s{\"last_watched_at\":\"2026-02-10T10:%02d:%02d.000Z\",\"show\":{\"ids\":{\"imdb\":\"tt50%05d\"}}}",
-               i ? "," : "", i / 60, i % 60, i);
+      char item[200];
+      snprintf(item, sizeof item, "%s{\"last_watched_at\":\"2026-02-10T10:%02d:%02d.000Z\",\"show\":{\"ids\":{\"imdb\":\"tt50%05d\",\"tmdb\":%d}}}",
+               i ? "," : "", i / 60, i % 60, i, 1000 + i);
       strcat(r, item);
     }
     strcat(r, "]");
     return r;
   }
-  if (strstr(u, "/sync/watched/movies")) return strdup("[]");
+  if (strstr(u, "/sync/watched/movies"))
+    return strdup(strstr(u, "page=1&") ? "[{\"plays\":1,\"movie\":{\"ids\":{\"trakt\":9,\"imdb\":\"tt0468569\",\"tmdb\":155}}}]" : "[]");
   if (st) *st = 0;
   return NULL;
 }
@@ -96,6 +99,11 @@ int ajustes_cw_proximo(void) { return proximo; }
 unsigned long long cat_historico_geracao(void) { return 1; }
 static char marcados[256][24];
 static int marcadoVisto[256], nMarcados;
+static int apSerie, apFilme;   // os pares TMDB -> IMDb que o Trakt mandou
+void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb) {
+  if (tmdb == 1004 && !strcmp(tipo, "series") && !strcmp(imdb, "tt5000004")) apSerie = 1;
+  if (tmdb == 155 && !strcmp(tipo, "movie") && !strcmp(imdb, "tt0468569")) apFilme = 1;
+}
 int cat_historico_definir_se_geracao(const char *id, const char *tipo, int visto,
                                      unsigned long long g) {
   (void)g;
@@ -138,6 +146,8 @@ int main(int argc, char **argv) {
   n = trakt_continuar(v, 40);
   printf("2a: %d item(ns), %d pedidos\n", n, pedidos);
   assert(n == 40 && pedidos == 0 && !trakt_continuar_parcial());
+  assert(apSerie && apFilme);
+  assert(marca("tt5000004") == 1);   // da memoria, com proximo anunciado: continua visto
   assert(marca("tt5000003") == 1 && marca("tt5000002") == 0);   // o selo de vista continua saindo
   trakt_definir("token novo", "client");                        // token renovado: nada se perde
   n = trakt_continuar(v, 40);

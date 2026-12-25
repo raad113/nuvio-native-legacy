@@ -367,7 +367,8 @@ static int historico_pos(const char *imdb, const char *tipo, int criar) {
   const char *tb = tipo_base(tipo);
   unsigned b;
   int k;
-  id_base(imdb, id, sizeof id);
+  // idbase, e nao o corte no primeiro ':': com ele todo "tmdb:<n>" virava a chave "tmdb", uma so para todos.
+  idbase_copiar(imdb, id, sizeof id);
   if (!id[0]) return -1;
   b = hist_hash(id, tb) % HIST_BALDES;
   for (k = 0; k < HIST_BALDES; k++, b = (b + 1) % HIST_BALDES) {
@@ -383,6 +384,49 @@ static int historico_pos(const char *imdb, const char *tipo, int criar) {
   historico[nHistorico].visto = 0;
   histBalde[b] = nHistorico + 1;
   return nHistorico++;
+}
+
+// TMDB -> IMDb (NUVIO CLEAN LEGACY, o dono, 25/12/2026: "fix that for every rows"). O id do titulo e um fato, nao
+// historico: vale para todos os perfis e nao e zerado na troca. Hash aberto sob histTrava; cheio, para de
+// aprender (o selo so deixa de aparecer num cartaz "tmdb:" novo). chave = tmdb*2 + serie; tt = o numero do "tt".
+#define APEL_BALDES 32768
+#define APEL_MAX (APEL_BALDES / 2)
+static struct { unsigned chave, tt; } apel[APEL_BALDES];
+static int nApel;
+static unsigned apel_balde(unsigned chave) { return (chave * 2654435761u) >> 17; }
+
+void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb) {
+  unsigned chave, b;
+  long tt;
+  if (tmdb <= 0 || tmdb > 1000000000L || !idbase_e_imdb(imdb) || (tt = atol(imdb + 2)) <= 0 || tt > 2000000000L) return;
+  chave = (unsigned)tmdb * 2u + !strcmp(tipo_base(tipo), "series");
+  pthread_mutex_lock(&histTrava);
+  for (b = apel_balde(chave); apel[b].chave && apel[b].chave != chave; b = (b + 1) % APEL_BALDES) {}
+  if (apel[b].chave || nApel < APEL_MAX) {
+    int novo = !apel[b].chave;
+    nApel += novo;
+    apel[b].chave = chave; apel[b].tt = (unsigned)tt;
+  }
+  pthread_mutex_unlock(&histTrava);
+}
+
+// "tmdb:123" ("tmdb:m123", "tmdb:t123") -> "tt..." se conhecido. 0 = nao e TMDB, ou ainda sem par.
+static int apel_resolver(const char *id, const char *tipo, char *dst, size_t tam) {
+  const char *p;
+  unsigned chave, b;
+  long tmdb;
+  if (!id || strncmp(id, "tmdb:", 5)) return 0;
+  p = id + 5;
+  if (*p == 'm' || *p == 't') p++;
+  tmdb = atol(p);
+  if (tmdb <= 0 || tmdb > 1000000000L) return 0;
+  chave = (unsigned)tmdb * 2u + !strcmp(tipo_base(tipo), "series");
+  pthread_mutex_lock(&histTrava);
+  for (b = apel_balde(chave); apel[b].chave && apel[b].chave != chave; b = (b + 1) % APEL_BALDES) {}
+  if (apel[b].chave) snprintf(dst, tam, "tt%07u", apel[b].tt);
+  b = apel[b].chave;
+  pthread_mutex_unlock(&histTrava);
+  return b != 0;
 }
 
 // Leitura interna da modal: -1 = historico ainda nao consultado, 0 = nao
@@ -402,14 +446,21 @@ int cat_historico_estado_item(int indice) {
 
 // O hash e consultado sob uma trava curta: nenhum ponteiro da tabela escapa,
 // e reset de perfil e insercao de outro fio nunca deixam chave pela metade.
-int cat_historico_estado_id(const char *imdb, const char *tipo) {
-  int p, estado;
-  if (!imdb || !imdb[0]) return -1;
+static int estado_de(const char *imdb, const char *tipo, int estado) {
+  int p;
   pthread_mutex_lock(&histTrava);
   p = historico_pos(imdb, tipo ? tipo : "movie", 0);
-  estado = p >= 0 && historico[p].conhecido ? historico[p].visto : -1;
+  if (p >= 0 && historico[p].conhecido) estado = historico[p].visto;
   pthread_mutex_unlock(&histTrava);
   return contapend_estado ? contapend_estado(imdb, tipo, 0, 0, 0, estado) : estado;
+}
+int cat_historico_estado_id(const char *imdb, const char *tipo) {
+  char tt[24];
+  int estado = -1;
+  if (!imdb || !imdb[0]) return -1;
+  // Um "tmdb:<n>" responde pelo IMDb dele; o que foi marcado no proprio "tmdb:<n>" vence.
+  if (apel_resolver(imdb, tipo, tt, sizeof tt)) estado = estado_de(tt, tipo, -1);
+  return estado_de(imdb, tipo, estado);
 }
 
 // Sob histTrava. Ausencia num snapshot Trakt nao apaga uma marca que veio
@@ -453,6 +504,14 @@ int cat_visto(const CatItem *c) {
   int h;
   if (!c) return 0;
   h = c->imdb[0] ? cat_historico_estado_id(c->imdb, c->tipo) : -1;
+  // Tipo incerto ("anime", "tv", vazio): o id do IMDb e de uma obra so, entao vale o que a serie disser.
+  if (h < 0 && !tipo_certo(c->tipo) && idbase_e_imdb(c->imdb)) h = cat_historico_estado_id(c->imdb, "series");
+  // Id de outro catalogo ("kitsu:...", "tvdb:...") que traz tambem o numero do TMDB.
+  if (h < 0 && c->tmdb > 0 && !idbase_e_imdb(c->imdb) && strncmp(c->imdb, "tmdb:", 5)) {
+    char id[32];
+    snprintf(id, sizeof id, "tmdb:%ld", c->tmdb);
+    h = cat_historico_estado_id(id, c->tipo);
+  }
   if (h >= 0) return h;
   // SERIE sem historico: nao visto. O progresso de um item de serie e de UM
   // episodio, nao da serie; quem decide a serie inteira e o historico, que

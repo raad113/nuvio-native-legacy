@@ -383,6 +383,9 @@ int cat_visto(const CatItem *c);
 void cat_historico_contexto(const char *usuario, int perfil);
 unsigned long long cat_historico_geracao(void);
 int cat_historico_estado_id(const char *imdb, const char *tipo);
+// O id do TMDB e o do IMDb do mesmo titulo (`tipo` "movie"/"series"): um cartaz "tmdb:<n>" passa a achar o
+// historico, que e guardado pelo IMDb. Chamavel de qualquer fio; numeros invalidos sao ignorados.
+void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb);
 int cat_historico_estado_item(int indice);
 void cat_historico_definir_id(const char *imdb, const char *tipo, int visto);
 // Worker captura geracao ANTES da rede. A resposta so pertence ao mapa se a

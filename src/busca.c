@@ -43,6 +43,7 @@
 #include "segurar.h"
 #include "ajustes.h"
 #include "catalogo.h"
+#include "badges.h"
 #include "descoberta.h"
 #include "buscasrec.h"
 #include "buscanorm.h"
@@ -2000,6 +2001,8 @@ static void desenhaResultados(Uint32 agora) {
               gfx_esqueleto(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f);
             else
               gfx_cor(p, raio, NV_COR_ESQUELETO_R, NV_COR_ESQUELETO_G, NV_COR_ESQUELETO_B, 1.0f); }
+          // NUVIO CLEAN LEGACY: o selo de visto da Home, tambem nos resultados (o dono, 25/12/2026)
+          if (ajustes_selo_visto() && cat_visto(ci)) badges_selo_visto(p.x, p.y, p.w, 1.0f);
           { TxtLinha tn = txt_linha_corta(buTecladoNativo() ? TXT_ILHA_NOME : TXT_ILHA_GENERO,
                                          ci->titulo, BU_TX, cw);
             txt_desenhar_alpha(tn, p.x, p.y + p.h + 10.0f, anim_mistura(0.62f, 1.0f, f)); }

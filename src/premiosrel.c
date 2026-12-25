@@ -3,6 +3,7 @@
 // TMDB id or IMDb id. Watched marks need the IMDb id (the history is kept by IMDb), so a "tmdb:"
 // recommendation gets its IMDb id from TMDB's external_ids, one at a time, like the filmography.
 #include "premiosrel.h"
+#include "catalogo.h"
 #include "premios.h"
 #include "cleanstream.h"
 #include "descoberta.h"
@@ -89,7 +90,7 @@ static void *buscar(void *arg) {
       mapa[k].tmdb = tmdbs[i];
       snprintf(mapa[k].imdb, sizeof mapa[k].imdb, "%s", idbase_e_imdb(im) ? im : "");
       pthread_mutex_unlock(&trava);
-      if (idbase_e_imdb(im)) achados++;
+      if (idbase_e_imdb(im)) { achados++; cat_historico_apelido(tmdbs[i], serie ? "series" : "movie", im); }
     }
     if (nt) { printf("[pessoa] recommendation imdb ids found: %d of %d (watched marks)\n", achados, nt); fflush(stdout); }
     pthread_mutex_lock(&trava);
