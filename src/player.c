@@ -241,7 +241,10 @@ enum { PLR_PLAY, PLR_CC, PLR_AUDIO, PLR_ASPECTO,
        PLR_FONTES, PLR_EPISODIOS, PLR_PROXIMO, PLR_REINICIAR, PLR_NESTE,
        PLR_MUDO,   // Nuvio Clean Legacy: palavroes silenciados (sim/nao) neste filme, perfis adultos
        PLR_BLUR,   // Nuvio Clean Legacy: cenas da IA desfocadas (sim/nao) neste filme, perfis adultos
+       PLR_MARCA,  // Nuvio Clean Legacy: o escudo, marcar uma cena que faltou, perfis adultos
        PLR_NBTNS };
+static int  cleanMarcando;           // marcando uma cena (escudo ou OK segurado)
+static void cleanMarcaBotao(void);   // o escudo: comeca, ou termina a que esta em curso
 static int cleanBotaoMudo(void);     // a secao NUVIO CLEAN diz se o botao aparece
 static int cleanMudoFilme = -1;      // o botao neste titulo: -1 segue o ajuste, 0 desligado, 1 ligado
 // Silenciar agora: perfil infantil sempre; adulto pelo botao deste filme, senao pelo ajuste
@@ -3401,6 +3404,7 @@ static int transporteAcoes(PlrAcao a[PLR_NBTNS]) {
   a[n++] = (PlrAcao){PLR_AUDIO, 1};
   a[n++] = (PlrAcao){PLR_ASPECTO, 1};
   a[n++] = (PlrAcao){PLR_FONTES, 1};
+  if (cleanBotaoMudo()) a[n++] = (PlrAcao){PLR_MARCA, comVideo && !erroFonte};
   if (cleanBotaoMudo()) a[n++] = (PlrAcao){PLR_MUDO, 1};
   if (cleanBotaoBlur()) a[n++] = (PlrAcao){PLR_BLUR, 1};
   if (temUltimoBotao()) a[n++] = (PlrAcao){PLR_EPISODIOS, 1};
@@ -4269,6 +4273,7 @@ static int ativarBotao(int i, int repetiu) {
     case PLR_AUDIO: pedFaixas = 1; break;
     case PLR_FONTES: pedFontes = 1; break;
     case PLR_NESTE: nesteAberto = 1; nesteT = epT; nesteE = epE; break;
+    case PLR_MARCA: cleanMarcaBotao(); break;
     case PLR_MUDO:
       cleanMudoFilme = !cleanMudoEfetivo();
       player_toast(i18n(cleanMudoDesligado ? "Silenciar palavrões desligado neste filme" : "Silenciar palavrões ligado neste filme"), 2500u);
@@ -4551,6 +4556,7 @@ void player_evento(const SDL_Event *e) {
     // tem acao propria no web.
     if (barraFoco) { alternarTocando(); acordar(); return; }
     ativarBotao(botao, e->key.repeat);
+    if (botao == PLR_MARCA) return;   // o escudo tira os controles da frente: a cena tem de se ver
     acordar();
     return;
   }
@@ -5406,6 +5412,7 @@ static const char *iconeBotao(int i) {
     case PLR_NESTE:     return "pl_users";
     case PLR_MUDO:      return cleanMudoDesligado ? "pl_volume-x" : "pl_volume-2";
     case PLR_BLUR:      return cleanCobreLigado() ? "pl_eye-off" : "pl_eye";
+    case PLR_MARCA:     return "aj_shield";
     default:            return epE > 0 ? "pl_list-video" : "pl_film";
   }
 }
@@ -5420,6 +5427,7 @@ static const char *rotuloBotao(int i) {
     case PLR_REINICIAR: return "Assistir do começo";
     case PLR_NESTE:     return "Neste episódio";
     case PLR_MUDO:      return cleanMudoDesligado ? "Palavrões liberados" : "Silenciar palavrões";
+    case PLR_MARCA:     return cleanMarcando ? "Terminar a cena" : "Marcar cena";
     case PLR_BLUR:      return cleanCobreLigado() ? "Desfocar cenas" : "Cenas sem desfoque";
     default:            return ehCanal() ? "Guia" : epE > 0 ? "Epis\xc3\xb3""dios" : "Relacionados";
   }
@@ -6033,7 +6041,9 @@ static void iaDesenharLinha(void) {
 #define CLEAN_SEGURAR_MS 700u
 #define CLEAN_ESCOLHA_MS 10000u
 static Uint32 cleanOkDesde; static long cleanOkPos;
-static int cleanMarcando; static long cleanMarcaIni;
+static int cleanOkCartao;       // o OK desceu num cartao da IA: ele so vale ao soltar (segurado, marca)
+static long cleanCtrlPos;       // onde o filme estava quando os controles subiram: o inicio da marca do escudo
+static long cleanMarcaIni;
 static int cleanEscolha, cleanEscFoco; static long cleanEscIni, cleanEscFim; static Uint32 cleanEscDesde;
 static const struct { const char *rot, *cat, *sev, *canal, *com; } CLEAN_TIPOS[6] = {
   { "Beijo", "sex", "low", "both", "Kissing (marked on TV)" },
@@ -6042,7 +6052,7 @@ static const struct { const char *rot, *cat, *sev, *canal, *com; } CLEAN_TIPOS[6
   { "Viol\xc3\xaancia", "violence", "medium", "both", "Violence (marked on TV)" },
   { "Palavr\xc3\xa3o", "language", "medium", "audio", "Strong language (marked on TV)" },
   { "Cancelar", NULL, NULL, NULL, NULL } };
-static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanMarcando = 0; cleanEscolha = 0; }
+static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanOkCartao = 0; cleanMarcando = 0; cleanEscolha = 0; }
 
 static void edZerar(void);
 static void cleanZerar(void) {
@@ -6403,6 +6413,7 @@ static int cleanTeclaIa(SDL_Keycode k) {
   return 0;
 }
 #ifdef NV_SHOT_HOOKS
+int player_shot_marcando(long *ini) { if (ini) *ini = cleanMarcaIni; return cleanMarcando ? 1 : cleanEscolha ? 2 : 0; }
 static int shotCobrir;   // teste: a cobertura forcada (tests/cobertura_legenda_shot.c)
 void player_shot_cobrir(int sim) { shotCobrir = sim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "nudity"); cleanCobreFim = (long)(posSeg * 1000.0f) + 9000; }
 #endif
@@ -6435,13 +6446,38 @@ static void cleanDesenharCobertura(void) {
   txt_desenhar(t, (NV_TELA_W - (float)t.w) * 0.5f, NV_TELA_H * 0.42f);
 }
 
-// Pode marcar agora: um titulo com o Nuvio Clean, perfil adulto, sem cartao nem painel na frente
-static int edCartao;   // o cartao do modo editor (abaixo): com ele aberto, OK e dele
+static int edCartao;   // o cartao do modo editor (abaixo)
+// O cartao da IA na tela (o do modo editor ou o da cobertura), sem nada por cima
+static int cleanCartaoIaAberto(void) {
+  return cleanCartao < 0 && !visivel && !pausao_visivel() && (edCartao || (cleanCobre >= 0 && cleanCobreCartao));
+}
+// Pode marcar segurando OK: um titulo com o Nuvio Clean, perfil adulto. Com os controles na tela, so no
+// Play ou na barra (o dono, 25/12/2026: "segurar OK nao funciona"; antes, com eles na tela, nada acontecia)
 static int cleanPodeMarcar(void) {
-  return cleanChave[0] && cleanstream_ligado() && !perfil_infantil_ativo() && !ehCanal() && comVideo &&
-         !visivel && cleanCartao < 0 && !edCartao && !(cleanCobre >= 0 && cleanCobreCartao) && !pausao_visivel() && !erroFonte &&
+  return cleanBotaoMudo() && comVideo && cleanCartao < 0 && !pausao_visivel() && !erroFonte && !saindo &&
+         !(visivel && ((!barraFoco && botao != PLR_PLAY) || scrubbing)) &&
          // revisao: o OK que pula a abertura ou troca de fonte nao comeca uma marca
          !trechoPulavel(NULL) && !skipFoco && !(durFonteAcaoAte && SDL_GetTicks() < durFonteAcaoAte);
+}
+static void cleanMarcaComecar(long ini, const char *como) {
+  cleanOkDesde = 0; cleanOkCartao = 0; cleanMarcando = 1; cleanMarcaIni = ini < 0 ? 0 : ini;
+  if (!tocando) alternarTocando();
+  esconderControles();
+  printf("[nuvioclean] marking started at %ld s (%s)\n", cleanMarcaIni / 1000, como); fflush(stdout);
+}
+static void cleanMarcaTerminar(void) {
+  long fim = (long)(posSeg * 1000.0f);
+  cleanMarcando = 0;
+  if (fim - cleanMarcaIni < 1000) { player_toast(i18n("Curto demais, nada foi salvo."), 2500u); return; }
+  cleanEscolha = 1; cleanEscFoco = 0; cleanEscIni = cleanMarcaIni; cleanEscFim = fim; cleanEscDesde = SDL_GetTicks();
+}
+// O escudo: a marca comeca onde o filme estava quando os controles subiram (chegar ao botao leva uns
+// segundos); depois de um salto, ou com os controles ha mais de 15 s na tela, no ponto de agora
+static void cleanMarcaBotao(void) {
+  long pos = (long)(posSeg * 1000.0f);
+  if (cleanMarcando) { cleanMarcaTerminar(); esconderControles(); return; }
+  if (!comVideo || cleanEscolha) return;
+  cleanMarcaComecar(pos >= cleanCtrlPos && pos - cleanCtrlPos <= 15000 ? cleanCtrlPos : pos, "shield button");
 }
 static void cleanMandarMarca(int tipo) {
   cleanEscolha = 0;
@@ -6454,7 +6490,13 @@ static void cleanMandarMarca(int tipo) {
 static int cleanEhOk(SDL_Keycode k) { return k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE; }
 static int cleanEhVoltar(SDL_Keycode k) { return k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE; }
 static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
-  if (e->type == SDL_KEYUP) { if (cleanEhOk(k)) cleanOkDesde = 0; return 0; }
+  if (e->type == SDL_KEYUP) { 
+    if (!cleanEhOk(k)) return 0;
+    int cartao = cleanOkDesde && cleanOkCartao;
+    cleanOkDesde = 0; cleanOkCartao = 0;
+    if (cartao && cleanCartaoIaAberto()) cleanTecla(SDLK_RETURN);   // toque curto: o botao do cartao
+    return 0;
+  }
   // A escolha do tipo toma o controle
   if (cleanEscolha) {
     if (k == SDLK_LEFT) { if (cleanEscFoco > 0) cleanEscFoco--; return 1; }
@@ -6466,11 +6508,7 @@ static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
   // Marcando: OK termina, Voltar cancela
   if (cleanMarcando) {
     if (cleanEhOk(k)) {
-      if (e->key.repeat) return 1;
-      long fim = (long)(posSeg * 1000.0f);
-      cleanMarcando = 0;
-      if (fim - cleanMarcaIni < 1000) { player_toast(i18n("Curto demais, nada foi salvo."), 2500u); return 1; }
-      cleanEscolha = 1; cleanEscFoco = 0; cleanEscIni = cleanMarcaIni; cleanEscFim = fim; cleanEscDesde = SDL_GetTicks();
+      if (!e->key.repeat) { cleanMarcaTerminar(); esconderControles(); }
       return 1;
     }
     if (cleanEhVoltar(k)) { cleanMarcando = 0; player_toast(i18n("Cancelado. Nada foi enviado."), 2500u); return 1; }
@@ -6482,18 +6520,22 @@ static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
   if (!e->key.repeat) {
     if (cleanPodeMarcar()) { cleanOkDesde = SDL_GetTicks(); cleanOkPos = (long)(posSeg * 1000.0f); if (!cleanOkDesde) cleanOkDesde = 1; }
     else cleanOkDesde = 0;
-    return 0;
+    cleanOkCartao = cleanOkDesde && cleanCartaoIaAberto();
+    return cleanOkCartao;
   }
   if (!cleanOkDesde) return 0;
   if (SDL_GetTicks() - cleanOkDesde < CLEAN_SEGURAR_MS) return 1;
-  cleanOkDesde = 0; cleanMarcando = 1; cleanMarcaIni = cleanOkPos;
-  if (!tocando) alternarTocando();
-  esconderControles();
-  printf("[nuvioclean] marking started at %ld s\n", cleanMarcaIni / 1000); fflush(stdout);
+  cleanMarcaComecar(cleanOkPos, "OK held");
   return 1;
 }
 // A etiqueta vermelha, a escolha (10 s: Beijo) e o resultado do envio; todo quadro
 static void cleanMarcaQuadro(void) {
+  if (!visivel || scrubbing || cleanMarcando) cleanCtrlPos = (long)(posSeg * 1000.0f);
+  // Um controle que nao repete a tecla segurada: o estado do teclado diz que o OK ainda esta em baixo
+  if (cleanOkDesde && SDL_GetTicks() - cleanOkDesde >= CLEAN_SEGURAR_MS) {
+    const Uint8 *t = SDL_GetKeyboardState(NULL);
+    if (t && (t[SDL_SCANCODE_RETURN] || t[SDL_SCANCODE_KP_ENTER] || t[SDL_SCANCODE_SPACE])) cleanMarcaComecar(cleanOkPos, "OK held");
+  }
   int r = cleanstream_marca_resultado();
   if (r == 2) player_toast(i18n("Enviado ✓ Já vale para todos. Obrigado!"), 4000u);
   else if (r == 1) player_toast(i18n("Enviado ✓ Vale para você agora, e para todos depois de confirmado."), 4500u);
@@ -6506,6 +6548,12 @@ static void cleanMarcaQuadro(void) {
     GfxRect pil = { PLR_MARGEM, 40.0f, (float)l.w + 40.0f, 56.0f };
     gfx_cor(pil, 0.5f, 0.78f, 0.12f, 0.12f, 0.92f);
     txt_desenhar(l, pil.x + 20.0f, pil.y + (pil.h - (float)l.h) * 0.5f);
+    if (!visivel) {   // o que fazer agora, ao lado
+      TxtLinha d = txt_linha(TXT_G21B, "OK termina · Voltar cancela", 243, 242, 239, 255);
+      GfxRect r = { pil.x + pil.w + 12.0f, pil.y, (float)d.w + 40.0f, pil.h };
+      plrui_disco_osd(r, 1.0f);
+      txt_desenhar(d, r.x + 20.0f, r.y + (r.h - (float)d.h) * 0.5f);
+    }
   }
   if (!cleanEscolha) return;
   Uint32 passou = SDL_GetTicks() - cleanEscDesde;
@@ -6514,7 +6562,7 @@ static void cleanMarcaQuadro(void) {
   TxtLinha t[6]; float w[6], total = 0.0f; char rot[6][64];
   for (int i = 0; i < 6; i++) {
     if (i == 0) snprintf(rot[i], sizeof rot[i], "%s · %u", i18n(CLEAN_TIPOS[i].rot), (CLEAN_ESCOLHA_MS - passou + 999) / 1000);
-    else snprintf(rot[i], sizeof rot[i], "%s", i18n(CLEAN_TIPOS[i].rot));
+    else snprintf(rot[i], sizeof rot[i], "%s", CLEAN_TIPOS[i].rot);   // txt_linha traduz: duas vezes, "Sexo" virava "Fri" (Sex = sexta)
     t[i] = txt_linha(TXT_G21B, rot[i], 255, 255, 255, 255);
     w[i] = (float)t[i].w + 48.0f; total += w[i] + (i ? gap : 0.0f);
   }
@@ -6562,6 +6610,12 @@ static void edFechar(void) {
   }
   edCartao = 0; edFoco = 0;
 }
+#ifdef NV_SHOT_HOOKS
+void player_shot_marca(int cartaoIa) { snprintf(cleanChave, sizeof cleanChave, "tt1"); edCartao = cartaoIa; cleanCtrlPos = (long)(posSeg * 1000.0f); }
+int player_shot_cartao_ia(void) { return edCartao; }
+int player_shot_marca_botao(void) { return PLR_MARCA; }
+int player_shot_controles(void) { return visivel; }
+#endif
 static void edZerar(void) { edCartao = edFoco = 0; edNVistos = 0; edLog[0] = 0; }
 static const char *edRotulo(const char *tipo) {
   return !strcmp(tipo, "kissing") ? "IA: possível beijo" : !strcmp(tipo, "sex") ? "IA: possível sexo" : "IA: possível nudez";
@@ -8280,7 +8334,9 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       { float tamanho = toque ? 64.0f / gfx_escala_ui() : 30.0f;
         float ix = transporteCurto ? r.x + (diametro - tamanho) * 0.5f :
           x + (PLR_BTN_D - 30.0f) * 0.5f + (22.0f - (PLR_BTN_D - 30.0f) * 0.5f) * f;
-        if ((i == PLR_MUDO && cleanMudoDesligado) || (i == PLR_BLUR && !cleanCobreLigado()))   // desligado: ambar, como no Nuvio Clean
+        if (i == PLR_MARCA && cleanMarcando)
+          gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, 0.90f, 0.20f, 0.20f, alpha);
+        else if ((i == PLR_MUDO && cleanMudoDesligado) || (i == PLR_BLUR && !cleanCobreLigado()))   // desligado: ambar, como no Nuvio Clean
           gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, 0.96f, 0.69f, 0.25f, alpha * 0.96f);
         else
         gfx_icone((GfxRect){ ix, cyB - tamanho * 0.5f, tamanho, tamanho }, ic, k, k, k, alpha * 0.96f);
