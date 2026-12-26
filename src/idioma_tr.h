@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Yerel ağ yok. TV'yi Wi-Fi'ye bağlayın ve OK'a basın."),
   T("Sem referência", "Referans yok"),
   T("Sem resposta", "Yanıt yok"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "İkinci altyazı yok"),
   T("Sem som", "Ses yok"),
   T("Sem tarja, na maior qualidade", "Siyah bant yok, en yüksek kalite"),

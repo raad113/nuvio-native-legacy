@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Žádná místní síť. Připojte televizi k Wi-Fi a stiskněte OK."),
   T("Sem referência", "Bez reference"),
   T("Sem resposta", "Bez odpovědi"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Bez druhých titulků"),
   T("Sem som", "Bez zvuku"),
   T("Sem tarja, na maior qualidade", "Bez černých pruhů, nejvyšší kvalita"),

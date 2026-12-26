@@ -47,6 +47,7 @@
 #include "inicio.h"
 #include "perfilsel.h"
 #include "naocriancas.h"
+#include "cleanmarcas.h"
 #include "perfisessao.h"
 #include "sync.h"
 #include "traktauth.h"
@@ -5098,6 +5099,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // terminado ele nao faz nada.
   sync_passo((unsigned)agora); PERF_AQUI();
   agenda_filmes_atualizar(); PERF_AQUI();
+  cleanmarcas_passo();   // Nuvio Clean Legacy: marks that couldn't be sent
   naocriancas_passo();   // Nuvio Clean Legacy: the list kids' profiles don't see
   avisos_log_editor_passo(player_aberto());   // Nuvio Clean Legacy: o registro dos editores
   // SERVIDOR DA CONTA FORA DO AR (#215): um aviso discreto na ilha, uma vez

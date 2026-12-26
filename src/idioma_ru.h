@@ -5061,6 +5061,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Нет локальной сети. Подключите телевизор к Wi-Fi и нажмите OK."),
   T("Sem referência", "Без ориентира"),
   T("Sem resposta", "Нет ответа"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Без второго субтитра"),
   T("Sem som", "Нет звука"),
   T("Sem tarja, na maior qualidade", "Без чёрных полос, в наилучшем качестве"),

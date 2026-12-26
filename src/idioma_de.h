@@ -5061,6 +5061,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Kein lokales Netzwerk. Verbinde den Fernseher mit dem WLAN und drücke OK."),
   T("Sem referência", "Ohne Referenz"),
   T("Sem resposta", "Keine Antwort"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Kein zweiter Untertitel"),
   T("Sem som", "Kein Ton"),
   T("Sem tarja, na maior qualidade", "Ohne Balken, in höchster Qualität"),

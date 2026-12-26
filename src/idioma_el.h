@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Δεν υπάρχει τοπικό δίκτυο. Συνδέστε την τηλεόραση στο Wi-Fi και πατήστε OK."),
   T("Sem referência", "Χωρίς αναφορά"),
   T("Sem resposta", "Καμία απάντηση"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Χωρίς δεύτερο υπότιτλο"),
   T("Sem som", "Χωρίς ήχο"),
   T("Sem tarja, na maior qualidade", "Χωρίς μαύρες μπάρες, κορυφαία ποιότητα"),

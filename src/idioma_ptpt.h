@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Sem rede local. Ligue a TV ao Wi-Fi e prima OK."),
   T("Sem referência", "Sem referência"),
   T("Sem resposta", "Sem resposta"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Sem segunda legenda"),
   T("Sem som", "Sem som"),
   T("Sem tarja, na maior qualidade", "Sem barras pretas, na máxima qualidade"),

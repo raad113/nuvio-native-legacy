@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Nema lokalne mreže. Povežite TV na Wi-Fi i pritisnite OK."),
   T("Sem referência", "Bez reference"),
   T("Sem resposta", "Nema odgovora"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Bez drugog titla"),
   T("Sem som", "Nema zvuka"),
   T("Sem tarja, na maior qualidade", "Bez crnih traka, vrhunski kvalitet"),

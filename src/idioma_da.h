@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Intet lokalt netværk. Forbind tv'et til wi-fi og tryk OK."),
   T("Sem referência", "Ingen reference"),
   T("Sem resposta", "Intet svar"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Ingen anden undertekst"),
   T("Sem som", "Ingen lyd"),
   T("Sem tarja, na maior qualidade", "Uden sorte bjælker i højeste kvalitet"),

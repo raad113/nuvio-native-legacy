@@ -5061,6 +5061,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Fără rețea locală. Conectează televizorul la Wi-Fi și apasă OK."),
   T("Sem referência", "Fără referință"),
   T("Sem resposta", "Fără răspuns"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Fără a doua subtitrare"),
   T("Sem som", "Fără sunet"),
   T("Sem tarja, na maior qualidade", "Fără benzi negre, la cea mai bună calitate"),

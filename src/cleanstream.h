@@ -84,6 +84,7 @@ int  clean_marca_json(char *dst, size_t n, long ini_ms, long fim_ms, const char 
 void cleanstream_marcar(long ini_ms, long fim_ms, const char *categoria, const char *severidade,
                         const char *canal, const char *comentario, const char *copia);
 // Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou (rede),
+// 3 kept on the TV and sent by itself later (cleanmarcas.h),
 // -2 o servidor recusou (4xx: longa demais, marcas demais).
 int  cleanstream_marca_resultado(void);
 // --- As cenas da IA desta TV, partilhadas como dicas (POST /api/hints/<id>, source "ai") ---
@@ -108,6 +109,8 @@ int  cleanstream_editor(void);
 int  cleanstream_cabecalho_editor(const char *url, char *d, size_t n);
 // O endereco do servidor (do build); "" sem servidor. Nunca para o registro.
 const char *cleanstream_base(void);
+// POST of JSON to the server with this TV's headers. The HTTP code, 0 = no answer. Blocking.
+int cleanstream_enviar(const char *url, const char *corpo, char **resposta);
 // Quem le os bytes de uma legenda: frases com texto (strdup cada). O app usa legenda.c.
 void cleanstream_definir_leitor(int (*f)(const char *bytes, long n, CleanFrase **out));
 

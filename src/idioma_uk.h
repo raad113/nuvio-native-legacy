@@ -5061,6 +5061,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Немає локальної мережі. Підключіть телевізор до Wi-Fi і натисніть OK."),
   T("Sem referência", "Без орієнтира"),
   T("Sem resposta", "Немає відповіді"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Без другого субтитру"),
   T("Sem som", "Немає звуку"),
   T("Sem tarja, na maior qualidade", "Без чорних смуг, у найкращій якості"),

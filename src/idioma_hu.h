@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Nincs helyi hálózat. Csatlakoztasd a tévét a Wi-Fi-hez, és nyomd meg az OK-t."),
   T("Sem referência", "Nincs viszonyítás"),
   T("Sem resposta", "Nincs válasz"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Nincs második felirat"),
   T("Sem som", "Nincs hang"),
   T("Sem tarja, na maior qualidade", "Fekete sávok nélkül, csúcsminőség"),

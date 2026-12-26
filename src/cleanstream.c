@@ -4,6 +4,7 @@
 #include "cleanalinhar.h"
 #include "cleanancoras.h"
 #include "cleanpalavras.h"
+#include "cleanmarcas.h"
 #include "js.h"
 #include <stdint.h>
 #include <pthread.h>
@@ -731,11 +732,14 @@ static int enviarPadrao(const char *url, const char *corpo, char **resposta) {
   RedePedido q; RedeResposta r; memset(&q, 0, sizeof q); memset(&r, 0, sizeof r);
   q.metodo = "POST"; q.url = url; q.cabecalhos = cab; q.corpo = corpo; q.n_corpo = strlen(corpo); q.prazo_ms = 15000; q.seguir = 1;
   int ok = rede_pedir(&q, &r), st = ok ? r.status : 0;
+  // Why, never where: the owner's "Could not share the scene" (25 December 2026) left nothing in the log
+  if (!ok || st >= 500) { printf("[nuvioclean] send failed: error %d, curl %d, HTTP %d, %u ms, %zu bytes\n", (int)r.erro, r.curl_erro, r.status, (unsigned)r.ms, strlen(corpo)); fflush(stdout); }
   if (resposta) { *resposta = NULL; if (ok && r.corpo) { *resposta = r.corpo; r.corpo = NULL; } }
   rede_resposta_limpar(&r);
   return st;
 }
 static int (*enviar)(const char *, const char *, char **) = enviarPadrao;
+int cleanstream_enviar(const char *url, const char *corpo, char **resposta) { return enviar(url, corpo, resposta); }
 #else
 static int (*enviar)(const char *, const char *, char **);
 #endif
@@ -825,16 +829,29 @@ static void *marcaFio(void *arg) {
   PedidoMarca *p = arg;
   char *resp = NULL;
   int st = enviar ? enviar(p->url, p->corpo, &resp) : 0, r = -1;
+#ifndef NV_CLEANSTREAM_TESTE
+  if (st < 200 || st >= 500) {   // no answer, or trouble at the server: once more, then it waits on the TV
+    free(resp); resp = NULL;
+    sleep(3);
+    st = enviar(p->url, p->corpo, &resp);
+  }
+  if (st < 200 || st >= 500 || st == 429) {
+    const char *cam = strstr(p->url, "/api/contribute/");
+    if (cam && cleanmarcas_guardar(cam, p->corpo)) r = 3;
+  }
+  if (r == 3) {}
+  else
+#endif
   if (st >= 200 && st <= 299) {
     char status[24] = "pending";
     if (resp) js_texto(resp, NULL, "status", status, sizeof status);
     r = !strcmp(status, "approved") ? 2 : 1;
   } else if (st >= 400 && st <= 499) r = -2;   // o servidor recusou (longa demais, marcas demais...)
   free(resp);
-  printf("[nuvioclean] mark shared: HTTP %d (%s)\n", st, r == 2 ? "applies for everyone" : r == 1 ? "waits for a check" : r == -2 ? "refused by the server" : "failed"); fflush(stdout);
+  printf("[nuvioclean] mark shared: HTTP %d (%s)\n", st, r == 2 ? "applies for everyone" : r == 1 ? "waits for a check" : r == -2 ? "refused by the server" : r == 3 ? "kept on this TV, goes by itself later" : "failed"); fflush(stdout);
   int vale_ = 0;
   pthread_mutex_lock(&trava);
-  if (p->g == geracao) { marcaResultado = r; vale_ = r > 0; }
+  if (p->g == geracao) { marcaResultado = r; vale_ = r == 1 || r == 2; }
   pthread_mutex_unlock(&trava);
   // A lista de novo, para a marca valer ja (mesma geracao: as falas e a legenda inglesa ficam)
   if (vale_ && p->lista.url[0]) {

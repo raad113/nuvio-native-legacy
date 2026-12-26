@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Geen lokaal netwerk. Verbind de tv met wifi en druk op OK."),
   T("Sem referência", "Geen referentie"),
   T("Sem resposta", "Geen antwoord"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Geen tweede ondertitel"),
   T("Sem som", "Geen geluid"),
   T("Sem tarja, na maior qualidade", "Geen zwarte balken, topkwaliteit"),

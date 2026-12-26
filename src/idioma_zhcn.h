@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "没有局域网。请将电视连接到 Wi-Fi 后按 OK。"),
   T("Sem referência", "无参考"),
   T("Sem resposta", "无响应"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "无第二字幕"),
   T("Sem som", "没有声音"),
   T("Sem tarja, na maior qualidade", "无黑边，最高画质"),

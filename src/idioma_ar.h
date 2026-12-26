@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "لا توجد شبكة محلية. اربط التلفاز بشبكة Wi-Fi واضغط OK."),
   T("Sem referência", "بلا مرجع"),
   T("Sem resposta", "لا رد"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", "لم يرد الخادم. حفظ المشهد على هذا التلفاز وسيرسل تلقائيا."),
   T("Sem segunda legenda", "بلا ترجمة ثانية"),
   T("Sem som", "بلا صوت"),
   T("Sem tarja, na maior qualidade", "بلا أشرطة سوداء، أعلى جودة"),

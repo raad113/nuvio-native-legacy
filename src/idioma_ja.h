@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "ローカルネットワークがありません。テレビをWi-Fiに接続してOKを押してください。"),
   T("Sem referência", "基準なし"),
   T("Sem resposta", "応答なし"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "2つ目の字幕なし"),
   T("Sem som", "音が出ない"),
   T("Sem tarja, na maior qualidade", "黒帯なし、最高画質"),

@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Nėra vietinio tinklo. Prijunkite televizorių prie Wi-Fi ir paspauskite OK."),
   T("Sem referência", "Be palyginimo"),
   T("Sem resposta", "Nėra atsakymo"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Be antrųjų subtitrų"),
   T("Sem som", "Nėra garso"),
   T("Sem tarja, na maior qualidade", "Be juodų juostų, aukščiausia kokybė"),

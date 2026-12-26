@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Không có mạng nội bộ. Kết nối TV với Wi-Fi rồi nhấn OK."),
   T("Sem referência", "Không có mốc so sánh"),
   T("Sem resposta", "Không có phản hồi"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Không có phụ đề thứ hai"),
   T("Sem som", "Mất tiếng"),
   T("Sem tarja, na maior qualidade", "Không viền đen, chất lượng cao nhất"),

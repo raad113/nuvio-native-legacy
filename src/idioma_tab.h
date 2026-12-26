@@ -5061,6 +5061,7 @@
   { "Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "No local network. Connect the TV to Wi-Fi and press OK." },
   { "Sem referência", "No reference" },
   { "Sem resposta", "No answer" },
+  { "Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", "The server didn't answer. The scene is saved on this TV and will be sent by itself." },
   { "Sem segunda legenda", "No second subtitle" },
   { "Sem som", "No sound" },
   { "Sem tarja, na maior qualidade", "No black bars, top quality" },

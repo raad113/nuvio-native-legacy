@@ -5062,6 +5062,7 @@
   T("Sem rede local. Conecte a TV ao Wi-Fi e aperte OK.", "Tidak ada jaringan lokal. Hubungkan TV ke Wi-Fi lalu tekan OK."),
   T("Sem referência", "Tanpa acuan"),
   T("Sem resposta", "Tidak ada jawaban"),
+  T("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha.", ""),
   T("Sem segunda legenda", "Tanpa subjudul kedua"),
   T("Sem som", "Tanpa suara"),
   T("Sem tarja, na maior qualidade", "Tanpa bilah hitam, kualitas terbaik"),
