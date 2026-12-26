@@ -71,6 +71,8 @@ float plrui_seg(const char *const *rotulos, const int *contagem, int n, float se
 // trilho branco 20% com cantos redondos, o buffer a 30%, o andado no acento.
 // `foco` engorda 6 -> 10 e poe a cabeca branca. `caps` sao os cortes da
 // abertura/creditos (fracoes), `nCaps` quantos.
+// As cenas da IA {ini, fim} (fracoes), em vermelho: valem so para o proximo plrui_barra.
+void plrui_barra_cenas(const float (*v)[2], int n);
 void plrui_barra(float x, float y, float w, float frac, float buf, int foco,
                  const float *caps, int nCaps, float a);
 

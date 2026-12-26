@@ -280,11 +280,15 @@ float plrui_seg(const char *const *rotulos, const int *contagem, int n, float se
   return tot;
 }
 
+// Trechos {ini, fim} em fracoes da barra, em vermelho, so no proximo plrui_barra (as cenas da IA)
+static const float (*barraCenas)[2]; static int barraNCenas;
+void plrui_barra_cenas(const float (*v)[2], int n) { barraCenas = v; barraNCenas = n; }
+
 void plrui_barra(float x, float y, float w, float frac, float buf, int foco,
                  const float *caps, int nCaps, float a) {
   float ar, ag, ab, h = foco ? 10.0f : 6.0f, yy = foco ? y - 2.0f : y;
   int i;
-  if (a <= 0.002f) return;
+  if (a <= 0.002f) { barraNCenas = 0; return; }
   if (frac < 0.0f) frac = 0.0f;
   if (frac > 1.0f) frac = 1.0f;
   ajustes_acento(&ar, &ag, &ab);
@@ -301,6 +305,12 @@ void plrui_barra(float x, float y, float w, float frac, float buf, int foco,
   }
   for (i = 0; i < nCaps; i++)
     gfx_cor((GfxRect){ x + w * caps[i] - 1.5f, yy - 4.0f, 3.0f, h + 8.0f }, 0.5f, 1, 1, 1, 0.55f * a);
+  for (i = 0; i < barraNCenas; i++) {
+    float x0 = x + w * anim_clamp(barraCenas[i][0], 0.0f, 1.0f), lw = x + w * anim_clamp(barraCenas[i][1], 0.0f, 1.0f) - x0;
+    if (lw < 8.0f) { x0 -= (8.0f - lw) * 0.5f; lw = 8.0f; }   // curta: ainda se ve do sofa
+    gfx_cor((GfxRect){ x0, yy - 4.0f, lw, h + 8.0f }, 0.3f, 0.90f, 0.33f, 0.24f, a);
+  }
+  barraCenas = NULL; barraNCenas = 0;
   if (foco) {
     float cx = x + w * frac, cy = yy + h * 0.5f;
     gfx_rect((GfxRect){ cx - 26.0f, cy - 20.0f, 52.0f, 56.0f }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f,

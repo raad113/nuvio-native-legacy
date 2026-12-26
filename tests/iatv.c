@@ -69,8 +69,26 @@ static void lendo_a_frente(void) {
   assert(!strcmp(iatv_linha_fmt(&e, &num), "IA: lendo à frente · %d s à frente") && num == 45);
 }
 
+// The editor's card: before, during, during with no known end, after; and scenes seen twice joined on the bar
+static void tempos_do_cartao(void) {
+  int seg; float f;
+  assert(iatv_quando(95000, 100000, 110000, 0, &seg, &f) == IATV_ANTES && seg == 5 && f == 0.0f);
+  assert(iatv_quando(95500, 100000, 110000, 0, &seg, &f) == IATV_ANTES && seg == 5);
+  assert(iatv_quando(100000, 100000, 110000, 0, &seg, &f) == IATV_AGORA && seg == 10 && f == 0.0f);
+  assert(iatv_quando(106000, 100000, 110000, 0, &seg, &f) == IATV_AGORA && seg == 4 && f > 0.59f && f < 0.61f);
+  assert(iatv_quando(106000, 100000, 121000, 1, &seg, &f) == IATV_AGORA_ABERTA && f == 0.0f);
+  assert(iatv_quando(110000, 100000, 110000, 0, &seg, &f) == IATV_DEPOIS && seg == 0 && f == 1.0f);
+  assert(iatv_quando(113400, 100000, 110000, 0, &seg, &f) == IATV_DEPOIS && seg == 3);
+  long t[5][2] = { { 50, 60 }, { 10, 20 }, { 15, 30 }, { 16, 18 }, { 60, 70 } };
+  assert(iatv_juntar(t, 5) == 2 && t[0][0] == 10 && t[0][1] == 30 && t[1][0] == 50 && t[1][1] == 70);
+  assert(iatv_juntar(t, 0) == 0);
+  static IaTvEstado o; CleanItem ci[2];
+  assert(iatv_ler("{\"e\":3,\"c\":[{\"a\":1,\"b\":9,\"k\":\"sex\",\"o\":1},{\"a\":20,\"b\":29,\"k\":\"sex\"}],\"s\":[]}", &o) == 0);
+  assert(iatv_itens(&o, ci, 2) == 2 && ci[0].aberto == 1 && ci[1].aberto == 0);
+}
+
 int main(void) {
-  le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram(); cache_com_ia(); lendo_a_frente();
-  printf("ok: iatv (6 tests)\n");
+  tempos_do_cartao(); le_o_estado(); vira_itens(); linha_do_player(); dicas_mudaram(); cache_com_ia(); lendo_a_frente();
+  printf("ok: iatv (7 tests)\n");
   return 0;
 }

@@ -14,10 +14,10 @@
 enum { IATV_DESLIGADA, IATV_BAIXANDO, IATV_COMECANDO, IATV_VENDO, IATV_TROPECOU,
        IATV_SEM_IMAGEM, IATV_FECHOU, IATV_BAIXA_FALHOU, IATV_NAO_RODA, IATV_ADIANTE };
 
-#define IATV_COBRIR_MAX 16
+#define IATV_COBRIR_MAX 64
 #define IATV_CENAS_MAX 64
 
-typedef struct { long ini_ms, fim_ms; char tipo[12]; float pico; int fotos; } IaTvCena;
+typedef struct { long ini_ms, fim_ms; char tipo[12]; float pico; int fotos, aberto; } IaTvCena;
 typedef struct {
   int estado, progresso;
   int adiante_s;   // lendo a frente: quantos segundos a frente da tela
@@ -27,7 +27,7 @@ typedef struct {
   char relato[320];
 } IaTvEstado;
 
-// Le o JSON do Kotlin ({"e","p","c":[{"a","b","k"}],"s":[{"a","b","k","m","f"}],"r"}). 0, ou -1 (estado zerado).
+// Le o JSON do Kotlin ({"e","p","c":[{"a","b","k","o":1 = fim nao conhecido}],"s":[{"a","b","k","m","f"}],"r"}). 0, ou -1 (estado zerado).
 int  iatv_ler(const char *json, IaTvEstado *e);
 // O que cobrir como itens da cobertura C (ia = 2). Quantos.
 int  iatv_itens(const IaTvEstado *e, CleanItem *out, int max);
@@ -36,6 +36,13 @@ const char *iatv_linha_fmt(const IaTvEstado *e, int *num);
 // As cenas para partilhar (so as vistas em 2 imagens ou mais) e um resumo delas (*marca muda
 // quando elas mudam).
 int  iatv_dicas(const IaTvEstado *e, CleanIaDica *out, int max, unsigned *marca);
+
+// Onde o filme esta numa cena (o cartao do editor): antes, durante, durante sem fim conhecido, ou
+// depois. *seg = segundos que faltam (ou que passaram); *frac = quanto da cena ja tocou, 0 a 1.
+enum { IATV_ANTES, IATV_AGORA, IATV_AGORA_ABERTA, IATV_DEPOIS };
+int  iatv_quando(long pos_ms, long ini_ms, long fim_ms, int aberto, int *seg, float *frac);
+// Ordena os trechos {ini, fim} e junta os que se tocam (a mesma cena vista por duas TVs). Quantos ficam.
+int  iatv_juntar(long (*t)[2], int n);
 
 // O cache em disco do player para este video: com a IA ligada, pelo menos 512 MB (a leitura a frente
 // le dele); canal ao vivo nunca. O ajuste do espectador nao muda.

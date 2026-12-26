@@ -16,6 +16,7 @@ static int lerLista(const char *json, const char *chave, IaTvCena *v, int max, i
     IaTvCena c; memset(&c, 0, sizeof c);
     c.ini_ms = (long)js_num(p, f, "a", -1); c.fim_ms = (long)js_num(p, f, "b", -1);
     js_texto(p, f, "k", c.tipo, sizeof c.tipo);
+    c.aberto = js_num(p, f, "o", 0) > 0;
     if (completa) { c.pico = (float)js_num(p, f, "m", 0); c.fotos = (int)js_num(p, f, "f", 0); }
     if (c.ini_ms >= 0 && c.fim_ms > c.ini_ms && tipoValido(c.tipo)) v[n++] = c;
     p = js_prox(f);
@@ -44,11 +45,33 @@ int iatv_itens(const IaTvEstado *e, CleanItem *out, int max) {
   for (int i = 0; e && i < e->nc && n < max; i++) {
     CleanItem c; memset(&c, 0, sizeof c);
     c.ini_ms = c.srv_ini = e->cobrir[i].ini_ms; c.fim_ms = c.srv_fim = e->cobrir[i].fim_ms;
-    c.ia = 2; c.criancas = 1;
+    c.ia = 2; c.criancas = 1; c.aberto = e->cobrir[i].aberto;
     snprintf(c.categoria, sizeof c.categoria, "%s", e->cobrir[i].tipo);
     out[n++] = c;
   }
   return n;
+}
+
+int iatv_quando(long pos, long ini, long fim, int aberto, int *seg, float *frac) {
+  int q = pos < ini ? IATV_ANTES : aberto ? IATV_AGORA_ABERTA : pos < fim ? IATV_AGORA : IATV_DEPOIS;
+  long ms = q == IATV_ANTES ? ini - pos + 999 : q == IATV_AGORA ? fim - pos + 999 : q == IATV_DEPOIS ? pos - fim : 0;
+  if (seg) *seg = (int)(ms / 1000);
+  if (frac) *frac = q == IATV_DEPOIS ? 1.0f : q == IATV_AGORA && fim > ini ? (float)(pos - ini) / (float)(fim - ini) : 0.0f;
+  return q;
+}
+
+int iatv_juntar(long (*t)[2], int n) {
+  int m = 0;
+  for (int i = 1; i < n; i++)
+    for (int k = i; k > 0 && t[k][0] < t[k - 1][0]; k--) {
+      long a = t[k][0], b = t[k][1];
+      t[k][0] = t[k - 1][0]; t[k][1] = t[k - 1][1]; t[k - 1][0] = a; t[k - 1][1] = b;
+    }
+  for (int i = 0; i < n; i++) {
+    if (m > 0 && t[i][0] <= t[m - 1][1]) { if (t[i][1] > t[m - 1][1]) t[m - 1][1] = t[i][1]; }
+    else { t[m][0] = t[i][0]; t[m][1] = t[i][1]; m++; }
+  }
+  return m;
 }
 
 const char *iatv_linha_fmt(const IaTvEstado *e, int *num) {

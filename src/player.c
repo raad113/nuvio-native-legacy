@@ -5971,7 +5971,9 @@ static void iaComecar(const char *chave) {
   iatv_ligar(1, iaChave); iaLigada = 1;
   printf("[ia] on for this copy\n"); fflush(stdout);
 }
+static void edPendenteFim(void);
 static void iaParar(void) {
+  edPendenteFim();
   if (iaLigada) { iaDicasMandar(); iaAulasFim(); iatv_ligar(0, ""); printf("[ia] off\n"); fflush(stdout); }
   iaLigada = 0; iaZerarEstado();
 }
@@ -6627,6 +6629,7 @@ static int cleanBotaoMudo(void) {
 // cartao "IA: possivel nudez · ✓ Marcar · ✗ Nao e cena · ×": Marcar a envia como cena (com a chave
 // de editor ela vale para todos na hora e passa a ser pulada); Nao e cena a tira. Cada cena pergunta
 // uma vez por filme; o cartao fecha sozinho 15 s depois do fim da cena.
+static int edPend; static CleanItem edPendItem; static long edPendPos;   // "Marcar" com o fim ainda desconhecido
 static int edFoco; static CleanItem edItem; static char edLog[40];
 static struct { char ref[17]; long a; } edVistos[48]; static int edNVistos;
 static int cleanEditor(int infantil) { return !infantil && ajustes_ia_editor(); }
@@ -6634,8 +6637,10 @@ static int edVisto(const CleanItem *it) {
   for (int k = 0; k < edNVistos; k++) if (edVistos[k].a == it->srv_ini && !strcmp(edVistos[k].ref, it->ref_id)) return 1;
   return 0;
 }
-static void edFechar(void) {
-  if (edCartao && !edVisto(&edItem)) {
+// respondeu: a pessoa respondeu (ou fechou no ×): esta cena nao pergunta mais. Senao (o tempo passou, o
+// filme voltou), ela pergunta de novo quando for vista outra vez.
+static void edFechar(int respondeu) {
+  if (edCartao && respondeu && !edVisto(&edItem)) {
     int k = edNVistos < 48 ? edNVistos++ : 47;
     snprintf(edVistos[k].ref, sizeof edVistos[k].ref, "%s", edItem.ref_id); edVistos[k].a = edItem.srv_ini;
   }
@@ -6644,22 +6649,53 @@ static void edFechar(void) {
 #ifdef NV_SHOT_HOOKS
 void player_shot_marca(int cartaoIa) { snprintf(cleanChave, sizeof cleanChave, "tt1"); edCartao = cartaoIa; cleanCtrlPos = (long)(posSeg * 1000.0f); }
 int player_shot_cartao_ia(void) { return edCartao; }
+// Cenas da IA desta TV nos tempos dados (ms), como se ela as tivesse achado; aberta = fim da ultima desconhecido
+void player_shot_ia_cenas(const long (*t)[2], int n, int aberta) {
+  snprintf(cleanChave, sizeof cleanChave, "tt1"); iaN = 0;
+  for (int i = 0; i < n && i < IATV_COBRIR_MAX; i++) {
+    CleanItem *c = &iaItens[iaN++]; memset(c, 0, sizeof *c); c->ia = 2; c->criancas = 1;
+    c->ini_ms = c->srv_ini = t[i][0]; c->fim_ms = c->srv_fim = t[i][1]; c->aberto = aberta && i == n - 1; snprintf(c->categoria, sizeof c->categoria, "kissing");
+  }
+  edCartao = 0; edNVistos = 0; edLog[0] = 0; edPend = 0;
+}
+int player_shot_ed_pendente(void) { return edPend; }
 int player_shot_tocando(void) { return tocando; }
 int player_shot_marca_botao(void) { return PLR_MARCA; }
 int player_shot_controles(void) { return visivel; }
 #endif
-static void edZerar(void) { edCartao = edFoco = 0; edNVistos = 0; edLog[0] = 0; }
+static void edZerar(void) { edPend = 0; edCartao = edFoco = 0; edNVistos = 0; edLog[0] = 0; }
 static const char *edRotulo(const char *tipo) {
   return !strcmp(tipo, "kissing") ? "IA: possível beijo" : !strcmp(tipo, "sex") ? "IA: possível sexo" : "IA: possível nudez";
 }
 static const char *const ED_BOTOES[3] = { "\xe2\x9c\x93 Marcar", "\xe2\x9c\x97 N\xc3\xa3o \xc3\xa9 cena", "\xc3\x97" };
-static void edDesenhar(void) {
+// O cartao com os tempos (desenho aprovado pelo dono, 25/12/2026): "IA: possivel beijo", "34:52 – 35:01",
+// "Comeca em 5 s" / "Agora · termina em 4 s" / "Terminou ha 3 s" e uma linha que enche durante a cena.
+static void edDesenhar(long pos) {
   const float h = 64.0f, gap = 14.0f;
-  TxtLinha rot = txt_linha(TXT_G21B, edRotulo(edItem.categoria), 236, 196, 92, 255), t[3]; float w[3], total = (float)rot.w + 28.0f;
+  char a[24], b[24], faixa[64], quando[96]; int seg = 0; float frac = 0.0f;
+  int q = iatv_quando(pos, edItem.ini_ms, edItem.fim_ms, edItem.aberto, &seg, &frac);
+  plrui_tempo(a, sizeof a, (double)edItem.ini_ms / 1000.0); plrui_tempo(b, sizeof b, (double)edItem.fim_ms / 1000.0);
+  snprintf(faixa, sizeof faixa, "%s \xe2\x80\x93 %s", a, edItem.aberto ? "?" : b);
+  if (q == IATV_ANTES) snprintf(quando, sizeof quando, i18n("Começa em %d s"), seg);
+  else if (q == IATV_AGORA) snprintf(quando, sizeof quando, i18n("Agora · termina em %d s"), seg);
+  else if (q == IATV_DEPOIS) snprintf(quando, sizeof quando, i18n("Terminou há %d s"), seg);
+  else snprintf(quando, sizeof quando, "%s", i18n("Agora · fim ainda desconhecido"));
+  TxtLinha rot = txt_linha(TXT_G21B, edRotulo(edItem.categoria), 236, 196, 92, 255), t[3];
+  TxtLinha tf = txt_linha(TXT_G30B, faixa, 255, 255, 255, 255);
+  TxtLinha tq = q == IATV_ANTES ? txt_linha(TXT_G21B, quando, 207, 214, 230, 255) :
+                q == IATV_DEPOIS ? txt_linha(TXT_G21B, quando, 143, 224, 189, 255) : txt_linha(TXT_G21B, quando, 255, 141, 121, 255);
+  float info = fmaxf(300.0f, fmaxf((float)rot.w, fmaxf((float)tf.w, (float)tq.w)));   // fixa: os botoes nao andam com os segundos
+  float w[3], total = info + 28.0f;
   for (int i = 0; i < 3; i++) { t[i] = txt_linha(TXT_G21B, ED_BOTOES[i], 255, 255, 255, 255); w[i] = (float)t[i].w + 56.0f; total += w[i] + gap; }
   float x = NV_VTELA_W - PLR_MARGEM - total, y = (visivel ? transporteBarraY() - 36.0f - h : NV_VTELA_H - 120.0f);
-  txt_desenhar_alpha(rot, x, y + (h - (float)rot.h) * 0.5f, entrada);
-  x += (float)rot.w + 28.0f;
+  { float ti = (float)(rot.h + tf.h + tq.h) + 16.0f, yi = y + h - ti, xd = x + info;   // a direita, junto dos botoes
+    gfx_rect((GfxRect){ x - 60.0f, yi - 50.0f, info + 120.0f, ti + 100.0f }, 0, GFX_SOMBRA, 1.0f, 0, 0, 0.5f, 0, 0, 0, 0.9f * entrada);
+    txt_desenhar_alpha(rot, xd - (float)rot.w, yi, entrada); yi += (float)rot.h;
+    txt_desenhar_alpha(tf, xd - (float)tf.w, yi, entrada); yi += (float)tf.h;
+    txt_desenhar_alpha(tq, xd - (float)tq.w, yi, entrada); yi += (float)tq.h + 10.0f;
+    gfx_cor((GfxRect){ x, yi, info, 6.0f }, 0.5f, 1, 1, 1, 0.25f * entrada);
+    if (frac > 0.0f) gfx_cor((GfxRect){ x, yi, fmaxf(info * frac, 6.0f), 6.0f }, 0.5f, 0.90f, 0.33f, 0.24f, entrada); }
+  x += info + 28.0f;
   for (int i = 0; i < 3; i++) {
     GfxRect r = { x, y, w[i], h };
     int foco = i == edFoco && !visivel, tinta = foco ? plrui_tinta() : 243;
@@ -6669,6 +6705,35 @@ static void edDesenhar(void) {
     x += w[i] + gap;
   }
 }
+static void edEnviar(const CleanItem *it) {
+  const char *cat = NULL, *sev = NULL;
+  if (clean_ia_marca(it->categoria, &cat, &sev) && it->fim_ms > it->ini_ms) {
+    char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
+    const char *com = !strcmp(it->categoria, "kissing") ? "Kissing (AI, checked by an editor on TV)" :
+                      !strcmp(it->categoria, "sex") ? "Sexual scene (AI, checked by an editor on TV)" : "Nudity (AI, checked by an editor on TV)";
+    cleanstream_marcar(it->ini_ms, it->fim_ms, cat, sev, "both", com, nome);
+    iaaula_ensinar(iaaula_rotulo(cat, sev), "right", it->ini_ms, it->fim_ms);
+    printf("[nuvioclean] editor marked AI %s %ld-%ld s on this copy\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
+  }
+}
+// O fim de uma cena desta TV muda enquanto as fotos chegam: o mais novo, pelo comeco dela
+static void edAtualizar(CleanItem *it) {
+  int k = -1;
+  for (int i = 0; it->ia == 2 && i < iaN; i++) {
+    const CleanItem *c = &iaItens[i];
+    if (strcmp(c->categoria, it->categoria)) continue;
+    if (c->srv_ini == it->srv_ini) { k = i; break; }
+    if (c->ini_ms < it->fim_ms && it->ini_ms < c->fim_ms) k = i;   // o comeco mudou: o trecho que a toca
+  }
+  if (k >= 0) { it->fim_ms = it->srv_fim = iaItens[k].fim_ms; it->aberto = iaItens[k].aberto; }
+}
+// A IA vai parar (o filme fechou): a marca que esperava o fim vai com o que se viu ate aqui
+static void edPendenteFim(void) {
+  if (!edPend) return;
+  edPend = 0; edPendItem.aberto = 0;
+  if (edPendPos > edPendItem.ini_ms && edPendPos < edPendItem.fim_ms) edPendItem.fim_ms = edPendPos;
+  edEnviar(&edPendItem);
+}
 static int edTecla(SDL_Keycode k) {
   if (!edCartao || cleanCartao >= 0 || visivel || pausao_visivel()) return 0;
   if (k == SDLK_LEFT) { if (edFoco > 0) edFoco--; return 1; }
@@ -6676,17 +6741,10 @@ static int edTecla(SDL_Keycode k) {
   int ok = k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE;
   const CleanItem *it = &edItem;
   if (ok && edFoco == 0) {
-    const char *cat = NULL, *sev = NULL;
-    if (clean_ia_marca(it->categoria, &cat, &sev) && it->fim_ms > it->ini_ms) {
-      char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
-      const char *com = !strcmp(it->categoria, "kissing") ? "Kissing (AI, checked by an editor on TV)" :
-                        !strcmp(it->categoria, "sex") ? "Sexual scene (AI, checked by an editor on TV)" : "Nudity (AI, checked by an editor on TV)";
-      cleanstream_marcar(it->ini_ms, it->fim_ms, cat, sev, "both", com, nome);
-      iaaula_ensinar(iaaula_rotulo(cat, sev), "right", it->ini_ms, it->fim_ms);
-      printf("[nuvioclean] editor marked AI %s %ld-%ld s on this copy\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
-      player_toast(i18n("Enviando..."), 2000u);
-    }
-    edFechar();
+    // Com o fim desconhecido, a marca espera por ele (senao iria com um fim inventado)
+    if (it->aberto) { edPend = 1; edPendItem = *it; player_toast(i18n("A cena será salva quando terminar"), 3000u); }
+    else { edEnviar(it); player_toast(i18n("Enviando..."), 2000u); }
+    edFechar(1);
     return 1;
   }
   if (ok && edFoco == 1) {
@@ -6695,28 +6753,33 @@ static int edTecla(SDL_Keycode k) {
     iaaula_ensinar("safe", "not_a_scene", it->ini_ms, it->fim_ms);
     printf("[nuvioclean] editor: not a scene, AI %s %ld-%ld s\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
     player_toast(i18n("Obrigado"), 2000u);
-    edFechar();
+    edFechar(1);
     return 1;
   }
-  if (ok || k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) { edFechar(); return 1; }
+  if (ok || k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE || k == SDLK_DELETE) { edFechar(1); return 1; }
   return 0;
 }
 // Uma vez por quadro no modo editor: abre o cartao para uma cena nova, fecha 15 s depois do fim
 static void edQuadro(const CleanItem *alvo, long pos) {
+  if (edCartao) edAtualizar(&edItem);
+  if (edPend) {
+    edAtualizar(&edPendItem); edPendPos = pos;
+    if (!edPendItem.aberto) { edPend = 0; edEnviar(&edPendItem); player_toast(i18n("Enviando..."), 2000u); }
+  }
   if (alvo) {
     char lg[40]; snprintf(lg, sizeof lg, "%d%s%ld", alvo->ia, alvo->ref_id, alvo->srv_ini);
     if (strcmp(lg, edLog)) {
       snprintf(edLog, sizeof edLog, "%s", lg);
       if (!edVisto(alvo) && !(edCartao && edItem.srv_ini == alvo->srv_ini && !strcmp(edItem.ref_id, alvo->ref_id))) {
-        if (edCartao) edFechar();
+        if (edCartao) edFechar(0);
         edItem = *alvo; edCartao = 1; edFoco = 0;
         printf("[nuvioclean] editor card %s %ld-%ld s (%s)\n", alvo->categoria, alvo->ini_ms / 1000, alvo->fim_ms / 1000,
                alvo->ia == 2 ? "AI on this TV" : "shared AI"); fflush(stdout);
       }
-    } else if (edCartao && edItem.srv_ini == alvo->srv_ini) edItem.fim_ms = alvo->fim_ms > edItem.fim_ms ? alvo->fim_ms : edItem.fim_ms;
+    }
   } else edLog[0] = 0;
-  if (edCartao && (pos > edItem.fim_ms + 15000 || pos < edItem.ini_ms - 5000)) edFechar();
-  if (edCartao && cleanCartao < 0) edDesenhar();
+  if (edCartao && (pos > edItem.fim_ms + 15000 || pos < edItem.ini_ms - 5000)) edFechar(0);
+  if (edCartao && cleanCartao < 0) edDesenhar(pos);
 }
 // Uma cena da lista enquanto toca, no modo editor: o nome dela no alto (nada e pulado)
 static void edEtiqueta(const CleanItem *it) {
@@ -6732,36 +6795,56 @@ static void edEtiqueta(const CleanItem *it) {
   txt_desenhar(l, pil.x + 20.0f, pil.y + (pil.h - (float)l.h) * 0.5f);
 }
 
+// Uma cena da IA que alguem disse que nao e cena, nesta reproducao
+static int iaFora(const CleanItem *it) {
+  for (int k = 0; k < cleanNIaFora && it->ia; k++)
+    if (cleanIaFora[k].a == it->srv_ini && !strcmp(cleanIaFora[k].ref, it->ref_id)) return 1;
+  return 0;
+}
+// A cena da IA que vale em pos: a de outra TV ganha da desta; NULL sem nenhuma
+static const CleanItem *iaAlvoEm(long pos, int infantil, const unsigned char *fora, long *fim) {
+  unsigned char foraIa[IATV_COBRIR_MAX]; long d = 0;
+  int cb = cleanN > 0 ? clean_coberta(cleanItens, cleanN, pos, infantil, fora, fim) : -1;
+  if (cb >= 0) return &cleanItens[cb];
+  if (iaN <= 0 || (cleanN > 0 && clean_cena_ativa(cleanItens, cleanN, pos, 1.0, infantil, 0, &d) >= 0)) return NULL;
+  for (int i = 0; i < iaN; i++) foraIa[i] = (unsigned char)iaFora(&iaItens[i]);
+  int k = clean_coberta(iaItens, iaN, pos, infantil, foraIa, fim);
+  return k >= 0 ? &iaItens[k] : NULL;
+}
+// Perfis adultos: as cenas da IA na barra do player (fracoes do filme). Quantas.
+static int iaCenasNaBarra(float (*v)[2], int max) {
+  long t[IATV_COBRIR_MAX * 2][2]; int n = 0;
+  if (!cleanChave[0] || !cleanstream_ligado() || perfil_infantil_ativo() || ehCanal() || !duracaoReal || duracaoSeg <= 0.0f) return 0;
+  for (int i = 0; i < cleanN + iaN && n < IATV_COBRIR_MAX * 2; i++) {
+    const CleanItem *it = i < cleanN ? &cleanItens[i] : &iaItens[i - cleanN];
+    if (!it->ia || iaFora(it)) continue;
+    t[n][0] = it->ini_ms; t[n][1] = it->fim_ms; n++;
+  }
+  n = iatv_juntar(t, n);
+  if (n > max) n = max;
+  for (int i = 0; i < n; i++) { v[i][0] = (float)t[i][0] / (duracaoSeg * 1000.0f); v[i][1] = (float)t[i][1] / (duracaoSeg * 1000.0f); }
+  return n;
+}
+
 // Cobertura C: as cenas da IA de outras TVs (lista) e as da IA desta TV pela tela (ia = 2).
 // O pulo/cartao de uma cena da lista ganha; uma cena de outra TV ganha da desta.
 static void cleanCobertura(long pos, int infantil) {
-  unsigned char fora[CLEAN_ITENS_MAX], foraIa[IATV_COBRIR_MAX];
-  for (int i = 0; i < cleanN; i++) {
-    fora[i] = 0;
-    for (int k = 0; k < cleanNIaFora && cleanItens[i].ia; k++)
-      if (!strcmp(cleanIaFora[k].ref, cleanItens[i].ref_id) && cleanIaFora[k].a == cleanItens[i].srv_ini) fora[i] = 1;
-  }
-  long fim = 0, d = 0;
-  const CleanItem *alvo = NULL;
-  int cb = cleanN > 0 ? clean_coberta(cleanItens, cleanN, pos, infantil, fora, &fim) : -1;
-  if (cb >= 0) alvo = &cleanItens[cb];
-  else if (iaN > 0 && (cleanN <= 0 || clean_cena_ativa(cleanItens, cleanN, pos, 1.0, infantil, 0, &d) < 0)) {
-    for (int i = 0; i < iaN; i++) {
-      foraIa[i] = 0;
-      for (int k = 0; k < cleanNIaFora; k++)
-        if (!cleanIaFora[k].ref[0] && cleanIaFora[k].a == iaItens[i].srv_ini) foraIa[i] = 1;
-    }
-    int k = clean_coberta(iaItens, iaN, pos, infantil, foraIa, &fim);
-    if (k >= 0) alvo = &iaItens[k];
-  }
+  unsigned char fora[CLEAN_ITENS_MAX];
+  for (int i = 0; i < cleanN; i++) fora[i] = (unsigned char)iaFora(&cleanItens[i]);
+  long fim = 0;
+  const CleanItem *alvo = iaAlvoEm(pos, infantil, fora, &fim);
   // Desfoque desligado (modo editor, ou o botao de desfoque): nada coberto; no modo editor o
   // cartao do editor no lugar. Modo editor com o botao ligado cobre como "Ligado".
   if (!infantil && !cleanCobreLigado()) {
     cleanIaLog[0] = 0; cleanCobre = -1; cleanCobreCartao = 0; cleanAbaixar(0);
-    if (cleanEditor(infantil)) edQuadro(alvo, pos); else if (edCartao) edFechar();
+    if (cleanEditor(infantil)) {
+      // 5 s antes da cena (a cobertura comeca 1 s antes dela): "Comeca em 5 s". Um cartao aberto fica
+      if (!alvo && !edCartao) alvo = iaAlvoEm(pos + 4000, infantil, fora, &fim);
+      edQuadro(alvo, pos);
+    } else if (edCartao) edFechar(0);
     return;
   }
-  if (edCartao) edFechar();
+  if (edCartao) edFechar(0);
   if (alvo) {
     cleanCobreItem = *alvo;
     cleanCobreFim = fim; snprintf(cleanCobreTipo, sizeof cleanCobreTipo, "%s", alvo->categoria);
@@ -8259,7 +8342,14 @@ static void desenharOsdCorpo(Uint32 agora, float a, float ac, const CatItem *c) 
       }
       for (i = 0; i < nCaps; i++) if (caps[i] <= 0.0f || caps[i] >= 1.0f) caps[i--] = caps[--nCaps];
     }
-    plrui_barra(bx, yBarra, bw, frac, bufFrac, barraFoco, caps, nCaps, a); }
+    static float cenas[IATV_COBRIR_MAX * 2][2]; int nCenas = iaCenasNaBarra(cenas, IATV_COBRIR_MAX * 2);
+    plrui_barra_cenas(cenas, nCenas);
+    plrui_barra(bx, yBarra, bw, frac, bufFrac, barraFoco, caps, nCaps, a);
+    if (nCenas > 0 && ac > 0.01f) {
+      char tx[80]; snprintf(tx, sizeof tx, i18n("Cenas da IA: %d"), nCenas);
+      TxtLinha l = txt_linha(TXT_MINI, tx, 255, 141, 121, 255);
+      txt_desenhar_alpha(l, bx + (bw - (float)l.w) * 0.5f, yBarra - 16.0f - (float)l.h, ac);
+    } }
 
   // --- O TITULO: o LOGO, e o texto so na falta dele -------------------------
   // (O dono tinha pedido texto em 2026-09; o mockup aprovado em 03/10 volta ao

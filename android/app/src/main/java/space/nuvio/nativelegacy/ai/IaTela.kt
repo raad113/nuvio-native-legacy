@@ -177,7 +177,7 @@ object IaTela {
     }
 
     /**
-     * Para o C, uma vez por segundo: {"e":estado,"p":progresso,"c":[{"a":ini,"b":fim,"k":tipo}...],
+     * Para o C, uma vez por segundo: {"e":estado,"p":progresso,"c":[{"a":ini,"b":fim,"k":tipo,"o":1 com o fim ainda desconhecido}...],
      * "s":[{"a","b","k","m":pico,"f":fotos}...],"r":"linha de registro"} ("r" por ultimo).
      */
     @JvmStatic fun estadoJson(): String {
@@ -186,8 +186,11 @@ object IaTela {
         o.put("p", ModelosIa.progresso)
         synchronized(trava) {
             val c = JSONArray()
+            val nova = frames.maxOfOrNull { it.positionMs } ?: 0L
             val trechos = if (adiante) RegrasCena.coberturaAdiante(frames, cenas, fora) else RegrasCena.cobertura(frames, cenas, fora)
-            if (estado != E_DESLIGADA) for (t in trechos) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id))
+            if (estado != E_DESLIGADA) for (t in trechos) c.put(JSONObject().put("a", t.ini).put("b", t.fim).put("k", t.kind.id).apply {
+                if (t.fim > nova) put("o", 1)   // as fotos ainda nao passaram do fim: ele pode mudar
+            })
             o.put("c", c)
             val s = JSONArray()
             for (x in RegrasCena.partilhaveis(cenas, fora).take(64)) s.put(JSONObject().put("a", x.startMs).put("b", x.endMs).put("k", x.kind.id).put("m", x.peak.toDouble().takeIf { it.isFinite() } ?: 0.0).put("f", x.pictures))

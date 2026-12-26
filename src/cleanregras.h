@@ -19,6 +19,7 @@ typedef struct {
   char ref_id[17];  // impressao digital da copia marcada (16 hex; vazio = nenhuma)
   int ia;           // 1 = cena da IA de outras TVs (aiScenes), 2 = da IA desta TV pela tela; categoria = kissing/nudity/sex
   long srv_ini, srv_fim;   // os tempos do servidor (ficam depois do posicionamento)
+  int aberto;       // IA desta TV: o fim ainda nao e conhecido (as fotos nao passaram dele)
 } CleanItem;
 
 // Editor mode: the category and severity a mark gets for an AI kind (kissing = sex/low,

@@ -22,6 +22,7 @@
 #include <SDL2/SDL.h>
 #include <SDL2/SDL_image.h>
 #include <assert.h>
+#include "idiomacod.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -115,10 +116,11 @@ static int baixar(const char *url, long maxBytes, unsigned prazoMs,
   return 0;
 }
 
+static double simPos = 12.0;
 static void estado(int controles) {
   VideoSimulacao v;
   memset(&v, 0, sizeof v);
-  v.largura = 3840; v.altura = 2160; v.pronto = 1; v.pos = 12.0; v.duracao = 3360.0;
+  v.largura = 3840; v.altura = 2160; v.pronto = 1; v.pos = simPos; v.duracao = 3360.0;
   v.nAudio = 1;
   faixa(&v.audio[0], 1, "Ingl\xc3\xaas  \xc2\xb7  E-AC3 \xc2\xb7 5.1", "en", "", 0);
   v.nLeg = 7; v.legAtual = -1;
@@ -136,13 +138,15 @@ static void estado(int controles) {
   faixa(&v.leg[5], 8, "English  \xc2\xb7  Full", "en", "S_TEXT/ASS", 0);
   faixa(&v.leg[6], 9, "English  \xc2\xb7  Full w/ honorifics", "en", "S_TEXT/ASS", 0);
   video_simular(&v);
-  player_shot_estado(relogio, 12.0f, 3360.0f, 1, 0, 0, 0);
+  player_shot_estado(relogio, (float)simPos, 3360.0f, 1, 0, 0, 0);
   if (!controles) player_shot_esconder();
 }
 
 
 extern void player_shot_marca(int cartaoIa);
-extern int player_shot_tocando(void);
+extern int player_shot_tocando(void), player_shot_ed_pendente(void);
+extern void player_shot_ia_cenas(const long (*t)[2], int n, int aberta);
+extern int ajustes_shot_valor(const char *chave, int v);
 extern int player_shot_marcando(long *ini), player_shot_cartao_ia(void), player_shot_marca_botao(void), player_shot_controles(void);
 static void tecladoEv(int tipo, SDL_Keycode k, int rep) {
   SDL_Event ev; memset(&ev, 0, sizeof ev); ev.type = tipo; ev.key.keysym.sym = k; ev.key.repeat = rep; player_evento(&ev);
@@ -233,6 +237,31 @@ int main(int argc, char **argv) {
     player_shot_estado(relogio, 20.0f, 3360.0f, 1, 0, 0, 0); toque(SDLK_RETURN); assert(player_shot_marcando(NULL) == 2); toque(SDLK_ESCAPE);
   }
   puts("ok  holding OK never stops the film; a short press still pauses");
+  // 7. the AI card's times (25/12/2026): 5 s before, during, end not known, after; the marks on the bar
+  { const long t[3][2] = { { 1040000, 1052000 }, { 2092000, 2101000 }, { 2700000, 2712000 } };
+    static const struct { const char *nome; double pos; int ctl, aberta, n; } Q[6] = {
+      { "tempos-longe", 2080.0, 0, 0, 3 }, { "tempos-antes", 2087.2, 0, 0, 3 }, { "tempos-durante", 2097.0, 0, 0, 3 },
+      { "tempos-aberta", 2097.0, 0, 1, 2 }, { "tempos-depois", 2104.0, 0, 0, 3 }, { "tempos-barra", 2097.0, 1, 0, 3 } };
+    player_shot_video(0);   // no real source here: the scene cards only wait for one with a video
+    assert(ajustes_shot_valor("iaTvLocal", 2));
+    for (int ar = 0; ar < 2; ar++) {
+      { int alvo = ar ? IDIOMA_AR : IDIOMA_EN, v = 0;
+        do ajustes_shot_valor("idioma", ++v); while (v < 40 && ajustes_idioma() != alvo);
+        assert(ajustes_idioma() == alvo); }
+      for (int i = 0; i < 6; i++) {
+        char nome[48]; snprintf(nome, sizeof nome, "%s%s", Q[i].nome, ar ? "-ar" : "");
+        simPos = Q[i].pos; estado(Q[i].ctl); player_shot_ia_cenas(t, Q[i].n, Q[i].aberta);
+        if (i == 4) { player_shot_estado(relogio, 2099.0f, 3360.0f, 1, 0, 0, 0); player_shot_esconder(); quadros(3);   // seen first, then over
+                      player_shot_estado(relogio, 2104.0f, 3360.0f, 1, 0, 0, 0); player_shot_esconder(); }
+        quadros(30); salvar(nome);
+        assert(player_shot_cartao_ia() == (i != 0));
+      }
+    }
+    // Mark it while the end isn't known: it waits
+    simPos = 2097.0; estado(0); player_shot_ia_cenas(t, 2, 1); quadros(3);
+    toque(SDLK_RETURN); assert(player_shot_ed_pendente() && !player_shot_cartao_ia());
+  }
+  puts("ok  AI card: 5 s before, during, open end, after");
   puts("marcar_shot: ok");
   fflush(stdout); _exit(0);
 }
