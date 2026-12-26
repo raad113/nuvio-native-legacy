@@ -402,6 +402,12 @@ static int textoFaixa(const Faixa *f) {
          (!strcmp(f->codec, "S_TEXT/UTF8") || !strcmp(f->codec, "S_TEXT/ASS") ||
           !strcmp(f->codec, "S_TEXT/SSA"));
 }
+// Legenda de IMAGEM (Blu-ray PGS, DVD VobSub): o texto nao se le, mas o indice tem os tempos, e o AutoSync
+// so usa tempo. Entra quando o arquivo nao tem faixa de texto (dono, 25/12/2026: "a lot of time it is not
+// syncing"). A compressao do Matroska nao atrapalha: so se olha o tamanho do bloco.
+static int imagemFaixa(const Faixa *f) {
+  return f->tipo == 0x11 && (!strcmp(f->codec, "S_HDMV/PGS") || !strcmp(f->codec, "S_VOBSUB"));
+}
 // Letreiros/forced traduzem placas, nao o dialogo: nao servem de referencia.
 static int letreiro(const Faixa *f) {
   static const char *const p[] = { "forced", "sign", "song", "letreiro", "forzad", "forcé" };
@@ -744,6 +750,82 @@ static LegendaDocumento *coletarMp4(Job *j, LegRefStatus *st, const unsigned cha
   return doc;
 }
 
+// Tamanho do bloco da faixa que comeca em cl + (5..12) + rel, lendo so o cabecalho. 0 = nao achou.
+#define LR_IMG_CAB   48L
+#define LR_IMG_LIMPA 120L     // conjunto PGS que so apaga a tela (PCS+WDS+END, ~30-60 bytes)
+#define LR_IMG_VAO   8.0      // mais que isto entre dois pontos: tela vazia (nao uma fala parada)
+static long tamanhoBloco(const unsigned char *p, long n, int faixa) {
+  unsigned long id, id2; long long s, s2; int a, b, c, k; unsigned long tr;
+  a = lerId(p, n, &id);
+  if (!a || (id != 0xA0 && id != 0xA3)) return 0;
+  b = lerTam(p + a, n - a, &s);
+  if (!b || s < 5 || s > 8LL * 1024 * 1024) return 0;
+  p += a + b; n -= a + b; s2 = s;
+  if (id == 0xA0) {
+    a = lerId(p, n, &id2);
+    if (!a || id2 != 0xA1) return 0;
+    b = lerTam(p + a, n - a, &s2);
+    if (!b || s2 < 5 || a + b + s2 > s) return 0;
+    p += a + b; n -= a + b;
+  }
+  if (n < 4) return 0;
+  c = largura(p[0]);
+  if (c < 1 || c > 4 || c + 3 > n) return 0;
+  tr = p[0] & (0xFFu >> c);
+  for (k = 1; k < c; k++) tr = (tr << 8) | p[k];
+  return (int)tr == faixa ? (long)s2 : 0;
+}
+static int cmpPontoTempo(const void *a, const void *b) {
+  const LegRefPonto *x = a, *y = b; return x->inicio < y->inicio ? -1 : x->inicio > y->inicio;
+}
+// 1 o bloco deste ponto mostra uma imagem, 0 so apaga, -1 nao veio (j->erro)
+static int blocoMostra(Job *j, long long segData, int faixa, const LegRefPonto *p) {
+  long m = 0, tam = 0; int h;
+  unsigned char *buf = ler(j, segData + p->pos + 5 + p->rel, LR_IMG_CAB, &m);
+  if (!buf) return -1;
+  for (h = 0; h <= 7 && !tam; h++) if (m - h > 0) tam = tamanhoBloco(buf + h, m - h, faixa);
+  free(buf);
+  if (!tam) { j->erro = LEGREF_INCOMPLETO; return -1; }
+  return tam > LR_IMG_LIMPA;
+}
+// PGS: cada ponto MOSTRA uma imagem ou APAGA a tela, sem duracao. Entre dois vaos longos a sequencia comeca
+// mostrando e termina apagando: se alterna certinho com duracoes de fala, nao custa Range nenhum; senao le o
+// cabecalho (48 bytes) dos blocos daquele trecho e decide pelo tamanho. Devolve falas em *saida, ou -1.
+static int temposImagem(Job *j, long long segData, int faixa, LegRefPonto *v, int n, Tempo **saida) {
+  signed char *mostra = malloc((size_t)n); Tempo *t; int a, i, k = 0;
+  if (!mostra) { j->erro = LEGREF_MEMORIA; return -1; }
+  qsort(v, (size_t)n, sizeof *v, cmpPontoTempo);
+  for (a = 0; a < n;) {
+    int b = a, bom;
+    while (b + 1 < n && v[b + 1].inicio - v[b].inicio <= LR_IMG_VAO) b++;
+    bom = (b - a) % 2 == 1;
+    for (i = a; i <= b && bom; i += 2) if (v[i + 1].inicio - v[i].inicio < 0.6) bom = 0;
+    for (i = a; i <= b; i++) mostra[i] = (signed char)!((i - a) & 1);
+    // Duas trocas diretas (sem apagar) no mesmo trecho se anulam na conta: amostra 1 ponto em cada 5
+    for (i = a + 2; i < b - 1 && bom; i += 5) {
+      int q = blocoMostra(j, segData, faixa, &v[i]);
+      if (q < 0) { free(mostra); return -1; }
+      if (q != mostra[i]) bom = 0;
+    }
+    for (i = a; i <= b && !bom; i++) {
+      int q = blocoMostra(j, segData, faixa, &v[i]);
+      if (q < 0) { free(mostra); return -1; }
+      mostra[i] = (signed char)q;
+    }
+    progresso(j, b, n);
+    a = b + 1;
+  }
+  t = malloc((size_t)n * sizeof *t);
+  if (!t) { free(mostra); j->erro = LEGREF_MEMORIA; return -1; }
+  for (i = 0; i < n; i++) if (mostra[i]) {
+    double fim = i + 1 < n ? v[i + 1].inicio : v[i].inicio + 3.0;
+    if (fim - v[i].inicio > LR_IMG_VAO) fim = v[i].inicio + LR_IMG_VAO;
+    if (fim > v[i].inicio) { t[k].inicio = v[i].inicio; t[k++].fim = fim; }
+  }
+  free(mostra); *saida = t;
+  return k;
+}
+
 static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
   long tam = 0, nTr = 0, oTr = 0, nCu = 0, oCu = 0;
   unsigned char *cab = NULL, *tracks = NULL, *cues = NULL, *bufTr;
@@ -751,7 +833,7 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
   double escala = 1e-6;   // TimestampScale padrao (1 ms) em segundos
   Faixa fx[LR_FAIXAS]; int nF = 0, escolhida = -1, i, semRel = 0, nP, cand[LR_FAIXAS], nCand = 0;
   LegRefPonto *pts = NULL; Evento *ev = NULL; int nEv = 0;
-  LegendaDocumento *doc = NULL; int ass;
+  LegendaDocumento *doc = NULL; int ass, imagem;
   // 1. Cabeca do arquivo. O primeiro pedido segue redirects (debrid) e guarda
   // o endereco final: Range e cabecalho do dono e nao atravessa origem num
   // redirect, entao os seguintes vao direto ao destino.
@@ -825,6 +907,14 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
       for (e = 0; e < j->p.nExcl; e++) if (j->p.excl[e] == fx[i].numero) ok[i] = 0;
     }
     nCand = ordenar(ids, nms, ok, nF, j->p.idioma, cand);
+    if (!nCand) {   // nenhuma de texto: as de imagem
+      for (i = 0; i < nF; i++) {
+        int e;
+        ok[i] = imagemFaixa(&fx[i]) && !letreiro(&fx[i]) && !comentario(fx[i].nome);
+        for (e = 0; e < j->p.nExcl; e++) if (j->p.excl[e] == fx[i].numero) ok[i] = 0;
+      }
+      nCand = ordenar(ids, nms, ok, nF, j->p.idioma, cand);
+    }
   }
   if (!nCand) { j->erro = LEGREF_SEM_FAIXA; goto fim; }
   escolhida = cand[0];
@@ -857,7 +947,8 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
     }
     for (x = 0; x < nv; x++) free(tv[x]);
   }
-  ass = strcmp(fx[escolhida].codec, "S_TEXT/UTF8") != 0;
+  imagem = imagemFaixa(&fx[escolhida]);
+  ass = !imagem && strcmp(fx[escolhida].codec, "S_TEXT/UTF8") != 0;
   nP = legref_cues(cues + oCu, nCu, fx[escolhida].numero, escala, &pts, &semRel);
   if (nP < 0) { j->erro = LEGREF_ORCAMENTO; goto fim; }
   // Um CuePoint sem posicao relativa e um bloco que nao sabemos buscar: a
@@ -882,6 +973,18 @@ static LegendaDocumento *coletar(Job *j, LegRefStatus *st) {
       if (!doc) j->erro = LEGREF_MEMORIA;
       goto fim;
     }
+  }
+  if (imagem) {
+    Tempo *tv = NULL; char ident[32]; int k;
+    progresso(j, 0, nP);
+    k = temposImagem(j, segData, fx[escolhida].numero, pts, nP, &tv);
+    if (k < 0) goto fim;
+    snprintf(ident, sizeof ident, "mkv-track:%d", fx[escolhida].numero);
+    progresso(j, nP, nP);
+    doc = montarTempos(tv, k, fx[escolhida].idioma, ident, fx[escolhida].forced, j->p.sessao);
+    free(tv);
+    if (!doc) j->erro = LEGREF_SEM_FAIXA;
+    goto fim;
   }
   qsort(pts, (size_t)nP, sizeof *pts, cmpPonto);
   ev = calloc((size_t)nP, sizeof *ev);

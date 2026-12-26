@@ -45,6 +45,23 @@ static int linhaNc(const char *l) {
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }
+// A sincronia da legenda tem a parte dela (dono, 25/12/2026: "a lot of time it is not syncing the
+// subtitles"): as linhas da IA empurravam para fora justo as que dizem por que nao sincronizou.
+#define CLEANRELATO_LEG 2600
+static void juntaChave(char *buf, size_t *k, size_t cap, const char *l, size_t n, int rolar);
+static int linhaLeg(const char *l) {
+  static const char *const P[] = { "[legsync]", "[autosync]", "[legref]", "[audsync]", "[nuvioclean] no built-in", "[nuvioclean] built-in", "[nuvioclean] this copy's timing", "[legenda] escolha", "[legenda] automatica", "[legenda] faixa", NULL };
+  for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
+  return 0;
+}
+static void linhasLeg(const char *t, char *dst, size_t cap) {
+  size_t k = 0; dst[0] = 0;
+  for (const char *l = t; *l; ) {
+    const char *f = strchr(l, '\n'); size_t n = f ? (size_t)(f - l + 1) : strlen(l);
+    if (linhaLeg(l)) juntaChave(dst, &k, cap, l, n, 1);
+    l += n;
+  }
+}
 static int chave(const char *l) {
   static const char *const P[] = { "[desc]", "[addons]", "[home]", "[fileiras]", "[col]", "[colecao]",
                                    "[colecoes]", "[colcapa]", "[congelou]", "[android]", "[avisos]", "[seguro]", "[tv]", "[poster]", "[descoberta]", "[nuvioclean]", "[ia]", "[pessoa]", "[queda]", "[legsync]", "[legenda]", "[autosync]", "[legref]", "[sync] aplicado", "[sync] estrutura", "[arabe]", "[perf] profile lock", "[fonte]", "[fontecache]", "[voltafonte]", "[fonteregra]", "[player]", NULL };
@@ -98,7 +115,7 @@ static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch, cha
 // "mudar de fileira tem lag"). As linhas [quadro]/[t] sao medicoes e ficam fora do texto; aqui vao
 // os LENTO_N piores quadros (com a linha [quadro-des]/[quadro-clr] de cada um), na ordem em que
 // aconteceram, e os primeiros passos [t] da sessao.
-#define CLEANRELATO_LENTO 9000
+#define CLEANRELATO_LENTO 6500
 #define LENTO_N 16
 #define GPU_N 8
 static void lentos(const char *t, char *dst, size_t cap) {
@@ -154,7 +171,7 @@ static void lentos(const char *t, char *dst, size_t cap) {
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto) {
   const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync") || !strcmp(kind, "log")) ? kind : "error";
-  char cab[4300 + CLEANRELATO_CHAVE + CLEANRELATO_NC + CLEANRELATO_LENTO + 128], nota[96] = "";
+  char cab[4300 + CLEANRELATO_CHAVE + CLEANRELATO_NC + CLEANRELATO_LENTO + CLEANRELATO_LEG + 160], nota[96] = "";
   char *chaves = malloc(CLEANRELATO_CHAVE);
   char nc[CLEANRELATO_NC];
   if (!chaves) return NULL;
@@ -175,6 +192,8 @@ char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataf
     size_t u = strlen(cab);
     snprintf(cab + u, sizeof cab - u, "Key lines (add-ons, rows, collections):\n%s---\n", chaves);
     if (nc[0]) { u = strlen(cab); snprintf(cab + u, sizeof cab - u, "Nuvio Clean lines (AI, cast page, skips):\n%s---\n", nc); }
+    char leg[CLEANRELATO_LEG]; linhasLeg(texto, leg, sizeof leg);
+    if (leg[0]) { u = strlen(cab); snprintf(cab + u, sizeof cab - u, "Subtitle sync lines:\n%s---\n", leg); }
   }
   size_t n = strlen(texto), cabe = CLEANRELATO_MAX_TEXTO - strlen(cab) - 64;
   const char *ini = texto;

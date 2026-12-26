@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SINT_MAX 400
+#define SINT_MAX 600
 typedef struct { double ini, fim; } SintCue;
 static SintCue sintCues[SINT_MAX];
 static int sintN;

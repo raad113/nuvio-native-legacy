@@ -55,6 +55,8 @@ static struct {
   // F06: referencia de AUDIO (audsync.c). audUltimo = a ultima analise pedida
   // foi por audio (desfazer/aceite/recusa falam dela; "Outra referencia" nao).
   int audLigado, audUltimo;
+  int audTent;                    // janelas de audio ouvidas para esta legenda
+  double posAnt;
   uint64_t audPedido;
   AudSyncMotivo audFalha;
   LegendaDocumento *audRef, *audRec;
@@ -79,6 +81,7 @@ static struct {
   int segPedido;
 } L = { .querModo = -1 };
 #define LS_AUTO_TETO_MS 45000u
+#define LS_AUD_TENT 4             // janelas de audio (5 min cada) antes de desistir
 static LegSyncTrocador trocador;
 static int autoLigado = 1;
 static unsigned manualSeq;   // legsync_manual_seq: lido sem trava pela pilula
@@ -147,6 +150,7 @@ static void novaSessao(const char *url, int manterPrimaria) {
   zerarAnalise();
   pararAudio();
   // R4: outra midia recomeca o plano; a mesma escolha de legenda tenta de novo.
+  L.audTent = 0;
   L.autoEtapa = 0; L.autoRefTent = 0; L.autoPend = 0; L.autoTroca = L.autoVolta = 0;
   L.autoFase = autoLigado && manterPrimaria && L.primTipo == 1 ? 1 : 0;
   if (!manterPrimaria) { L.autoTrocou = 0; L.autoNome[0] = 0; L.nAutoTent = 0; L.autoTrocasEp = 0; L.autoOrigN = 0; }
@@ -255,6 +259,7 @@ void legsync_primaria_externa(const char *url, const char *idioma, const char *o
     L.nExcl = 0; zerarAnalise(); pararAudio();
     // R4: a pessoa (ou a automatica de idioma) escolheu: plano novo. Vinda do
     // trocador, o plano continua e so anota a legenda tentada.
+    L.audTent = 0;
     L.autoEtapa = 0; L.autoRefTent = 0; L.autoPend = 0; L.manualFase = L.manualLog = 0;
     L.autoFalha = AUTOSYNC_OK;
     if (L.autoTroca && L.autoVolta) { L.autoFase = 3; L.autoEtapa = 9; L.autoTrocou = 0; L.autoNome[0] = 0; }
@@ -439,10 +444,6 @@ static int iniciarAudio(void) {
   return ok;
 }
 
-static int audioPossivel(void) {
-  return L.audLigado && motivoAudio() == LEGSYNC_M_NENHUM && primariaAtual();
-}
-
 // R4: a legenda atual nao sincroniza. Pede outra do mesmo idioma ao trocador
 // (executado fora do lock, no fim de legsync_passo); acabadas as trocas, volta
 // a escolha original. Com M.
@@ -456,12 +457,36 @@ static void autoEncerrar(const char *motivo) {
   printf("[legsync] automatico: encerra sem trocar (%s)\n", motivo); fflush(stdout);
 }
 
+// Nuvio Clean Legacy (dono, 25/12/2026: "a lot of time it is not syncing the subtitles"): a referencia pelo
+// AUDIO no plano automatico. Antes: (1) a faixa embutida falhava em 1 s, com o formato do audio ainda
+// desconhecido, e o plano acabava ali; (2) uma janela so, e 5 minutos de musica encerravam o filme inteiro;
+// (3) a embutida recusando, o audio nem era tentado. Etapa 3 = esperando o audio comecar. 1 = assumiu.
+static int autoAudio(const char *porque) {
+  LegSyncMotivo m = motivoAudio();
+  if (!L.audLigado || L.audTent >= LS_AUD_TENT || !primariaAtual()) return 0;
+  if (m == LEGSYNC_M_AUD_SEM_AUDIO) {
+    if (L.autoEtapa != 3) { printf("[legsync] automatico: esperando o audio (%s)\n", porque); fflush(stdout); }
+    L.autoEtapa = 3; return 1;
+  }
+  if (m != LEGSYNC_M_NENHUM) {
+    printf("[legsync] automatico: sem referencia pelo audio (%s; %s)\n",
+           m == LEGSYNC_M_AUD_PASSTHROUGH ? "passthrough: the sound goes to the TV/receiver undecoded" : "platform", porque);
+    fflush(stdout);
+    return 0;
+  }
+  L.audTent++; L.autoEtapa = 2;
+  printf("[legsync] automatico: ouvindo o audio, janela %d de %d (%s)\n", L.audTent, LS_AUD_TENT, porque); fflush(stdout);
+  iniciarAudio();
+  return 1;
+}
+
 static void autoFalhou(int semReferencia) {
   if (semReferencia) { autoEncerrar("sem referencia para julgar outra"); return; }
   if (L.autoTrocasEp == 0 && L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
     L.autoPend = 1;
     printf("[legsync] automatico: referencia recusou; troca uma vez\n"); fflush(stdout);
-  } else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
+  } else if (!L.audTent && autoAudio("a faixa do video recusou")) return;
+  else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
 }
 
 // R4: o motor do plano. Um passo por quadro, com M. Nunca bloqueia.
@@ -484,10 +509,9 @@ static void autoPasso(void) {
       if (L.refDoc) { if (!solicitar(AUTOSYNC_QUICK)) autoEncerrar("pedido nao aceito"); }
       else {
         L.querModo = AUTOSYNC_QUICK; iniciarColeta();
-        if (!L.refPedido) { L.querModo = -1; if (audioPossivel()) { L.autoEtapa = 2; iniciarAudio(); } else autoFalhou(1); }
+        if (!L.refPedido) { L.querModo = -1; if (!autoAudio("sem faixa no video")) autoFalhou(1); }
       }
-    } else if (audioPossivel()) { L.autoEtapa = 2; iniciarAudio(); }
-    else autoEncerrar("sem referencia nesta plataforma");
+    } else if (!autoAudio("sem leitura do video")) autoEncerrar("sem referencia nesta plataforma");
     return;
   }
   e = autosync_estado(L.sync, 0);
@@ -506,15 +530,22 @@ static void autoPasso(void) {
         return;
       }
       // Arquivo sem faixa de texto, sem Range ou fora do ar: sem referencia. Resta o audio.
-      if (audioPossivel()) { L.autoEtapa = 2; iniciarAudio(); }
-      else autoFalhou(1);
+      if (!autoAudio(legref_motivo(L.refMotivo))) autoFalhou(1);
     }
+  } else if (L.autoEtapa == 3) {
+    if (motivoAudio() != LEGSYNC_M_AUD_SEM_AUDIO && !autoAudio("audio pronto")) autoEncerrar("sem referencia pelo audio");
   } else if (L.autoEtapa == 2) {
-    if (L.audPedido) return;
+    if (L.audPedido || L.reenviar) return;
+    if (!L.audUltimo && !L.solicitou) {   // a pessoa trocou a faixa de audio no meio: ouve de novo
+      if (!autoAudio("outra faixa de audio")) autoEncerrar("sem referencia pelo audio");
+      return;
+    }
     if (L.solicitou && e.estado == AUTOSYNC_ACCEPTED) { L.autoFase = 2; L.autoEtapa = 9; L.autoFalha = AUTOSYNC_OK; return; }
     if ((L.solicitou && e.estado == AUTOSYNC_REJECTED) || L.audFalha != AUDSYNC_M_OK) {
       if (L.solicitou && e.estado == AUTOSYNC_REJECTED) L.autoFalha = e.motivo;
       else if (L.audFalha != AUDSYNC_M_OK) L.autoFalha = AUTOSYNC_LOW_CONFIDENCE;
+      // Musica, pouca fala ou janela ambigua: os 5 minutos seguintes podem servir.
+      if (autoAudio(L.audFalha != AUDSYNC_M_OK ? audsync_motivo(L.audFalha) : autosync_motivo(e.motivo))) return;
       L.autoFase = 3; L.autoEtapa = 9;
     }
   }
@@ -620,7 +651,6 @@ static void segundaPasso(int sensivel) {
 }
 
 void legsync_passo(const char *url, double pos, double folga, int sensivel, unsigned agora) {
-  (void)pos;
   pthread_mutex_lock(&M);
   if (!L.criado) { pthread_mutex_unlock(&M); return; }
   // Troca de fonte no meio da sessao: outra midia, outra geracao. A escolha
@@ -680,6 +710,8 @@ void legsync_passo(const char *url, double pos, double folga, int sensivel, unsi
     // Leitura PAUSADA de proposito (seek/buffer curto, rede lenta: C9 12/10 com
     // 2-12 s de buffer) nao e etapa parada: o teto so corre lendo de fato.
     int pausada = L.refPedido && (sensivel || (folga >= 0.0 && folga < LS_FOLGA_MIN));
+    // Ouvindo (ou esperando) o audio com o filme em pausa: nada anda porque a pessoa pausou.
+    if ((L.autoEtapa == 2 || L.autoEtapa == 3) && (sensivel || pos == L.posAnt)) pausada = 1;
     if (!L.autoDesde || marca != L.autoMarca || pausada) { L.autoDesde = agora | 1u; L.autoMarca = marca; }
     else if (agora - L.autoDesde > LS_AUTO_TETO_MS) {
       printf("[legsync] automatico: %u s sem progresso (etapa %d, fase %d, ref=%d, pedido=%d); a legenda fica como esta\n",
@@ -692,6 +724,7 @@ void legsync_passo(const char *url, double pos, double folga, int sensivel, unsi
       autosync_cancelar(L.sync, 0);
     }
   } else L.autoDesde = 0;
+  L.posAnt = pos;
   // Competicao: seek/buffer pausa a leitura; buffer de video curto tambem.
   autoPasso();
   if (autoLigado) segundaPasso(sensivel);

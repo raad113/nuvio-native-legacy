@@ -287,11 +287,57 @@ static void testeAnel(void) {
   legenda_documento_liberar(d);
 }
 
+// O PLANO AUTOMATICO pelo audio (dono, 25/12/2026: "a lot of time it is not syncing the subtitles").
+static void passoEm(double pos, int ms) { agora += (unsigned)ms; legsync_passo(URL, pos, 60.0, 0, agora); }
+static void ouvirAte(double de, double ate, double offset, int tipo) {
+  int16_t b[960]; double t; int k = 0;
+  for (t = de; t < ate; t += 0.06, k++) {
+    sint_pcm(b, 960, t, offset, tipo);
+    while (audsync_teste_livre() < 960) usleep(100);
+    audsync_pcm(b, 960, (int64_t)llround(t * 1e6));
+    if (k % 16 == 0) passoEm(t, 960);
+  }
+}
+static void testeAutomatico(void) {
+  LegSyncVisao v; int i;
+  sint_timeline(0, 1400, 77); free(corpoSrt); corpoSrt = sint_srt();
+  CASO("auto: the audio format is not known yet: waits instead of giving up");
+  legsync_teste_auto(1); legsync_iniciar(URL); legsync_audio_habilitar(1);
+  audsync_formato(AUDSYNC_FMT_NENHUM);
+  legsync_primaria_externa("ext://auto.srt", "en", "OpenSubtitles");
+  for (i = 0; i < 200; i++) { passoEm(i * 0.05, 50); usleep(1000); }
+  v = legsync_visao(0); assert(v.autoFase == 1);
+  audsync_formato(AUDSYNC_FMT_PCM);
+  passoEm(20, 50); passoEm(20.1, 50);
+  assert(audsync_status().fase == AUDSYNC_OUVINDO);
+  CASO("auto: two minutes in pause while listening don't end the plan");
+  ouvirAte(30, 60, 2.5, SINT_MUSICA | SINT_RUIDO);
+  for (i = 0; i < 120; i++) passoEm(60.0, 1000);
+  v = legsync_visao(0); assert(v.autoFase == 1);
+  CASO("auto: a window of music only: the next one syncs");
+  ouvirAte(60, 332, 2.5, SINT_MUSICA | SINT_RUIDO);
+  for (i = 0; i < 3000 && audsync_status().fase != AUDSYNC_OUVINDO; i++) { passoEm(332 + i * 0.001, 1); usleep(1000); }
+  assert(audsync_status().fase == AUDSYNC_OUVINDO);
+  v = legsync_visao(0); assert(v.autoFase == 1);
+  ouvirAte(340, 642, 2.5, SINT_FALA | SINT_RUIDO);
+  for (i = 0; i < 5000 && legsync_visao(0).autoFase == 1; i++) { passoEm(642 + i * 0.001, 1); usleep(1000); }
+  v = legsync_visao(0);
+  fprintf(stderr, "   auto fase %d offset %d\n", v.autoFase, v.offsetAutoMs);
+  assert(v.autoFase == 2 && v.fase == LEGSYNC_ACEITA && abs(v.offsetAutoMs - 2500) <= 100);
+  CASO("auto: passthrough: ends with the reason, no listening");
+  audsync_formato(AUDSYNC_FMT_BITSTREAM);
+  legsync_primaria_externa("ext://auto2.srt", "en", "OpenSubtitles");
+  for (i = 0; i < 400 && legsync_visao(0).autoFase != 3; i++) { passoEm(700 + i * 0.05, 50); usleep(1000); }
+  assert(legsync_visao(0).autoFase == 3 && atomic_load(&tapLigado) == 0);
+  legsync_teste_auto(0); audsync_formato(AUDSYNC_FMT_PCM);
+}
+
 int main(void) {
   testeVad();
   testeAlinhamento();
   testeSessao();
   testeAnel();
+  testeAutomatico();
   legsync_destruir();
   fprintf(stderr, "audsync: %d casos ok\n", casos);
   free(corpoSrt);
