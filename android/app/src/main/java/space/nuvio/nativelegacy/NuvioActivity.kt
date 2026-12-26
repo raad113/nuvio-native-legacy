@@ -716,11 +716,7 @@ class NuvioActivity : SDLActivity() {
             trailerYt = TrailerYoutube(this, mLayout, lista,
                 { estado, ms -> if (estado < 3) trailerVisivel = estado != 0; if (!mBrokenLibraries) nativeTrailerYt(estado, ms) },
                 { trailerYt = null; devolverFoco() },
-                { id ->
-                    nativeTrailerYt(4, 0)
-                    if (avisoYt.isNotEmpty()) android.widget.Toast.makeText(this, avisoYt, android.widget.Toast.LENGTH_LONG).show()
-                    abrirYoutube(id, "")
-                },
+                { id -> trailerNoYoutube(id) },
                 { t -> if (!mBrokenLibraries) nativeTrailerYtTexto(t) })
             true
         } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
@@ -729,12 +725,17 @@ class NuvioActivity : SDLActivity() {
             false
         }
     }
+    private fun trailerNoYoutube(id: String) {
+        nativeTrailerYt(4, 0)
+        if (avisoYt.isNotEmpty()) android.widget.Toast.makeText(this, avisoYt, android.widget.Toast.LENGTH_LONG).show()
+        abrirYoutube(id, "")
+    }
     // O controle parou num trailer: o player ja se prepara, escondido. `ids` vazio desfaz o que nao foi usado.
     fun prepararYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
         val lista = idsYoutube(ids)
         runOnUiThread {
             if (lista.isEmpty()) { if (!trailerVisivel) trailerYt?.fechar() }
-            else if (!isFinishing && trailerNaFrente && !poucaMemoria) criarTrailerYt(lista)
+            else if (!isFinishing && trailerNaFrente && !poucaMemoria && !TrailersYt.bloqueado(this)) criarTrailerYt(lista)
         }
         return true
     }
@@ -748,6 +749,7 @@ class NuvioActivity : SDLActivity() {
         runOnUiThread {
             if (isFinishing || !trailerNaFrente || trailerVisivel) return@runOnUiThread
             avisoYt = aviso
+            if (TrailersYt.bloqueado(this)) { trailerYt?.fechar(); trailerNoYoutube(lista[0]); return@runOnUiThread }
             if (criarTrailerYt(lista)) trailerYt?.mostrar(lista, quando) else abrirYoutube(lista[0], "")
         }
         return true
