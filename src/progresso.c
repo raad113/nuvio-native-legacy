@@ -588,6 +588,22 @@ int prog_oculto_soltar(const char *imdb, long long instanteMs) {
   return r;
 }
 
+// NUVIO CLEAN LEGACY: a profile was deleted, or its number is about to belong to a new one.
+void prog_esquecer_perfil(int perfil) {
+  int i, k = 0, h = 0;
+  TRANCAR();
+  carregar();
+  for (i = 0; i < nRegs; i++) if (regs[i].perfil != perfil) regs[k++] = regs[i];
+  if (k != nRegs) { nRegs = k; gravar(); }
+  ocultosCarregar();
+  for (i = k = 0; i < nOcultos; i++) { if (ocultos[i].perfil != perfil) ocultos[k++] = ocultos[i]; else h = 1; }
+  nOcultos = k;
+  if (h) ocultosGravar();
+  for (i = k = 0; i < nRemovidos; i++) if (removidos[i].perfil != perfil) removidos[k++] = removidos[i];
+  nRemovidos = k;
+  DESTRANCAR();
+}
+
 void prog_esquecer_tudo(void) {
   TRANCAR();
   dados_apagar(ARQ);

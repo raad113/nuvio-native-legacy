@@ -7,6 +7,18 @@
 void cleanpin_caixas_desenhar(int n, float cx, float y, float t, float a) { (void)n; (void)cx; (void)y; (void)t; (void)a; }
 void cleanpin_dial_desenhar(const CpDial *d, float cx, float cy, float a, void (*alvo)(int, int), int b) { (void)d; (void)cx; (void)cy; (void)a; (void)alvo; (void)b; }
 
+void cleanpin_guia_desenhar(const CpDial *d, float x, float cy, float a) { (void)d; (void)x; (void)cy; (void)a; }
+// Nuvio Clean Legacy: the managing part isn't in this test
+int perfilgerir_pode_criar(void) { return 0; }
+int perfilgerir_aberto(void) { return 0; }
+void perfilgerir_iniciar(void) {}
+void perfilgerir_novo(void) {}
+void perfilgerir_menu(int indice) { (void)indice; }
+int ponteiro_ok_longo(void) { return 0; }
+void perfilgerir_pin_resposta(int ok, const char *pin) { (void)ok; (void)pin; }
+// A touch puts the focus on the profile and sends OK (ponteiro.h), which acts when it's let go
+static void perfilAtivar(int slot, int indice);
+
 static ContaPerfil ps[2] = {{.indice = 1}, {.indice = 2, .temPin = 1}};
 static int selecionado = 1, total = 2;
 const ContaPerfil *perfis_item(int i) { return i >= 0 && i < total ? &ps[i] : NULL; }
@@ -18,6 +30,14 @@ int perfis_verificar_pin(int i, const char *p) {
   (void)i; snprintf(pinVisto, sizeof pinVisto, "%s", p); atomic_fetch_add(&verificacoes, 1); return 0;
 }
 SyncEstado sync_estado(void) { return SYNC_FALHOU; }
+static void perfilAtivar(int slot, int indice) {
+  SDL_Event e; memset(&e, 0, sizeof e);
+  if (pinDe >= 0) return;   // the wheel covers the profiles
+  perfilFocar(slot, indice);
+  if (foco != slot || perfis_item(slot)->indice != indice) return;
+  e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; perfilsel_evento(&e);
+  e.type = SDL_KEYUP; perfilsel_evento(&e);
+}
 int main(void) {
   foco = 0; pinDe = -1; preparando = verificando = concluido = 0;
   perfilFocar(1, 2); assert(foco == 1);

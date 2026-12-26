@@ -14,4 +14,7 @@ void cleanpin_caixas_desenhar(int n, float cx, float y, float tremor, float alfa
 void cleanpin_dial_desenhar(const CpDial *d, float cx, float cy, float alfa,
                             void (*alvo)(int tecla, int b), int b);
 
+// NUVIO CLEAN LEGACY: how the wheel works (the owner, December 2026: "if a user tries to make it then show him how
+// to use the wheel"). Each key with the number it enters on the row being shown. `x` = left edge, `cy` = the wheel's.
+void cleanpin_guia_desenhar(const CpDial *d, float x, float cy, float alfa);
 #endif

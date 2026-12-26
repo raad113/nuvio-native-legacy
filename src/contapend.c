@@ -1126,6 +1126,17 @@ int contapend_pendentes(void) {
   return k;
 }
 
+// NUVIO CLEAN LEGACY: nothing of a deleted profile may still go up to the account.
+void contapend_esquecer_perfil(int perfil) {
+  int i, mudou = 0;
+  pthread_mutex_lock(&trava);
+  if (garantir()) {
+    for (i = nEnt - 1; i >= 0; i--) if (ents[i].perfil == perfil) { tirar(i); mudou = 1; }
+    if (mudou) gravar();
+  }
+  pthread_mutex_unlock(&trava);
+}
+
 void contapend_esquecer(void) {
   pthread_mutex_lock(&trava);
   nEnt = 0;

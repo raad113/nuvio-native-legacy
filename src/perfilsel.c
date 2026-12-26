@@ -20,6 +20,8 @@
 #include "psparede.h"
 #include "psestilos.h"
 #include "cleanpin.h"   // Nuvio Clean Legacy: a roda do PIN
+#include "perfilgerir.h"   // Nuvio Clean Legacy: add, edit, delete and kids' profiles
+#include "perfilinfantil.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -167,6 +169,16 @@ static int concluido, sair, repetir;
 // a tela fica de pe com o indicador girando no cartao escolhido enquanto app.c
 // monta a home nova por tras. Ver perfilsel_preparar.
 static int preparando;
+// NUVIO CLEAN LEGACY: the "+" circle after the profiles, the hold on OK, and the wheel used for something other
+// than opening a profile (perfilgerir.h).
+#define PS_SEGURAR_MS 500u
+static int manter;               // opened from the menu: it doesn't close by itself with a single profile
+static int okBaixo, okFoco;      // OK is down: opens when let go, the menu when held
+static Uint32 okDesde;
+static int pinModo;              // 0 = open the profile, else PERIN_*
+static int pinRepetir, pinDiferente, pinGuia;
+static char pinNovo[8];
+static int cartoes(void) { return perfis_n() + (perfilgerir_pode_criar() ? 1 : 0); }
 static int pinDe = -1;
 #ifdef NV_TOUCH_UI
 static float psToqueX, psToqueMaximo, psToquePasso;
@@ -567,7 +579,7 @@ static int modoFundo(void) {
 
 static const char *muralUrls[PS_MURAL_MAX];
 static void montarCena(PSCena *c, int reduzida) {
-  int m = perfis_n(), i;
+  int m = cartoes(), i;
   const ContaPerfil *p = m > 0 && foco >= 0 && foco < m ? perfis_item(foco) : NULL;
   memcpy(c->luz, muralLuz, sizeof c->luz);
   { float d = diametro(m), vao = vaoDe(m, d), larg = (float)m * d + (float)(m - 1) * vao;
@@ -806,6 +818,10 @@ void perfilsel_iniciar(void) {
   pinLinha = 0; pinAceito = 0;
   pinErrado = 0;
   pinRede = 0;
+  pinModo = pinRepetir = pinDiferente = pinGuia = 0;
+  memset(pinNovo, 0, sizeof pinNovo);
+  manter = okBaixo = 0;
+  perfilgerir_iniciar();
   verificando = 0;
   animEntrada = 0.0f;
   animPin = 0.0f;
@@ -860,6 +876,7 @@ static void escolher(int i) {
   switch (perfis_acao(i)) {
     case PERFIL_ACAO_PIN:
       pinDe = i; pin[0] = 0; pinLinha = 0; pinAceito = 0; pinErrado = pinRede = 0;
+      pinModo = pinRepetir = pinDiferente = pinGuia = 0;
       return;
     case PERFIL_ACAO_ENTRAR:
       if (p) perfis_definir_ativo(p->indice);
@@ -887,13 +904,44 @@ static void pinVerificar(void) {
   else { memset(t->valor, 0, sizeof t->valor); free(t); verificando = 0; pinRede = 1; }
 }
 
+// A new PIN is typed twice
+static void pinDevolver(int ok);
+static void pinNovoDigitado(void) {
+  if (!pinRepetir) {
+    snprintf(pinNovo, sizeof pinNovo, "%s", pin);
+    pinRepetir = 1;
+  } else if (!strcmp(pin, pinNovo)) { pinDevolver(1); return; }
+  else { pinRepetir = 0; pinDiferente = 1; memset(pinNovo, 0, sizeof pinNovo); pinTremor = 0.40f; }
+  memset(pin, 0, sizeof pin);
+}
+
 // One digit, from the pad or the remote's number keys. The 4th one verifies.
 static void pinDigito(int digito) {
   size_t z = strlen(pin);
   if (z >= PS_PIN_LEN) return;
   pin[z] = (char)('0' + digito); pin[z + 1] = 0;
-  pinErrado = pinRede = 0;
-  if (z + 1 == PS_PIN_LEN) pinVerificar();
+  pinErrado = pinRede = pinDiferente = 0;
+  if (z + 1 != PS_PIN_LEN) return;
+  if (pinModo == PERIN_NOVO) pinNovoDigitado(); else pinVerificar();
+}
+
+// The wheel for the work of perfilgerir.c, on the profile `indice`
+static void pinAbrirPara(int modo, int indice) {
+  int i;
+  for (i = 0; i < perfis_n(); i++) if (perfis_item(i)->indice == indice) break;
+  if (i >= perfis_n()) { perfilgerir_pin_resposta(0, NULL); return; }
+  pinDe = i; pinModo = modo; pinLinha = 0; pinAceito = 0;
+  memset(pin, 0, sizeof pin); memset(pinNovo, 0, sizeof pinNovo);
+  pinErrado = pinRede = pinRepetir = pinDiferente = 0;
+  pinGuia = modo == PERIN_NOVO;
+}
+static void pinDevolver(int ok) {
+  char v[PS_PIN_MAX + 1];
+  snprintf(v, sizeof v, "%s", pin);
+  pinDe = -1; pinModo = pinRepetir = pinGuia = 0;
+  memset(pin, 0, sizeof pin); memset(pinNovo, 0, sizeof pinNovo);
+  perfilgerir_pin_resposta(ok, v);
+  memset(v, 0, sizeof v);
 }
 
 // Uma tecla da roda sobre o PIN digitado (o estado da roda e so a linha)
@@ -906,10 +954,15 @@ static void pinRoda(int tecla) {
   pinLinha = d.linha;
   if (r == CP_DIGITO || r == CP_COMPLETO) pinDigito(d.pin[d.n - 1] - '0');
   else if (r == CP_APAGOU) { pin[strlen(pin) - 1] = 0; pinErrado = pinRede = 0; }
-  else if (r == CP_FECHAR) pinDe = -1;
+  else if (r == CP_FECHAR) {
+    if (pinRepetir) { pinRepetir = 0; memset(pinNovo, 0, sizeof pinNovo); }   // back to the first of the two
+    else if (pinModo) pinDevolver(0);
+    else pinDe = -1;
+  }
 }
 // O resultado da conferencia do PIN (1 certo, -2 sem rede, outro errado), no fio de desenho
 static void pinResultado(int resultado, int reduzida) {
+  if (resultado == 1 && pinModo) { pinDevolver(1); return; }
   if (resultado == 1) {
     const ContaPerfil *p = perfis_item(pinDe);
     // Gravar o perfil ativo e do fio de desenho, nunca do fio da rede: e ele
@@ -924,6 +977,7 @@ static void pinResultado(int resultado, int reduzida) {
     memset(pin, 0, sizeof pin);
   } else {
     pinErrado = 1;
+    pinGuia = 1;   // the wheel may be what went wrong: show how it works
     memset(pin, 0, sizeof pin);
     pinTremor = reduzida ? 0.0f : 0.40f;
   }
@@ -959,18 +1013,11 @@ static void eventoPin(SDL_Keycode k) {
 
 static void perfilFocar(int slot, int indice) {
   const ContaPerfil *p = perfis_item(slot);
-  if (!preparando && pinDe < 0 && p && p->indice == indice) {
+  if (!preparando && pinDe < 0 && !okBaixo && p && p->indice == indice) {
 #ifdef NV_TOUCH_UI
     psToqueLivre = 0;
 #endif
     foco = slot;
-  }
-}
-static void perfilAtivar(int slot, int indice) {
-  const ContaPerfil *p = perfis_item(slot);
-  if (!preparando && pinDe < 0 && p && p->indice == indice) {
-    foco = slot;
-    escolher(slot);
   }
 }
 static void perfisRetentar(int a, int b) {
@@ -978,9 +1025,21 @@ static void perfisRetentar(int a, int b) {
   if (!preparando && !perfis_n() && sync_estado() == SYNC_FALHOU) repetir = 1;
 }
 
+static void novoFocar(int a, int b) { (void)a; (void)b; if (!preparando && pinDe < 0 && !okBaixo) foco = perfis_n(); }
+static void okSoltou(void) {
+  okBaixo = 0;
+  if (okFoco != foco || pinDe >= 0) return;
+  if (foco < perfis_n()) escolher(foco); else perfilgerir_novo();
+}
+
+void perfilsel_manter(void) { manter = 1; }
+
 void perfilsel_evento(const SDL_Event *e) {
   SDL_Keycode k;
-  int m = perfis_n();
+  int m = cartoes();
+  if (pinDe < 0 && !preparando && perfilgerir_aberto()) { okBaixo = 0; perfilgerir_evento(e); return; }
+  if (e->type == SDL_KEYUP && okBaixo && !preparando &&
+      (e->key.keysym.sym == SDLK_RETURN || e->key.keysym.sym == SDLK_KP_ENTER)) { okSoltou(); return; }
   if (e->type != SDL_KEYDOWN) return;
 #ifdef NV_TOUCH_UI
   if (psToqueLivre && psToquePasso > 0.0f && m > 0) {
@@ -993,22 +1052,35 @@ void perfilsel_evento(const SDL_Event *e) {
   // perfil e preparada. O teto de tempo em app.c garante que isto acaba.
   if (preparando) return;
   k = e->key.keysym.sym;
-  if (pinDe >= 0) { eventoPin(k); return; }
+  if (pinDe >= 0) {
+    // Holding OK in the wheel would enter the middle number again and again
+    if (e->key.repeat && (k == SDLK_RETURN || k == SDLK_KP_ENTER)) return;
+    eventoPin(k); return;
+  }
 
   if (k == SDLK_ESCAPE || k == SDLK_AC_BACK || k == SDLK_BACKSPACE) { sair = 1; return; }
   // Com a lista na tela, o OK escolhe. Sem ela (rede caida), o OK e a unica
   // acao que faz sentido: tentar de novo.
   if (m == 0 && sync_estado() == SYNC_FALHOU &&
       (k == SDLK_RETURN || k == SDLK_KP_ENTER)) { repetir = 1; return; }
+  if (k == SDLK_RETURN || k == SDLK_KP_ENTER) {
+    // Held or tapped is only known later: the profile opens when OK is let go. A remote that repeats the key
+    // while it's held sends more of these; only the first counts.
+    if (ponteiro_ok_longo()) {   // a finger held on a phone comes as one press, marked
+      okBaixo = 0;
+      if (foco < perfis_n()) perfilgerir_menu(perfis_item(foco)->indice);
+      return;
+    }
+    if (!okBaixo && !e->key.repeat && foco < m) { okBaixo = 1; okFoco = foco; okDesde = SDL_GetTicks(); }
+    return;
+  }
   if (k == SDLK_RIGHT) { if (foco < m - 1) foco++; }
   else if (k == SDLK_LEFT) { if (foco > 0) foco--; }
-  else if (k == SDLK_RETURN || k == SDLK_KP_ENTER) escolher(foco);
 }
 
 void perfilsel_atualizar(float dt, Uint32 agora) {
   int i, reduzida = ajustes_animacoes_reduzidas();
   float dtCru = dt;
-  (void)agora;
 
   // Medir antes do limite para detectar lentidao real. Um intervalo longo e
   // uma pausa/resume, nao pressao sustentada; ele limpa o acumulador.
@@ -1116,7 +1188,22 @@ void perfilsel_atualizar(float dt, Uint32 agora) {
     pinResultado(resultado, reduzida);
   }
   }
-  if (foco >= perfis_n()) foco = perfis_n() > 0 ? perfis_n() - 1 : 0;
+  if (foco >= cartoes()) foco = perfis_n() > 0 ? perfis_n() - 1 : 0;
+
+  if (okBaixo && !preparando && pinDe < 0 && SDL_GetTicks() - okDesde >= PS_SEGURAR_MS && okFoco < perfis_n()) {
+    okBaixo = 0;
+    perfilgerir_menu(perfis_item(okFoco)->indice);
+  }
+  perfilgerir_atualizar(dt, agora);
+  { int qual = 0, modo = perfilgerir_pediu_pin(&qual), v;
+    if (modo) pinAbrirPara(modo, qual);
+    if ((v = perfilgerir_pediu_foco()) != 0) {
+      contN = -1;   // the same count can be other profiles
+      for (i = 0; i < perfis_n(); i++) if (perfis_item(i)->indice == v) foco = i;
+    }
+    if ((v = perfilgerir_pediu_abrir()) != 0)
+      for (i = 0; i < perfis_n(); i++) if (perfis_item(i)->indice == v) { foco = i; escolher(i); break; } }
+  if (concluido || perfilgerir_aberto()) return;
 
   // NAO concluir enquanto o ciclo que BUSCA os perfis ainda esta rodando E a
   // lista ainda esta vazia.
@@ -1139,7 +1226,7 @@ void perfilsel_atualizar(float dt, Uint32 agora) {
   // perfis_precisa_escolher(): esta tela tambem e aberta DE PROPOSITO pelo
   // "trocar de perfil" do menu, e ali a bandeira de sessao ja esta ligada — a
   // tela se fecharia sozinha no quadro seguinte.
-  if (sync_estado() == SYNC_PRONTO && perfis_sem_escolha() && pinDe < 0) concluido = 1;
+  if (sync_estado() == SYNC_PRONTO && perfis_sem_escolha() && pinDe < 0 && !manter && !perfilgerir_usado()) concluido = 1;
 }
 
 void perfilsel_preparar(int ligado, Uint32 agora) {
@@ -1281,7 +1368,8 @@ static void desenhaFundo(void) {
 
 static TxtLinha pinTitulo(const char *nome) {
   char t[128];
-  snprintf(t, sizeof t, i18n("PIN de %s"), nome && nome[0] ? nome : i18n("perfil"));
+  snprintf(t, sizeof t, pinModo != PERIN_NOVO ? i18n("PIN de %s") : pinRepetir ? i18n("Digite de novo o PIN de %s") : i18n("Escolha 4 números para %s"),
+           nome && nome[0] ? nome : i18n("perfil"));
 #ifdef NV_TOUCH_UI
   if (layout_modo_mobile()) return txt_linha_corta(TXT_TITULO3, t, 255, 255, 255, 255, fmaxf(1.0f, NV_TELA_W - 96.0f));
 #endif
@@ -1299,7 +1387,7 @@ static void desenhaPin(void) {
   // Nuvio Clean Legacy: o veu e mais leve que o do teclado antigo, para os cartazes do fundo
   // aparecerem atraves do vidro da roda (como no Nuvio Clean)
   { GfxRect tela = { 0, 0, NV_TELA_W, NV_TELA_H };
-    gfx_cor(tela, 0.0f, 0.02f, 0.02f, 0.025f, 0.62f * a); }
+    gfx_cor(tela, 0.0f, 0.02f, 0.02f, 0.025f, (pinGuia || pinModo ? 0.94f : 0.62f) * a); }
   if (!p) return;
 
   // Quem esta sendo destravado, com a cara dele. Sem o avatar aqui o teclado
@@ -1321,6 +1409,7 @@ static void desenhaPin(void) {
     if (verificando)   { aviso = "verificando…"; cr = 200; cg = 202; cb = 210; }
     else if (pinRede)  { aviso = "Sem conexão. Tente novamente."; cg = 150; cb = 150; }
     else if (pinErrado){ aviso = "PIN incorreto"; }
+    else if (pinDiferente) aviso = "Os PINs não conferem.";
     if (aviso) {
       TxtLinha l = txt_linha(TXT_BODY, aviso, cr, cg, cb, 255);
       txt_desenhar_alpha(l, (NV_TELA_W - l.w) * 0.5f, 444.0f, a);
@@ -1329,11 +1418,12 @@ static void desenhaPin(void) {
   // A roda. Depois do 4o numero ela some mas o lugar fica (nada pula na tela).
   { CpDial d; cp_iniciar(&d); d.linha = pinLinha;
     int livre = n < CP_PIN_LEN && !verificando && !preparando && !pinAceito;
-    cleanpin_dial_desenhar(&d, NV_TELA_W * 0.5f, 690.0f, livre ? a : 0.0f, livre ? pinTocar : NULL, pinDe); }
+    cleanpin_dial_desenhar(&d, NV_TELA_W * 0.5f, 690.0f, livre ? a : 0.0f, livre ? pinTocar : NULL, pinDe);
+    if (pinGuia) cleanpin_guia_desenhar(&d, 1230.0f, 690.0f, livre ? a : 0.0f); }
 }
 
 void perfilsel_desenhar(Uint32 agora) {
-  int i, m = perfis_n();
+  int i, m = perfis_n(), total = cartoes();
   float d, vao, largura, x, subida, a;
   int reduzida = ajustes_animacoes_reduzidas();
 
@@ -1405,9 +1495,9 @@ void perfilsel_desenhar(Uint32 agora) {
                        PS_SUB_Y + subida + 3.0f, a * 0.78f);
     txt_desenhar_alpha(s, (NV_TELA_W - s.w) * 0.5f, PS_SUB_Y + subida, a); }
 
-  d = diametro(m);
-  vao = vaoDe(m, d);
-  largura = (float)m * d + (float)(m - 1) * vao;
+  d = diametro(total);
+  vao = vaoDe(total, d);
+  largura = (float)total * d + (float)(total - 1) * vao;
   x = (NV_TELA_W - largura) * 0.5f;
 #ifdef NV_TOUCH_UI
   psToqueMaximo = fmaxf(0.0f, largura - (NV_TELA_W - 2.0f * NV_MARGEM_X));
@@ -1459,7 +1549,7 @@ void perfilsel_desenhar(Uint32 agora) {
     if (!preparando && pinDe < 0)
       ponteiro_alvo(av.x, av.y, av.w,
                     av.h + PS_NOME_GAP + (float)nome.h + PS_CONT_NOME_GAP + contAltura(),
-                    perfilFocar, perfilAtivar, i, p->indice);
+                    perfilFocar, NULL, i, p->indice);   // the press comes as OK, so holding works too
     sombra = txt_linha_corta(d >= 230.0f ? TXT_TITULO3 : TXT_HEADLINE, p->nome,
                              0, 0, 0, 220, d + vao * 0.9f);
     txt_desenhar_alpha(sombra, px + (d - sombra.w) * 0.5f + 2.0f,
@@ -1481,6 +1571,15 @@ void perfilsel_desenhar(Uint32 agora) {
       gfx_cor(pilula, NV_RAIO_PILL, 1.0f, 1.0f, 1.0f, (0.10f + 0.10f * f) * a);
       txt_desenhar_alpha(sel, pilula.x + 16.0f, pilula.y + 5.0f, a);
     }
+    if (perfil_infantil(p->indice)) {
+      TxtLinha sel = txt_linha(TXT_CAPTION, "Infantil", 226, 228, 236, 255);
+      GfxRect pilula = { px + (d - ((float)sel.w + 36.0f)) * 0.5f, 0, (float)sel.w + 36.0f, (float)sel.h + 10.0f };
+      // On the circle's lower edge: under the name is where "Continue" goes
+      pilula.y = av.y + av.h - pilula.h * 0.62f;
+      { float ar, ag, ab; ajustes_acento(&ar, &ag, &ab);
+        gfx_cor(pilula, NV_RAIO_PILL, ar * 0.45f, ag * 0.45f, ab * 0.45f, a); }
+      txt_desenhar_alpha(sel, pilula.x + 18.0f, pilula.y + 5.0f, a);
+    }
     // O bloco "continuar" so existe para perfil sem PIN (perfilcont_de: o que
     // alguem viu e conteudo do perfil). "Nada a continuar" so quando o ajuste
     // esta ligado e o perfil e aberto.
@@ -1489,6 +1588,30 @@ void perfilsel_desenhar(Uint32 agora) {
                  - NV_FOCO_LIFT * f * 0.5f;
       contDesenhar(i, px + d * 0.5f, cy, f, a, d + vao, !p->temPin);
     }
+  }
+
+  if (total > m) {   // the "+" circle
+    float fo = animFoco[m], px = x + (float)m * (d + vao), cresce = d * NV_FOCO_ESCALA_P * fo, y = PS_FILA_Y + subida;
+    GfxRect av = { px - cresce * 0.5f, y - cresce * 0.5f - NV_FOCO_LIFT * fo, d + cresce, d + cresce };
+    float cx = av.x + av.w * 0.5f, cy = av.y + av.h * 0.5f, br = d * 0.12f;
+    int c = 176 + (int)(79.0f * fo);
+    TxtLinha nome = txt_linha_corta(d >= 230.0f ? TXT_TITULO3 : TXT_HEADLINE, "Adicionar perfil", c, c, c + 6 > 255 ? 255 : c + 6, 255, d + vao * 0.9f);
+    gfx_rect(av, 0, GFX_DISCO, 0, 0, 0, 0, 0.09f, 0.10f, 0.12f, 0.80f * a);
+    if (fo > 0.02f) gfx_anel_fora(av, 0.5f, 0.0f, NV_ANEL_FOCO, 0.97f, 0.97f, 0.99f, fo * a);
+    { int k; for (k = 0; k < 40; k++) {   // the dashed edge
+        float ang = (float)k * 6.2831853f / 40.0f, r = av.w * 0.5f - 7.0f;
+        gfx_rect((GfxRect){ cx + cosf(ang) * r - 2.5f, cy + sinf(ang) * r - 2.5f, 5.0f, 5.0f }, 0, GFX_DISCO, 0, 0, 0, 0, 1, 1, 1, 0.40f * a);
+      } }
+    gfx_cor((GfxRect){ cx - br, cy - 2.5f, br * 2.0f, 5.0f }, 0.5f, 1, 1, 1, (0.70f + 0.30f * fo) * a);
+    gfx_cor((GfxRect){ cx - 2.5f, cy - br, 5.0f, br * 2.0f }, 2.5f / (br * 2.0f), 1, 1, 1, (0.70f + 0.30f * fo) * a);
+    txt_desenhar_alpha(nome, px + (d - (float)nome.w) * 0.5f, y + d + PS_NOME_GAP - NV_FOCO_LIFT * fo * 0.5f, a);
+    if (!preparando && pinDe < 0) ponteiro_alvo(av.x, av.y, av.w, av.h + PS_NOME_GAP + (float)nome.h, novoFocar, NULL, 0, 0);
+  }
+  if (!preparando && pinDe < 0) {
+    const char *av = perfilgerir_aviso(agora);
+    TxtLinha l = av ? txt_linha(TXT_CAPTION, av, 255, 255, 255, 255)
+                    : txt_linha(TXT_CAPTION, "Segure OK num perfil para editar ou excluir", 166, 169, 180, 255);
+    txt_desenhar_alpha(l, (NV_TELA_W - (float)l.w) * 0.5f, PS_DICA_Y + 14.0f, a);
   }
 
   // SEM ILHA DE DICAS NO RODAPE (dono, 05/10). So o "Preparando o perfil…"
@@ -1501,6 +1624,7 @@ void perfilsel_desenhar(Uint32 agora) {
     txt_desenhar_alpha(l, ilha.x + PS_ILHA_PAD, ilha.y + (ilha.h - (float)l.h) * 0.5f, a);
   }
 
+  if (pinDe < 0 || !pinModo) perfilgerir_desenhar(agora);   // the wheel takes the menu's place
   if (animPin > 0.004f) desenhaPin();
 }
 

@@ -44,6 +44,13 @@ int perfis_puxar(void);
 // Dispatch-time identity: responses from an older visit are discarded.
 int perfis_puxar_sessao(uint64_t sessao, const char *usuario, const char *jwt);
 
+// NUVIO CLEAN LEGACY (perfilgerir.c). This TV has just changed the account's list: answers asked before are dropped.
+void perfis_lista_mudou(void);
+// The profile in use is being deleted: go to the main one, with the question still open.
+void perfis_largar_ativo(void);
+// "Add-ons: None" of a profile made on this TV: it never takes the main profile's.
+void perfis_addons_proprios_definir(int indice, int liga);
+
 int           perfis_n(void);
 const ContaPerfil *perfis_item(int i);
 // O perfil em vigor, ou NULL quando a lista ainda nao chegou.

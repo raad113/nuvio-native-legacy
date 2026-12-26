@@ -106,6 +106,7 @@ void contapend_podar(long long desdeMs);
 // ---- estado -------------------------------------------------------------------
 int  contapend_pendentes(void);      // nao confirmadas, todos os perfis
 void contapend_esquecer(void);       // logout: larga a memoria, arquivo fica
+void contapend_esquecer_perfil(int perfil);   // Nuvio Clean Legacy: a deleted profile
 // Teste: relogio em ms e o "fio" (0 = chutar roda sincrono).
 void contapend_relogio(long long (*f)(void));
 void contapend_sem_fio(int sim);

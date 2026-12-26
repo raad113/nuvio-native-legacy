@@ -139,6 +139,7 @@ int  prog_oculto_soltar(const char *imdb, long long instanteMs);
 // Apaga o arquivo inteiro, todos os perfis. Chamar no logout, junto de
 // sync_esquecer_usuario.
 void prog_esquecer_tudo(void);
+void prog_esquecer_perfil(int perfil);   // Nuvio Clean Legacy: only this profile's lines
 
 // Descarta o cache; a proxima leitura relê o disco. Chamar quando dados_dir()
 // ou o perfil ativo mudam.

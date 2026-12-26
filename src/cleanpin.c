@@ -1,6 +1,7 @@
 // Ver cleanpin.h.
 #include "cleanpin.h"
 #include "layout.h"
+#include "idioma.h"
 #include "text.h"
 #include "ponteiro.h"
 #include <math.h>
@@ -61,5 +62,43 @@ void cleanpin_dial_desenhar(const CpDial *d, float cx, float cy, float alfa,
     ponteiro_alvo(cx + dx - 48, cy - 48, 96, 96, NULL, alvo, CP_DIR, b);
     if (l > 0) ponteiro_alvo(cx - 48, cy - 122.0f - 36, 96, 72, NULL, alvo, CP_CIMA, b);
     ponteiro_alvo(cx - 48, cy + 122.0f - 36, 96, 72, NULL, alvo, CP_BAIXO, b);
+  }
+}
+
+// One key of the guide: a round key cap with an arrow (0 = right, radians) or a word.
+static void guiaTecla(float x, float yc, const char *palavra, float giro, float alfa) {
+  TxtLinha l;
+  float w = 56.0f;
+  if (palavra) { l = txt_linha(TXT_G20B, palavra, 255, 255, 255, 255); if ((float)l.w + 32.0f > w) w = (float)l.w + 32.0f; }
+  { GfxRect c = { x, yc - 28.0f, w, 56.0f };
+    gfx_cor(c, 0.5f, 1, 1, 1, 0.14f * alfa);
+    gfx_anel_fora(c, 0.5f, 0.0f, 2.0f, 1, 1, 1, 0.45f * alfa); }
+  if (palavra) { txt_desenhar_alpha(l, x + (w - (float)l.w) * 0.5f, yc - (float)l.h * 0.5f, alfa); return; }
+  gfx_girar(giro, x + 28.0f, yc);
+  gfx_rect((GfxRect){ x + 17.0f, yc - 11.0f, 22.0f, 22.0f }, 0, GFX_PLAY, 0, 0, 0, 0, 1, 1, 1, 0.95f * alfa);
+  gfx_sem_girar();
+}
+
+void cleanpin_guia_desenhar(const CpDial *d, float x, float cy, float alfa) {
+  const float passo = 70.0f, tx = x + 128.0f, larg = 560.0f;
+  float y = cy - passo * 2.5f + 12.0f;
+  int i, l = d->linha;
+  if (alfa <= 0.004f) return;
+  { TxtLinha t = txt_linha(TXT_G26B, "Como usar a roda", 255, 255, 255, 255);
+    txt_desenhar_alpha(t, x, y - 76.0f, alfa); }
+  for (i = 0; i < 6; i++, y += passo) {
+    char s[96];
+    TxtLinha t;
+    switch (i) {
+      case 0: guiaTecla(x, y, NULL, 3.1415927f, alfa); snprintf(s, sizeof s, i18n("entra o %d (número da esquerda)"), l * 3 + 1); break;
+      case 1: guiaTecla(x, y, "OK", 0, alfa); snprintf(s, sizeof s, i18n("entra o %d (número do meio)"), l * 3 + 2); break;
+      case 2: guiaTecla(x, y, NULL, 0, alfa); snprintf(s, sizeof s, i18n("entra o %d (número da direita)"), l * 3 + 3); break;
+      case 3: guiaTecla(x, y, NULL, -1.5707963f, alfa); snprintf(s, sizeof s, "%s", l > 0 ? i18n("números anteriores") : i18n("aqui não há mais números")); break;
+      case 4: guiaTecla(x, y, NULL, 1.5707963f, alfa);
+        snprintf(s, sizeof s, "%s", l == 0 ? i18n("mostra 4 5 6") : l == 1 ? i18n("mostra 7 8 9") : i18n("entra o 0")); break;
+      default: guiaTecla(x, y, "Voltar", 0, alfa); snprintf(s, sizeof s, "%s", i18n("apaga um número")); break;
+    }
+    t = txt_linha_corta(TXT_G23B, s, 236, 238, 244, 255, larg);
+    txt_desenhar_alpha(t, tx, y - (float)t.h * 0.5f, (i == 3 && l == 0 ? 0.5f : 1.0f) * alfa);
   }
 }

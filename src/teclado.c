@@ -1561,3 +1561,9 @@ static void teDesenhar(Uint32 agora) {
     }
   }
 }
+
+#ifdef NV_SHOT_HOOKS
+// Tests only: the text as if it had been typed; then "Done".
+void teclado_shot_escrever(const char *s) { n = snprintf(texto, sizeof texto, "%s", s); }
+void teclado_shot_pronto(void) { fechar(TECLADO_PRONTO); }
+#endif

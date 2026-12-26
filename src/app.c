@@ -46,6 +46,7 @@
 #include "addonstats.h"
 #include "inicio.h"
 #include "perfilsel.h"
+#include "naocriancas.h"
 #include "perfisessao.h"
 #include "sync.h"
 #include "traktauth.h"
@@ -5097,6 +5098,7 @@ void app_atualizar(float dt, Uint32 agora) {
   // terminado ele nao faz nada.
   sync_passo((unsigned)agora); PERF_AQUI();
   agenda_filmes_atualizar(); PERF_AQUI();
+  naocriancas_passo();   // Nuvio Clean Legacy: the list kids' profiles don't see
   avisos_log_editor_passo(player_aberto());   // Nuvio Clean Legacy: o registro dos editores
   // SERVIDOR DA CONTA FORA DO AR (#215): um aviso discreto na ilha, uma vez
   // por queda, e retirado quando ele volta. Sem isto a pessoa via a home sem
@@ -5670,6 +5672,7 @@ void app_atualizar(float dt, Uint32 agora) {
     tela = TELA_ESCOLHA_PERFIL;
     perfilAntes = perfis_ativo();
     perfilsel_iniciar();
+    perfilsel_manter();
     return;
   } PERF_AQUI();
 

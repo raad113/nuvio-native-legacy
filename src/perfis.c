@@ -90,6 +90,9 @@ void perfis_invalidar_sessao(void) {
 
 #define ARQ_ATIVO "perfil.txt"
 #define ARQ_LISTA "perfis.txt"
+// NUVIO CLEAN LEGACY: profiles made here with "Add-ons: None" ("3,4"). The account's uses_primary_addons=false
+// isn't enough: "Use the main profile's add-ons" (on by default) would still give them the main's.
+#define ARQ_PROPRIOS "perfil-addons-proprios.txt"
 
 static ContaPerfil lista[CONTA_PERFIL_MAX];
 static int n;
@@ -110,6 +113,10 @@ static atomic_int ativo = ATOMIC_VAR_INIT(1);
 // perfil certo.
 static int escolhido;      // 1 depois que o usuario decidiu NESTA sessao
 static int gravado;        // 1 quando perfil.txt existia no arranque
+// NUVIO CLEAN LEGACY: goes up when this TV changed the account's list. A pull asked before the change brings the
+// list from before it and must not be published (the new profile would vanish, a deleted one come back).
+static _Atomic unsigned listaGeracao;
+static atomic_uint proprios;   // bit n = profile n doesn't take the main profile's add-ons
 
 // Existing isolated fixtures omit sessao.c. A complete app always captures
 // both fields locally, without refreshing or doing HTTP on the UI thread.
@@ -319,6 +326,7 @@ static int puxarPerfis(PedidoPerfis *pedido) {
   ContaPerfil tmp[CONTA_PERFIL_MAX];
   char novoDono[64];
   int novos, publicarCache = 0;
+  unsigned listaPedida = atomic_load(&listaGeracao);
   if (!perfis_sessao_travar(pedido->sessao)) return 0;
   if (!pedidoPerfisAtual(pedido)) { perfis_sessao_destravar(); return 0; }
   memcpy(tmp, lista, sizeof tmp); novos = n;
@@ -419,6 +427,12 @@ static int puxarPerfis(PedidoPerfis *pedido) {
 publicar:
   if (!perfis_sessao_travar(pedido->sessao)) return 0;
   if (!pedidoPerfisAtual(pedido)) { perfis_sessao_destravar(); return 0; }
+  if (listaPedida != atomic_load(&listaGeracao)) {
+    printf("[perfis] list changed on this TV meanwhile; older answer dropped\n");
+    novos = n;
+    perfis_sessao_destravar();
+    return novos;
+  }
   memcpy(lista, tmp, sizeof lista); n = novos;
   snprintf(dono, sizeof dono, "%s", novoDono);
   if (publicarCache) gravarCache();
@@ -502,11 +516,48 @@ int perfis_ativo_addons(void) {
   const ContaPerfil *p = perfis_item_ativo();
   int a = perfis_ativo();
   if (a == 1) return 1;
+  if (a < 32 && (atomic_load(&proprios) & (1u << a))) return a;   // "None" chosen when it was made
   return ((p && p->usaAddonsDoPrimario) || ajustes_addons_do_principal()) ? 1 : a;
+}
+
+void perfis_lista_mudou(void) { atomic_fetch_add(&listaGeracao, 1); }
+
+static void lerProprios(void) {
+  char *b = dados_ler(ARQ_PROPRIOS), *p = b;
+  unsigned v = 0;
+  while (p && *p) {
+    char *fim;
+    long i = strtol(p, &fim, 10);
+    if (fim == p) { p++; continue; }
+    if (i > 1 && i < 32) v |= 1u << i;
+    p = fim;
+  }
+  free(b);
+  atomic_store(&proprios, v);
+}
+void perfis_addons_proprios_definir(int indice, int liga) {
+  char b[128] = "";
+  unsigned v = atomic_load(&proprios), antes = v;
+  int i, k = 0;
+  if (indice <= 1 || indice >= 32) return;
+  v = liga ? v | (1u << indice) : v & ~(1u << indice);
+  if (v == antes) return;
+  atomic_store(&proprios, v);
+  for (i = 2; i < 32; i++) if (v & (1u << i)) k += snprintf(b + k, sizeof b - (size_t)k, "%s%d", k ? "," : "", i);
+  if (v) dados_gravar(ARQ_PROPRIOS, b); else dados_apagar(ARQ_PROPRIOS);
+}
+
+void perfis_largar_ativo(void) {
+  perfis_definir_ativo(perfis_principal());
+  // Not a choice: the question stays open, and Back can't get past the main profile's PIN.
+  escolhido = 0;
+  gravado = 0;
+  dados_apagar(ARQ_ATIVO);
 }
 
 void perfis_carregar_ativo(void) {
   char *b = dados_ler(ARQ_ATIVO);
+  lerProprios();
   if (b) {
     int v = atoi(b);
     // `gravado`, e NAO `escolhido`: ler o arquivo prova que alguem escolheu
@@ -629,5 +680,7 @@ void perfis_esquecer(void) {
   // anterior e as URLs dos avatares delas — deixa-lo no aparelho faria a tela
   // de escolha da proxima conta abrir mostrando a familia da conta passada.
   dados_apagar(ARQ_LISTA);
+  atomic_store(&proprios, 0);
+  dados_apagar(ARQ_PROPRIOS);
   printf("[perfis] perfis esquecidos (saiu da conta)\n");
 }

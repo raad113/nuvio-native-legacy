@@ -149,6 +149,13 @@ const char *psparede_url(int indice, int k) {
   return p && k >= 0 && k < p->n ? p->url[k] : NULL;
 }
 
+void psparede_esquecer_perfil(int indice) {
+  Parede *p;
+  carregar();
+  p = achar(indice);
+  if (p) { *p = paredes[--nParedes]; gravar(); }
+}
+
 void psparede_esquecer(void) {
   nParedes = 0;
   carregado = 1;

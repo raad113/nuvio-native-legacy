@@ -21,6 +21,7 @@ void psparede_registrar(void);
 int  psparede_n(int indice);
 const char *psparede_url(int indice, int k);
 void psparede_esquecer(void);
+void psparede_esquecer_perfil(int indice);   // Nuvio Clean Legacy: the profile was deleted
 
 // PURA (teste): junta `n` URLs candidatas numa lista sem repetidas e sem
 // vazias, ate `max`. Devolve quantas entraram em `saida`.
