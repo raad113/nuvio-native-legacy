@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "此種子沒有影片檔案"),
   T("Este torrent não tem peers agora", "此種子目前沒有節點"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "此作品在 Wikiquote 上沒有台詞頁面"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "這是兒童個人檔案:此處無法使用管理員操作。"),

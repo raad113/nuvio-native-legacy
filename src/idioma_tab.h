@@ -2157,6 +2157,7 @@
   { "Este perfil nesta TV", "This profile on this TV" },
   { "Este torrent não tem arquivo de vídeo", "This torrent has no video file" },
   { "Este torrent não tem peers agora", "This torrent has no peers right now" },
+  { "Este trailer não toca aqui: abrindo o YouTube", "This trailer can't play here: opening YouTube" },
   { "Este título não tem miniaturas", "This title has no thumbnails" },
   { "Este título não tem página de frases no Wikiquote", "This title has no quotes page on Wikiquote" },
   { "Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "This is a kids profile: administrator actions are not available here." },

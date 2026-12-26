@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "Deze torrent bevat geen videobestand"),
   T("Este torrent não tem peers agora", "Deze torrent heeft op dit moment geen peers"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "Deze titel heeft geen citatenpagina op Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "Dit is een kinderprofiel: beheerdersacties zijn hier niet beschikbaar."),

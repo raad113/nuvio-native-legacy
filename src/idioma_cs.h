@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "Tento torrent neobsahuje video soubor"),
   T("Este torrent não tem peers agora", "Tento torrent momentálně nemá žádné peery"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "Tento titul nemá stránku citátů na Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "Toto je dětský profil: akce správce zde nejsou dostupné."),

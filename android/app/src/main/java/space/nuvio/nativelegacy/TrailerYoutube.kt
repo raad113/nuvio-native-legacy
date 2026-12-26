@@ -23,8 +23,10 @@ import android.widget.ProgressBar
 // NUVIO CLEAN LEGACY (24/12/2026, the owner: "some movies trailers go to YouTube"): a trailer that only YouTube has
 // plays INSIDE the app, in YouTube's own embedded player (IFrame API), in a view over the app. The view never takes
 // the focus: NuvioActivity.dispatchKeyEvent hands it the remote (OK pauses, left/right 10 s, Back closes).
-// A video whose owner doesn't allow embedding, or that doesn't start (9 s, twice), gives way to the title's next one;
-// with none left, `falhou` opens the YouTube app as before. Everything here runs on the UI thread.
+// A video whose owner doesn't allow embedding, or that doesn't start (9 s, twice), gives way to the title's next one
+// (in the same page: loading the page again cost 3 s each time); with none left, `falhou` opens the YouTube app as before.
+// YouTube is asked beforehand which ones may play inside other apps (PodeEmbutir), so a title whose trailers are all
+// refused (Harry Potter, 26/12/2026: four refusals, 13 s of a black screen) opens the YouTube app at once. Everything here runs on the UI thread.
 // The web view and YouTube's script are made ready HIDDEN when the remote rests on a trailer (starting them takes the
 // TV a second or more, which the owner saw as lag after OK). The PLAYER is only made once visible.
 // The page ASKS for the video when it loads (Ponte.video), and comecar() is for a page already there: in 3.1.11 and
@@ -35,9 +37,9 @@ class TrailerYoutube(
     private val act: NuvioActivity,
     private val pai: ViewGroup,
     private var ids: List<String>,
-    private val cobriu: (Int, Int) -> Unit,   // 1 shown, 2 playing, 0 closed, 3 again, 100+N error, 200+N too slow in state N-3; ms since OK
+    private val cobriu: (Int, Int) -> Unit,   // 1 shown, 2 playing, 0 closed, 3 again, 10+N: N videos refused, 100+N error, 300+N too slow in state N-3; ms since OK
     private val fechou: () -> Unit,
-    private val falhou: () -> Unit
+    private val falhou: (String) -> Unit      // the video for the YouTube app
 ) {
     private val mao = Handler(Looper.getMainLooper())
     private val caixa = FrameLayout(act)
@@ -46,14 +48,14 @@ class TrailerYoutube(
     private var qual = 0
     private var tocou = false
     private var denovo = false      // this video was already loaded a second time
-    @Volatile private var alvo = "" // the video to play now; "" while only prepared
+    @Volatile private var alvo = "" // the video to play now, with its place in the list ("0 id"); "" while only prepared
     private var estadoYt = -2       // the player's last state: -2 no player yet, -1 made, 3 loading, 5 ready
     private var fim = false
     private var visivel = false
     private var pedidoEm = 0L
     private val desde get() = if (pedidoEm == 0L) 0 else (SystemClock.elapsedRealtime() - pedidoEm).toInt()
     private val prazo = Runnable {
-        cobriu(203 + estadoYt, desde)
+        cobriu(303 + estadoYt, desde)
         if (denovo) proximo() else { denovo = true; cobriu(3, desde); carregar() }
     }
 
@@ -87,19 +89,38 @@ class TrailerYoutube(
         caixa.addView(espera, FrameLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt(), Gravity.CENTER))
         pai.addView(caixa, ViewGroup.LayoutParams(cheia, cheia))
         carregar()
+        verificar()
     }
+
+    private fun verificar() = PodeEmbutir.verificar(ids) { id -> mao.post {
+        // Refused while still waiting for it: the next one now, not after YouTube's error
+        if (!fim && visivel && !tocou && ids.getOrNull(qual) == id) proximo()
+    } }
 
     // OK on the trailer. `lista`: the chosen video first, then the title's others.
     fun mostrar(lista: List<String>, quando: Long) {
         if (fim || visivel) return
         pedidoEm = quando
+        ids = lista
+        qual = ids.indexOfFirst { !PodeEmbutir.recusado(it) }
+        val recusados = ids.count { PodeEmbutir.recusado(it) }
+        if (recusados > 0) cobriu(10 + recusados, desde)
+        if (qual < 0) { fechar(); falhou(ids[0]); return }
         visivel = true
         caixa.visibility = View.VISIBLE
         caixa.keepScreenOn = true
         cobriu(1, desde)
-        ids = lista; qual = 0
+        verificar()
+        pedir()
+    }
+
+    // The page makes a player for this video. A page still loading reads `alvo` itself.
+    private fun pedir() {
+        tocou = false
+        estadoYt = -2
+        espera.visibility = View.VISIBLE
         contarPrazo()
-        alvo = ids[0]                 // before the call: a page still loading reads it itself
+        alvo = "$qual ${ids[qual]}"
         js("window.comecar && comecar('$alvo')")
     }
 
@@ -114,16 +135,20 @@ class TrailerYoutube(
         espera.visibility = View.VISIBLE
         contarPrazo()
         // YouTube asks an app to name itself by its package as the page's address (else error 153)
-        alvo = if (visivel) ids[qual] else ""
+        alvo = if (visivel) "$qual ${ids[qual]}" else ""
         val casa = "https://" + act.packageName.lowercase()
         web.loadDataWithBaseURL("$casa/", pagina(casa), "text/html", "utf-8", null)
     }
 
-    private fun proximo() {
+    private fun proximo(paginaMorta: Boolean = false) {
         if (fim) return
         if (!visivel) { fechar(); return }   // only prepared: OK tries again from the start
         denovo = false
-        if (qual + 1 < ids.size) { qual++; carregar() } else desistir("no video left")
+        val prox = (qual + 1 until ids.size).firstOrNull { !PodeEmbutir.recusado(ids[it]) }
+        if (prox == null || desde > 12_000) { desistir("no video left"); return }
+        val lenta = estadoYt == -2 && desde > 9_000   // no player was ever made here: a new page
+        qual = prox
+        if (paginaMorta || lenta) carregar() else pedir()
     }
 
     private fun desistir(porque: String) {
@@ -131,7 +156,7 @@ class TrailerYoutube(
         Log.i("nuvio", "[trailer] youtube inside the app: gave up ($porque)")
         val pedido = visivel
         fechar()
-        if (pedido) falhou()
+        if (pedido) falhou(ids[0])
     }
 
     fun fechar() {
@@ -182,7 +207,8 @@ class TrailerYoutube(
         } }
         @JavascriptInterface fun erro(video: Int, c: Int) { mao.post { if (!fim && video == qual) {
             if (visivel) cobriu(100 + maxOf(c, 0), desde)   // 101 and 150: embedding not allowed; 100: gone or no script
-            proximo()
+            if (c == 100 || c == 101 || c == 150) PodeEmbutir.recusar(ids[video])
+            proximo(c < 0)
         } } }
     }
 
@@ -191,16 +217,23 @@ class TrailerYoutube(
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <style>html,body,#p{margin:0;width:100%;height:100%;background:#000;overflow:hidden;border:0}</style></head><body>
 <div id="p"></div><script>
-var p, pronto = false, api = false, video = nuvio.video();
+var p, pronto = false, api = false, alvo = nuvio.video();
 function criar() {
-  if (p || !api || !video) return;
-  p = new YT.Player('p', { width: '100%', height: '100%', videoId: video,
+  if (p || !api || !alvo) return;
+  var n = +alvo.split(' ')[0];
+  p = new YT.Player('p', { width: '100%', height: '100%', videoId: alvo.split(' ')[1],
     playerVars: { autoplay: 1, controls: 1, rel: 0, fs: 0, playsinline: 1, disablekb: 1, origin: '$casa' },
     events: { onReady: function () { pronto = true; p.playVideo(); },
-              onStateChange: function (e) { nuvio.estado($qual, e.data); },
-              onError: function (e) { nuvio.erro($qual, e.data); } } });
+              onStateChange: function (e) { nuvio.estado(n, e.data); },
+              onError: function (e) { nuvio.erro(n, e.data); } } });
 }
-function comecar(v) { video = v; criar(); }
+function comecar(v) {
+  if (p && v == alvo) return;
+  alvo = v; pronto = false;
+  if (p) { try { p.destroy(); } catch (e) {} p = null; }
+  if (!document.getElementById('p')) { var d = document.createElement('div'); d.id = 'p'; document.body.insertBefore(d, document.body.firstChild); }
+  criar();
+}
 function onYouTubeIframeAPIReady() { api = true; criar(); }
 function tocar() { if (pronto) p.playVideo(); }
 function parar() { if (pronto) p.pauseVideo(); }
@@ -208,7 +241,36 @@ function alternar() { if (pronto) { if (p.getPlayerState() == 1) p.pauseVideo();
 function andar(s) { if (pronto) p.seekTo(Math.max(0, p.getCurrentTime() + s), true); }
 var s = document.createElement('script');
 s.src = 'https://www.youtube.com/iframe_api';
-s.onerror = function () { nuvio.erro($qual, -1); };
+s.onerror = function () { nuvio.erro(alvo ? +alvo.split(' ')[0] : 0, -1); };
 document.body.appendChild(s);
 </script></body></html>"""
+}
+
+// Which YouTube videos may play inside other apps. YouTube's public oEmbed address answers 401 or 403 when the owner
+// doesn't allow it and 404 when the video is gone; no key, only the video's id is sent. No answer = not known (it is tried).
+object PodeEmbutir {
+    private val sabido = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private val fila = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "nv-yt-pode").apply { isDaemon = true } }
+
+    fun recusado(id: String) = sabido[id] == false
+    fun recusar(id: String) { sabido[id] = false }
+
+    fun verificar(ids: List<String>, aoRecusar: (String) -> Unit) {
+        for (id in ids) {
+            if (sabido.containsKey(id)) continue
+            fila.execute {
+                if (!sabido.containsKey(id)) pergunta(id)?.let { sabido[id] = it }
+                if (recusado(id)) aoRecusar(id)
+            }
+        }
+    }
+
+    private fun pergunta(id: String): Boolean? {
+        var c: java.net.HttpURLConnection? = null
+        return try {
+            c = java.net.URL("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$id").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 4_000; c.readTimeout = 4_000
+            when (c.responseCode) { 200 -> true; 401, 403, 404 -> false; else -> null }
+        } catch (_: Exception) { null } finally { c?.disconnect() }
+    }
 }

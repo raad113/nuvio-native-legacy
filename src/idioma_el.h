@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "Αυτό το torrent δεν έχει αρχείο βίντεο"),
   T("Este torrent não tem peers agora", "Αυτό το torrent δεν έχει peers αυτή τη στιγμή"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "Αυτός ο τίτλος δεν έχει σελίδα με ατάκες στο Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "Αυτό είναι παιδικό προφίλ: οι ενέργειες διαχειριστή δεν είναι διαθέσιμες εδώ."),

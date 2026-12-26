@@ -705,6 +705,7 @@ class NuvioActivity : SDLActivity() {
     private var trailerYt: TrailerYoutube? = null
     private val teclasDoTrailer = HashSet<Int>()   // desceram com o trailer na tela: a subida delas tambem e dele
     private var trailerVisivel = false
+    private var avisoYt = ""   // o texto (ja traduzido pelo C) para quando so o app do YouTube toca o trailer
     private fun idsYoutube(ids: String) =
         ids.split(',').filter { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }.distinct()
     private external fun nativeTrailerYt(estado: Int, ms: Int)
@@ -712,9 +713,13 @@ class NuvioActivity : SDLActivity() {
         if (trailerYt != null) return true
         return try {
             trailerYt = TrailerYoutube(this, mLayout, lista,
-                { estado, ms -> trailerVisivel = estado != 0; if (!mBrokenLibraries) nativeTrailerYt(estado, ms) },
+                { estado, ms -> if (estado < 3) trailerVisivel = estado != 0; if (!mBrokenLibraries) nativeTrailerYt(estado, ms) },
                 { trailerYt = null; devolverFoco() },
-                { nativeTrailerYt(4, 0); abrirYoutube(lista[0], "") })
+                { id ->
+                    nativeTrailerYt(4, 0)
+                    if (avisoYt.isNotEmpty()) android.widget.Toast.makeText(this, avisoYt, android.widget.Toast.LENGTH_LONG).show()
+                    abrirYoutube(id, "")
+                })
             true
         } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
             Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")
@@ -734,12 +739,13 @@ class NuvioActivity : SDLActivity() {
     private val poucaMemoria by lazy {
         (getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).isLowRamDevice
     }
-    fun tocarYoutube(ids: String, @Suppress("UNUSED_PARAMETER") titulo: String): Boolean {
+    fun tocarYoutube(ids: String, aviso: String): Boolean {
         val lista = idsYoutube(ids)
         if (lista.isEmpty() || mBrokenLibraries) return false
         val quando = SystemClock.elapsedRealtime()
         runOnUiThread {
             if (isFinishing || !trailerNaFrente || trailerVisivel) return@runOnUiThread
+            avisoYt = aviso
             if (criarTrailerYt(lista)) trailerYt?.mostrar(lista, quando) else abrirYoutube(lista[0], "")
         }
         return true

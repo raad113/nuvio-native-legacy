@@ -2,6 +2,7 @@
 #ifdef NV_ANDROID
 #include "android.h"
 #include "fioprio.h"
+#include "idioma.h"
 #include <errno.h>
 #include "ajustes.h"   // Nuvio Clean Legacy: ajustes_log_editor (vigia do arranque)
 #include "queda.h"
@@ -580,8 +581,9 @@ JNIEXPORT void JNICALL
 Java_space_nuvio_nativelegacy_NuvioActivity_nativeTrailerYt(JNIEnv *env, jobject act, jint estado, jint ms) {
   (void)env; (void)act;
   if (estado < 3) __atomic_store_n(&trailerYtEstado, (int)estado, __ATOMIC_RELEASE);
-  if (estado >= 200) printf("[nuvioclean] trailer on youtube: too slow, player state %d, %d ms after OK\n", (int)estado - 203, (int)ms);
+  if (estado >= 300) printf("[nuvioclean] trailer on youtube: too slow, player state %d, %d ms after OK\n", (int)estado - 303, (int)ms);
   else if (estado >= 100) printf("[nuvioclean] trailer on youtube: error %d, %d ms after OK\n", (int)estado - 100, (int)ms);
+  else if (estado > 10) printf("[nuvioclean] trailer on youtube: %d video(s) may only play in the YouTube app\n", (int)estado - 10);
   else printf("[nuvioclean] trailer on youtube, inside the app: %s, %d ms after OK\n",
               estado == 4 ? "opening the YouTube app" : estado == 3 ? "loading again" : estado == 2 ? "playing" : estado ? "shown" : "closed", (int)ms);
   fflush(stdout);
@@ -592,7 +594,7 @@ int android_preparar_youtube(const char *ids) {
   return chamarBool("prepararYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, "");
 }
 int android_tocar_youtube(const char *ids) {
-  return chamarBool("tocarYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, "");
+  return chamarBool("tocarYoutube", "(Ljava/lang/String;Ljava/lang/String;)Z", ids, i18n("Este trailer não toca aqui: abrindo o YouTube"));
 }
 
 // Ver android.h. A resposta vem como byte[]: 4 bytes de status (big-endian) e

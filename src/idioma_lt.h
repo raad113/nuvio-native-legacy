@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "Šiame torrente nėra vaizdo failo"),
   T("Este torrent não tem peers agora", "Šiuo metu šis torrentas neturi nė vieno peer"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "Šis pavadinimas neturi citatų puslapio Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "Tai vaiko profilis: administratoriaus veiksmai čia nepasiekiami."),

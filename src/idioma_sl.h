@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "This profile on this TV"),
   T("Este torrent não tem arquivo de vídeo", "Ta torrent nima video datoteke"),
   T("Este torrent não tem peers agora", "Ta torrent trenutno nima nobenega peera"),
+  T("Este trailer não toca aqui: abrindo o YouTube", ""),
   T("Este título não tem miniaturas", "This title has no thumbnails"),
   T("Este título não tem página de frases no Wikiquote", "Ta naslov nima strani s citati na Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "To je otroški profil: dejanja skrbnika tu niso na voljo."),

@@ -2158,6 +2158,7 @@
   T("Este perfil nesta TV", "هذا الملف الشخصي على هذا التلفاز"),
   T("Este torrent não tem arquivo de vídeo", "هذا التورنت بلا ملف فيديو"),
   T("Este torrent não tem peers agora", "هذا التورنت بلا نظراء الآن"),
+  T("Este trailer não toca aqui: abrindo o YouTube", "لا يمكن تشغيل هذا الإعلان هنا: جارٍ فتح يوتيوب"),
   T("Este título não tem miniaturas", "هذا العنوان بلا صور مصغرة"),
   T("Este título não tem página de frases no Wikiquote", "هذا العنوان بلا صفحة اقتباسات في Wikiquote"),
   T("Este é um perfil infantil: as ações de administrador não ficam disponíveis aqui.", "هذا ملف أطفال: إجراءات المسؤول غير متاحة هنا."),
