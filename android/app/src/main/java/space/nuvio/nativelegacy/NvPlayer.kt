@@ -152,6 +152,13 @@ object NvPlayer {
     }
     @JvmStatic fun iaEstado(): String = space.nuvio.nativelegacy.ai.IaTela.estadoJson()
     @JvmStatic fun iaNaoCena(iniMs: Long) { space.nuvio.nativelegacy.ai.IaTela.naoCena(iniMs) }
+    // Ensinar a IA (editores): as respostas, as prontas para mandar, e a cabeca treinada do servidor
+    @JvmStatic fun iaEnsinar(rotulo: String, fonte: String, ini: Long, fim: Long) = space.nuvio.nativelegacy.ai.IaTela.ensinar(rotulo, fonte, ini, fim)
+    @JvmStatic fun iaAulas(editor: Int, sabidas: String, fim: Int): String =
+        try { space.nuvio.nativelegacy.ai.IaTela.aulasJson(editor != 0, sabidas, fim != 0) } catch (_: Throwable) { "" }
+    @JvmStatic fun iaCabecaVersao(): Int = activity?.applicationContext?.let { space.nuvio.nativelegacy.ai.ModeloCena.versaoGuardada(it) } ?: 0
+    @JvmStatic fun iaCabecaGuardar(resposta: ByteArray): Int =
+        activity?.applicationContext?.let { space.nuvio.nativelegacy.ai.ModeloCena.guardarCabeca(it, String(resposta, Charsets.UTF_8)) } ?: -1
     // O app verdadeiro (ai/ProvaAparelho.kt): o C passa o endereco do servidor (do build) e le
     // "passe\nid desta instalacao\nestado" para os cabecalhos dos pedidos ao servidor.
     @JvmStatic fun provaIniciar(base: String) {

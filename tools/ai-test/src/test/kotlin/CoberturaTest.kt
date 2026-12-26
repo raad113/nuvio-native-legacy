@@ -123,14 +123,14 @@ class CoberturaTelaTest {
         val frames = (0..20).map { s ->
             when (s) {
                 5, 6 -> f(s, nude = 0.9f)
-                14, 15, 16 -> f(s, kiss = 0.8f)
+                13, 14, 15, 16 -> f(s, kiss = 0.8f)
                 else -> f(s)
             }
         }
         val out = RegrasCena.cobertura(frames, RegrasCena.scenes(frames), fora = emptyList())
         assertEquals(listOf(
             Trecho(4_001L, 7_000L, AiSceneKind.NUDITY),
-            Trecho(13_001L, 17_000L, AiSceneKind.KISSING),
+            Trecho(12_001L, 17_000L, AiSceneKind.KISSING),
         ), out)
     }
 

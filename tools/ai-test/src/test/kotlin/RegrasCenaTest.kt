@@ -14,21 +14,21 @@ class RegrasCenaTest {
     @Test fun cleanFilmHasNoScenes() =
         assertTrue(RegrasCena.scenes((0..60 step 2).map { f(it) }).isEmpty())
 
-    @Test fun threeKissingPicturesMakeOneScene() {
-        val scenes = RegrasCena.scenes(listOf(f(10), f(12, kiss = 0.8f), f(14, kiss = 0.6f), f(16, kiss = 0.7f), f(18)))
+    @Test fun fourKissingPicturesMakeOneScene() {
+        val scenes = RegrasCena.scenes(listOf(f(10), f(12, kiss = 0.8f), f(14, kiss = 0.6f), f(16, kiss = 0.7f), f(18, kiss = 0.7f), f(20)))
         assertEquals(1, scenes.size)
         val s = scenes[0]
         assertEquals(AiSceneKind.KISSING, s.kind)
         // Starts just after the last clean picture, ends at the next clean one
         assertEquals(10_001L, s.startMs)
-        assertEquals(18_000L, s.endMs)
+        assertEquals(20_000L, s.endMs)
         assertEquals(0.8f, s.peak, 0.001f)
     }
 
     // Two heads close together scored as kissing on a picture or two (December 2026): a kiss
-    // needs three sure pictures, and one picture is never enough
-    @Test fun twoKissingPicturesAreNotAScene() =
-        assertTrue(RegrasCena.scenes(listOf(f(10), f(12, kiss = 0.7f), f(14, kiss = 0.7f), f(16))).isEmpty())
+    // needs four sure pictures (three until The Handmaid's Tale S2E4), and one picture is never enough
+    @Test fun threeKissingPicturesAreNotAScene() =
+        assertTrue(RegrasCena.scenes(listOf(f(10), f(12, kiss = 0.93f), f(14, kiss = 0.93f), f(15, kiss = 0.93f), f(16))).isEmpty())
 
     @Test fun oneVerySureKissingPictureIsNotAScene() =
         assertTrue(RegrasCena.scenes(listOf(f(10), f(12, kiss = 0.99f), f(14))).isEmpty())

@@ -20,7 +20,6 @@ object ModelosIa {
     private const val BASE = "https://raw.githubusercontent.com/raad113/nuvio-native-legacy/ai-models/"
 
     const val ENCODER = "scene_encoder.onnx"
-    const val HEAD = "scene_head_4.json"
     const val NUDENET = "nudenet_320n.onnx"
 
     private class Arquivo(val nome: String, val tamanho: Long, val sha: String)
@@ -28,7 +27,6 @@ object ModelosIa {
     private val ARQUIVOS = listOf(
         Arquivo(ENCODER, 40_202_217L, "a491b82849217173ef6e730448f72a79b8d5d84592e06653d739df69393b3cf9"),
         Arquivo(NUDENET, 12_150_158L, "c15d8273adad2d0a92f014cc69ab2d6c311a06777a55545f2c4eb46f51911f0f"),
-        Arquivo(HEAD, 277_850L, "58aadef0834b61191cd4066ffe3fc313b6ad3e6ff192068fa3fc53c002b2c996"),
         Arquivo("TINYCLIP_LICENSE.txt", 1_769L, "583acc0d9c74def18ec24e56964421bf1fac1fa2d60451e75e6681d5ae58a3f6"),
         Arquivo("NUDENET_LICENSE.txt", 34_523L, "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef"),
     )

@@ -76,6 +76,7 @@ static jmethodID mTitulo, mDescartar, mMorno, mQuadro;
 // #202 (opcional, como os de cima): velocidade(centesimos). Casca sem ele =
 // sem a linha da velocidade.
 static jmethodID mVelocidade;
+static jmethodID mIaEnsinar, mIaAulas, mIaCabecaVersao, mIaCabecaGuardar;   // iaaula.h
 static jmethodID mIaLigar, mIaEstado, mIaNaoCena, mProvaIniciar, mProvaCabecalho;   // Nuvio Clean Legacy: a IA na TV (ai/IaTela.kt)
 
 static int resolverMetodos(JNIEnv *env) {
@@ -122,6 +123,14 @@ static int resolverMetodos(JNIEnv *env) {
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaEstado = NULL; }
   mIaNaoCena = (*env)->GetStaticMethodID(env, gCls, "iaNaoCena", "(J)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaNaoCena = NULL; }
+  mIaEnsinar = (*env)->GetStaticMethodID(env, gCls, "iaEnsinar", "(Ljava/lang/String;Ljava/lang/String;JJ)V");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaEnsinar = NULL; }
+  mIaAulas = (*env)->GetStaticMethodID(env, gCls, "iaAulas", "(ILjava/lang/String;I)Ljava/lang/String;");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaAulas = NULL; }
+  mIaCabecaVersao = (*env)->GetStaticMethodID(env, gCls, "iaCabecaVersao", "()I");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaCabecaVersao = NULL; }
+  mIaCabecaGuardar = (*env)->GetStaticMethodID(env, gCls, "iaCabecaGuardar", "([B)I");
+  if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mIaCabecaGuardar = NULL; }
   mProvaIniciar = (*env)->GetStaticMethodID(env, gCls, "provaIniciar", "(Ljava/lang/String;)V");
   if ((*env)->ExceptionCheck(env)) { (*env)->ExceptionClear(env); mProvaIniciar = NULL; }
   mProvaCabecalho = (*env)->GetStaticMethodID(env, gCls, "provaCabecalho", "()Ljava/lang/String;");
@@ -1029,6 +1038,55 @@ void iatv_nao_cena(long ini_ms) {
   if (!env || !mIaNaoCena) return;
   (*env)->CallStaticVoidMethod(env, gCls, mIaNaoCena, (jlong)ini_ms);
   fimChamada(env);
+}
+
+// --- Teaching the AI (iaaula.h). The strings are plain ASCII. ---
+void iatv_ensinar(const char *rotulo, const char *fonte, long ini_ms, long fim_ms) {
+  JNIEnv *env = ambiente();
+  if (!env || !mIaEnsinar) return;
+  jstring a = (*env)->NewStringUTF(env, rotulo), b = (*env)->NewStringUTF(env, fonte);
+  if (a && b) (*env)->CallStaticVoidMethod(env, gCls, mIaEnsinar, a, b, (jlong)ini_ms, (jlong)fim_ms);
+  if (a) (*env)->DeleteLocalRef(env, a);
+  if (b) (*env)->DeleteLocalRef(env, b);
+  fimChamada(env);
+}
+char *iatv_aulas(int editor, const char *sabidas, int fim) {
+  JNIEnv *env = ambiente();
+  char *r = NULL;
+  if (!env || !mIaAulas) return NULL;
+  jstring s = (*env)->NewStringUTF(env, sabidas ? sabidas : "");
+  if (!s) { fimChamada(env); return NULL; }
+  jstring js = (jstring)(*env)->CallStaticObjectMethod(env, gCls, mIaAulas, (jint)editor, s, (jint)fim);
+  if (!(*env)->ExceptionCheck(env) && js) {
+    const char *u = (*env)->GetStringUTFChars(env, js, NULL);
+    if (u) { r = strdup(u); (*env)->ReleaseStringUTFChars(env, js, u); }
+  }
+  fimChamada(env);
+  if (js) (*env)->DeleteLocalRef(env, js);
+  (*env)->DeleteLocalRef(env, s);
+  return r;
+}
+int iatv_cabeca_versao(void) {
+  JNIEnv *env = ambiente();
+  if (!env || !mIaCabecaVersao) return 0;
+  jint v = (*env)->CallStaticIntMethod(env, gCls, mIaCabecaVersao);
+  if ((*env)->ExceptionCheck(env)) v = 0;
+  fimChamada(env);
+  return (int)v;
+}
+int iatv_cabeca_guardar(const char *resposta, size_t n) {
+  JNIEnv *env = ambiente();
+  jint v = -1;
+  if (!env || !mIaCabecaGuardar || !resposta || !n || n > 8u * 1024u * 1024u) return -1;
+  jbyteArray b = (*env)->NewByteArray(env, (jsize)n);
+  if (b) {
+    (*env)->SetByteArrayRegion(env, b, 0, (jsize)n, (const jbyte *)resposta);
+    v = (*env)->CallStaticIntMethod(env, gCls, mIaCabecaGuardar, b);
+    if ((*env)->ExceptionCheck(env)) v = -1;
+    (*env)->DeleteLocalRef(env, b);
+  }
+  fimChamada(env);
+  return (int)v;
 }
 
 int video_tocar(const char *u) { return video_tocar_posicao(u, 0.0); }

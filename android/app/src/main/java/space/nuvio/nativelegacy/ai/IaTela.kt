@@ -19,6 +19,7 @@ import space.nuvio.nativelegacy.ai.regras.AiScene
 import space.nuvio.nativelegacy.ai.regras.AiSceneFrame
 import space.nuvio.nativelegacy.ai.regras.AiSceneKind
 import space.nuvio.nativelegacy.ai.regras.Ajudantes
+import space.nuvio.nativelegacy.ai.regras.Aulas
 import space.nuvio.nativelegacy.ai.regras.Lembradas
 import space.nuvio.nativelegacy.ai.regras.RegrasCena
 import space.nuvio.nativelegacy.ai.regras.RegrasLeitura
@@ -49,8 +50,13 @@ object IaTela {
     private const val RAPIDO_POR_MS = 30_000L
     private const val RAPIDO_ATE_MS = 350L
     private const val GUARDADAS_MAX = 200
-    /** Versao da cabeca das notas guardadas (a v4 do Nuvio Clean). */
-    private const val VERSAO_CABECA = 4
+    /** Versao da primeira cabeca (a v5, ModeloCena); as notas guardadas de outra cabeca nao valem. */
+    private const val VERSAO_CABECA = 5
+    private fun versaoNotas() = VERSAO_CABECA + 1000 * ModeloCena.versaoTreinada
+
+    // Ensinar a IA (AulasCena.kt): so com a chave de editor (o C liga a cada passo)
+    private val aulas = Aulas()
+    @Volatile private var ensinando = false
 
     // Estados para a linha do player (o C escreve o texto)
     const val E_DESLIGADA = 0
@@ -114,7 +120,7 @@ object IaTela {
         synchronized(trava) {
             salvar()
             minha = ++geracao
-            frames.clear(); fora.clear(); cenas = emptyList()
+            frames.clear(); fora.clear(); cenas = emptyList(); aulas.limpar(); ensinando = false
             nFotos = 0; nPretas = 0; nClareadas = 0; nCorpo = 0; nCorpoLimpou = 0; nLembradas = 0; msTotal = 0L; relato = ""
             chave = if (ligar) chaveCopia else ""
             ctx = context.applicationContext
@@ -139,6 +145,35 @@ object IaTela {
     /** "Nao e cena" no cartao: a cena da IA que contem [iniMs] nao e mais coberta neste filme. */
     @JvmStatic fun naoCena(iniMs: Long) {
         synchronized(trava) { fora += iniMs to iniMs }
+    }
+
+    /** A resposta do editor sobre um momento (rotulo "safe", "kissing", "nudity" ou "sex"). */
+    @JvmStatic fun ensinar(rotulo: String, fonte: String, iniMs: Long, fimMs: Long) {
+        if (ensinando) aulas.ensinar(rotulo, fonte, iniMs, fimMs)
+    }
+
+    /**
+     * Para o C, a cada 10 s (e com [fim] = 1 antes de desligar): as respostas prontas para
+     * POST /api/teach como {"bags":[...]}, ou "". [sabidas] = as cenas da lista ("tipo,ini,fim;...").
+     */
+    @JvmStatic fun aulasJson(editor: Boolean, sabidas: String, fim: Boolean): String {
+        if (!editor) { if (ensinando) { ensinando = false; aulas.limpar() }; return "" }
+        ensinando = estado != E_DESLIGADA
+        val daIa = synchronized(trava) { cenas.map { it.startMs to it.endMs } }
+        val prontas = aulas.prontas(posMs, Aulas.lerSabidas(sabidas), daIa, fim)
+        if (prontas.isEmpty()) return ""
+        val bags = JSONArray()
+        for (a in prontas) {
+            val quadros = JSONArray()
+            for (q in a.quadros) {
+                val partes = JSONArray()
+                for (p in q.partes) partes.put(JSONObject().put("s", p.escala.toDouble())
+                    .put("q", android.util.Base64.encodeToString(p.q, android.util.Base64.NO_WRAP)))
+                quadros.put(JSONObject().put("t", q.posMs).put("tiles", partes))
+            }
+            bags.put(JSONObject().put("label", a.rotulo).put("source", a.fonte).put("startMs", a.iniMs).put("endMs", a.fimMs).put("frames", quadros))
+        }
+        return JSONObject().put("bags", bags).toString()
     }
 
     /**
@@ -176,6 +211,8 @@ object IaTela {
             return
         }
         if (!vale()) return
+        ModeloCena.escolherCabeca(c)
+        Log.i(TAG, "[ia] head: " + if (ModeloCena.versaoTreinada > 0) "trained version ${ModeloCena.versaoTreinada}" else "first (v$VERSAO_CABECA)")
         carregar(c)
         // Primeiro a frente, no cache do player; sem ele (ou desistindo), pela tela como antes. Quando o
         // motivo passa (o filme ainda nao estava no cache), tenta de novo a cada minuto, ate 8 vezes.
@@ -259,7 +296,7 @@ object IaTela {
                 val claro = clarear(bmp, Ajudantes.ganho(alto))
                 if (claro !== bmp) nClareadas++
                 try {
-                    val notas = avaliar(c, claro) { meio ->
+                    val notas = avaliar(c, claro, pos) { meio ->
                         // O quadrado do meio ja marcado: cobre agora, os lados so somam
                         if (RegrasCena.THRESHOLDS.any { (k, t) -> (meio[k] ?: 0f) >= t }) { adicionar(minha, pos, meio); marcadaEm = pos }
                     }
@@ -312,7 +349,7 @@ object IaTela {
         val claro = clarear(bmp, Ajudantes.ganho(alto))
         if (claro !== bmp) nClareadas++
         try {
-            val notas = avaliar(c, claro) { meio ->
+            val notas = avaliar(c, claro, pos) { meio ->
                 if (RegrasCena.THRESHOLDS.any { (k, t) -> (meio[k] ?: 0f) >= t }) { adicionar(minha, pos, meio); aoMarcar() }
             } ?: return if (ModeloCena.falhou || NudeNet.falhou) Fim.MODELO else Fim.NULO
             nFotos++
@@ -418,7 +455,7 @@ object IaTela {
     }
 
     /** TinyCLIP e, com nota de nudez ou sexo, a conferencia do corpo pelo NudeNet. */
-    private fun avaliar(c: Context, bmp: Bitmap, noMeio: (Map<AiSceneKind, Float>) -> Unit): Map<AiSceneKind, Float>? {
+    private fun avaliar(c: Context, bmp: Bitmap, pos: Long, noMeio: (Map<AiSceneKind, Float>) -> Unit): Map<AiSceneKind, Float>? {
         var caixas: List<space.nuvio.nativelegacy.ai.regras.AiBox>? = null
         var olhou = false
         fun conferir(n: Map<AiSceneKind, Float>): Map<AiSceneKind, Float> {
@@ -426,9 +463,11 @@ object IaTela {
             if (!olhou) { olhou = true; caixas = NudeNet.detectarEmPartes(c, bmp); if (caixas != null) nCorpo++ }
             return caixas?.let { RegrasCena.bodyCheck(n, it) } ?: n
         }
-        val notas = ModeloCena.notas(c, bmp) { meio -> noMeio(conferir(meio)) } ?: return null
+        val partes = if (ensinando) ArrayList<FloatArray>(3) else null
+        val notas = ModeloCena.notas(c, bmp, partes) { meio -> noMeio(conferir(meio)) } ?: return null
         val conf = conferir(notas)
         if (conf != notas) nCorpoLimpou++
+        if (partes != null) aulas.notar(pos, partes, conf)
         return conf
     }
 
@@ -494,7 +533,7 @@ object IaTela {
         val k = chave.takeIf { it.isNotEmpty() } ?: return
         val f = arquivoDe(c, k)
         if (!f.isFile) return
-        val lidas = runCatching { Lembradas.ler(VERSAO_CABECA, f.readText()) }.getOrDefault(emptyList())
+        val lidas = runCatching { Lembradas.ler(versaoNotas(), f.readText()) }.getOrDefault(emptyList())
         synchronized(trava) {
             for (x in lidas) if (frames.none { it.positionMs == x.positionMs }) frames += x
             cenas = RegrasCena.scenes(frames)
@@ -511,7 +550,7 @@ object IaTela {
         runCatching {
             val f = arquivoDe(c, k)
             val tmp = File(f.parentFile, f.name + ".tmp")
-            tmp.writeText(Lembradas.escrever(VERSAO_CABECA, perto))
+            tmp.writeText(Lembradas.escrever(versaoNotas(), perto))
             tmp.renameTo(f)
             val todos = pastaLembradas(c).listFiles { x -> x.name.endsWith(".txt") }?.sortedByDescending { it.lastModified() } ?: emptyList()
             todos.drop(GUARDADAS_MAX).forEach { it.delete() }

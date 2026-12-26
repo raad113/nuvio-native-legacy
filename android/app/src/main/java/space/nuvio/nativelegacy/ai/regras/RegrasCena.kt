@@ -96,10 +96,14 @@ object RegrasCena {
         else -> SINGLE_FRAME_SCORE
     }
 
-    /** Pictures over the threshold a scene of [kind] needs (a kiss: three in one run). */
+    /** Pictures over the threshold a scene of [kind] needs (a kiss: four in one run). */
     fun minPictures(kind: AiSceneKind): Int = if (kind == AiSceneKind.KISSING) KISSING_MIN_PICTURES else 2
 
-    const val KISSING_MIN_PICTURES = 3
+    /**
+     * 3 -> 4 (25 December 2026, the owner: "it is too sensitive"). The Handmaid's Tale S2E4: the
+     * scene the owner rejected had 3 pictures at 0.93; the other three had 4, 7 and 6.
+     */
+    const val KISSING_MIN_PICTURES = 4
 
     /** Body check: nudity stays only with a bare body part this sure (NudeNet). */
     const val BODY_NUDITY_PART = 0.40f

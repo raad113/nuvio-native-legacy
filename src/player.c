@@ -178,6 +178,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 #include "seekgesto.h"    // .tpk: seek gesture (owner-tuned values, SEEKG_PADRAO)
 #include "video_seekretry.h"
 #include "cleanstream.h"   // Nuvio Clean Legacy: scene skipping and muting (stage 1)
+#include "iaaula.h"
 #include "iatv.h"          // Nuvio Clean Legacy: the AI on this TV (Android)
 #include "perfilinfantil.h"
 // Sem tecla por este tempo, o avanco termina: manda a posicao ao pipeline e
@@ -5958,15 +5959,20 @@ static void iaZerarEstado(void) {
   memset(&iaTv, 0, sizeof iaTv); iaN = 0; iaDicasMarca = 0; iaEstadoVisto = -1; iaRelatoVisto[0] = 0;
   iaLidoEm = iaDicasEm = SDL_GetTicks();
 }
+static void cleanNomeArquivo(char *nome, size_t cap, const char *url);
+static void iaAulasFim(void) { iaaula_fim(cleanItens, cleanN, cleanstream_alinhado(NULL) > 0); }
 static void iaComecar(const char *chave) {
-  if (iaLigada) iaDicasMandar();
+  if (iaLigada) { iaDicasMandar(); iaAulasFim(); }
   snprintf(iaChave, sizeof iaChave, "%s", chave);
   iaZerarEstado();
+  { char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
+    iaaula_filme(cleanImdb, cleanT, cleanE, nome); }
+  iaaula_cabeca();
   iatv_ligar(1, iaChave); iaLigada = 1;
   printf("[ia] on for this copy\n"); fflush(stdout);
 }
 static void iaParar(void) {
-  if (iaLigada) { iaDicasMandar(); iatv_ligar(0, ""); printf("[ia] off\n"); fflush(stdout); }
+  if (iaLigada) { iaDicasMandar(); iaAulasFim(); iatv_ligar(0, ""); printf("[ia] off\n"); fflush(stdout); }
   iaLigada = 0; iaZerarEstado();
 }
 // NUVIO CLEAN LEGACY: QUADROS PERDIDOS NA REPRODUCAO (o dono, 21/12/2026: "pequenos engasgos aqui e
@@ -6003,6 +6009,7 @@ static void iaQuadro(void) {
   if (iaLigada && !ajustes_ia_tv()) { iaParar(); return; }   // desligada no meio: a cobertura sai ja
   if (!iaLigada || SDL_GetTicks() - iaLidoEm < 1000u) return;
   iaLidoEm = SDL_GetTicks();
+  iaaula_passo(cleanItens, cleanN, cleanstream_alinhado(NULL) > 0);
   static char cru[16384];
   if (iatv_estado_cru(cru, sizeof cru) <= 0 || iatv_ler(cru, &iaTv) < 0) return;
   iaN = iatv_itens(&iaTv, iaItens, IATV_COBRIR_MAX);
@@ -6406,6 +6413,7 @@ static int cleanTeclaIa(SDL_Keycode k) {
     if (cleanNIaFora < 32) { snprintf(cleanIaFora[cleanNIaFora].ref, 17, "%s", it->ref_id); cleanIaFora[cleanNIaFora].a = it->srv_ini; cleanNIaFora++; }
     if (it->ia == 2) iatv_nao_cena(it->srv_ini);   // a IA desta TV: nao cobre mais esta cena neste filme
     else cleanstream_ia_errada(it);
+    iaaula_ensinar("safe", "not_a_scene", it->ini_ms, it->fim_ms);
     player_toast(i18n("Obrigado"), 2000u);
     cleanCobreCartao = 0; cleanSemCobertura();
     return 1;
@@ -6490,6 +6498,7 @@ static void cleanMandarMarca(int tipo) {
   if (tipo < 0 || tipo >= 5) { player_toast(i18n("Cancelado. Nada foi enviado."), 2500u); return; }
   char nome[300]; cleanNomeArquivo(nome, sizeof nome, comVideo ? video_url_atual() : "");
   cleanstream_marcar(cleanEscIni, cleanEscFim, CLEAN_TIPOS[tipo].cat, CLEAN_TIPOS[tipo].sev, CLEAN_TIPOS[tipo].canal, CLEAN_TIPOS[tipo].com, nome);
+  if (strcmp(CLEAN_TIPOS[tipo].canal, "audio")) iaaula_ensinar(iaaula_rotulo(CLEAN_TIPOS[tipo].cat, CLEAN_TIPOS[tipo].sev), "mark", cleanEscIni, cleanEscFim);
   printf("[nuvioclean] marked %s %ld-%ld s on this copy\n", CLEAN_TIPOS[tipo].com, cleanEscIni / 1000, cleanEscFim / 1000); fflush(stdout);
   player_toast(i18n("Enviando..."), 2000u);
 }
@@ -6673,6 +6682,7 @@ static int edTecla(SDL_Keycode k) {
       const char *com = !strcmp(it->categoria, "kissing") ? "Kissing (AI, checked by an editor on TV)" :
                         !strcmp(it->categoria, "sex") ? "Sexual scene (AI, checked by an editor on TV)" : "Nudity (AI, checked by an editor on TV)";
       cleanstream_marcar(it->ini_ms, it->fim_ms, cat, sev, "both", com, nome);
+      iaaula_ensinar(iaaula_rotulo(cat, sev), "right", it->ini_ms, it->fim_ms);
       printf("[nuvioclean] editor marked AI %s %ld-%ld s on this copy\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
       player_toast(i18n("Enviando..."), 2000u);
     }
@@ -6682,6 +6692,7 @@ static int edTecla(SDL_Keycode k) {
   if (ok && edFoco == 1) {
     if (cleanNIaFora < 32) { snprintf(cleanIaFora[cleanNIaFora].ref, 17, "%s", it->ref_id); cleanIaFora[cleanNIaFora].a = it->srv_ini; cleanNIaFora++; }
     if (it->ia == 2) iatv_nao_cena(it->srv_ini); else cleanstream_ia_errada(it);
+    iaaula_ensinar("safe", "not_a_scene", it->ini_ms, it->fim_ms);
     printf("[nuvioclean] editor: not a scene, AI %s %ld-%ld s\n", it->categoria, it->ini_ms / 1000, it->fim_ms / 1000); fflush(stdout);
     player_toast(i18n("Obrigado"), 2000u);
     edFechar();
