@@ -142,6 +142,7 @@ static void estado(int controles) {
 
 
 extern void player_shot_marca(int cartaoIa);
+extern int player_shot_tocando(void);
 extern int player_shot_marcando(long *ini), player_shot_cartao_ia(void), player_shot_marca_botao(void), player_shot_controles(void);
 static void tecladoEv(int tipo, SDL_Keycode k, int rep) {
   SDL_Event ev; memset(&ev, 0, sizeof ev); ev.type = tipo; ev.key.keysym.sym = k; ev.key.repeat = rep; player_evento(&ev);
@@ -212,6 +213,26 @@ int main(int argc, char **argv) {
   // 5. after a jump: from where it is now
   estado(1); player_shot_marca(0); player_shot_estado(relogio, 300.0f, 3360.0f, 1, esc, 0, 0); toque(SDLK_RETURN);
   assert(player_shot_marcando(&ini) == 1 && ini == 300000); toque(SDLK_ESCAPE);
+  // 6. "when holding ok it stops and get back" (25/12/2026): the film never stops while OK is held, and a
+  // short press pauses / resumes when it is let go
+  for (int c = 0; c < 2; c++) {
+    estado(c); player_shot_marca(0); if (c) player_shot_foco(0, 0);
+    assert(player_shot_tocando());
+    tecladoEv(SDL_KEYDOWN, SDLK_RETURN, 0); assert(player_shot_tocando());
+    for (int i = 0; i < 14; i++) { SDL_Delay(50); tecladoEv(SDL_KEYDOWN, SDLK_RETURN, 1); assert(player_shot_tocando()); }
+    assert(player_shot_marcando(NULL) == 1);
+    // the same press seen as a new one (some remotes) doesn't end the mark
+    tecladoEv(SDL_KEYDOWN, SDLK_RETURN, 0); assert(player_shot_marcando(NULL) == 1 && player_shot_tocando());
+    tecladoEv(SDL_KEYUP, SDLK_RETURN, 0); assert(player_shot_marcando(NULL) == 1 && player_shot_tocando());
+    toque(SDLK_ESCAPE);
+    estado(c); player_shot_marca(0); if (c) player_shot_foco(0, 0);
+    toque(SDLK_RETURN); assert(!player_shot_tocando() && player_shot_controles());
+    toque(SDLK_RETURN); assert(player_shot_tocando());
+    // the first press after a mark ends it at once
+    estado(c); player_shot_marca(0); if (c) player_shot_foco(0, 0); segurar();
+    player_shot_estado(relogio, 20.0f, 3360.0f, 1, 0, 0, 0); toque(SDLK_RETURN); assert(player_shot_marcando(NULL) == 2); toque(SDLK_ESCAPE);
+  }
+  puts("ok  holding OK never stops the film; a short press still pauses");
   puts("marcar_shot: ok");
   fflush(stdout); _exit(0);
 }

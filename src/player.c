@@ -480,6 +480,7 @@ static int trechoPulavel(double *fim) { int tipo; return skipDisponivel() && int
 static void cleanIniciar(const char *imdb, int t, int e);
 static void cleanParar(void);
 static int  cleanTecla(SDL_Keycode k);
+static int  cleanOkDireto;   // o OK curto, entregue ao soltar (cleanTeclaMarca)
 static int  cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k);   // Nuvio Clean Legacy: segurar OK marca
 static void cleanLeituraPasso(double folga, int sensivel);
 static float duracaoSeg = PLR_DUR_PADRAO;
@@ -4326,13 +4327,15 @@ void player_evento(const SDL_Event *e) {
     else if (r == DVT_EV_HDR10) { video_dv_recusar(); video_dv_tela(0); }
     if (r != DVT_EV_NADA) return;
   }
-  if (reacao_evento(e, visivel)) return;
-  { int r = posplay_evento(e);
-    if (r) { if (r == 2) acordar(); return; } }
+  if (!cleanOkDireto) {   // o toque de OK ja aceito ao descer nao passa de novo por estes
+    if (reacao_evento(e, visivel)) return;
+    { int r = posplay_evento(e);
+      if (r) { if (r == 2) acordar(); return; } }
+  }
   if (aberto && e->type == SDL_KEYUP) cleanTeclaMarca(e, e->key.keysym.sym);   // soltou o OK
   if (!aberto || saindo || e->type != SDL_KEYDOWN) return;
   SDL_Keycode k = e->key.keysym.sym;
-  if (cleanTeclaMarca(e, k)) return;   // Nuvio Clean Legacy: marcar (antes de tudo: a escolha e a marcacao tomam o controle)
+  if (!cleanOkDireto && cleanTeclaMarca(e, k)) return;   // Nuvio Clean Legacy: marcar (antes de tudo: a escolha e a marcacao tomam o controle)
   if (e->key.repeat && confirmacaoTransporteRetida &&
       (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) return;
 
@@ -6038,9 +6041,11 @@ static void iaDesenharLinha(void) {
 }
 
 // --- Marcar uma cena que faltou (como o Nuvio Clean): segurar OK comeca, OK termina, escolher ---
-#define CLEAN_SEGURAR_MS 700u
+#define CLEAN_SEGURAR_MS 500u   // como o toque longo do Android
 #define CLEAN_ESCOLHA_MS 10000u
 static Uint32 cleanOkDesde; static long cleanOkPos;
+static int cleanOkPreso; static Uint32 cleanMarcaDesde;   // o OK que comecou a marca ainda nao foi solto
+static int cleanOkNaoPode;      // OK segurado onde nao se marca: dito uma vez no registro
 static int cleanOkCartao;       // o OK desceu num cartao da IA: ele so vale ao soltar (segurado, marca)
 static long cleanCtrlPos;       // onde o filme estava quando os controles subiram: o inicio da marca do escudo
 static long cleanMarcaIni;
@@ -6052,7 +6057,7 @@ static const struct { const char *rot, *cat, *sev, *canal, *com; } CLEAN_TIPOS[6
   { "Viol\xc3\xaancia", "violence", "medium", "both", "Violence (marked on TV)" },
   { "Palavr\xc3\xa3o", "language", "medium", "audio", "Strong language (marked on TV)" },
   { "Cancelar", NULL, NULL, NULL, NULL } };
-static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanOkCartao = 0; cleanMarcando = 0; cleanEscolha = 0; }
+static void cleanMarcaZerar(void) { cleanOkDesde = 0; cleanOkPreso = 0; cleanOkNaoPode = 0; cleanOkCartao = 0; cleanMarcando = 0; cleanEscolha = 0; }
 
 static void edZerar(void);
 static void cleanZerar(void) {
@@ -6461,6 +6466,7 @@ static int cleanPodeMarcar(void) {
 }
 static void cleanMarcaComecar(long ini, const char *como) {
   cleanOkDesde = 0; cleanOkCartao = 0; cleanMarcando = 1; cleanMarcaIni = ini < 0 ? 0 : ini;
+  cleanOkPreso = 1; cleanMarcaDesde = SDL_GetTicks();
   if (!tocando) alternarTocando();
   esconderControles();
   printf("[nuvioclean] marking started at %ld s (%s)\n", cleanMarcaIni / 1000, como); fflush(stdout);
@@ -6492,9 +6498,14 @@ static int cleanEhVoltar(SDL_Keycode k) { return k == SDLK_ESCAPE || k == SDLK_A
 static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
   if (e->type == SDL_KEYUP) { 
     if (!cleanEhOk(k)) return 0;
-    int cartao = cleanOkDesde && cleanOkCartao;
-    cleanOkDesde = 0; cleanOkCartao = 0;
-    if (cartao && cleanCartaoIaAberto()) cleanTecla(SDLK_RETURN);   // toque curto: o botao do cartao
+    int toque = cleanOkDesde != 0, cartao = toque && cleanOkCartao;
+    cleanOkDesde = 0; cleanOkCartao = 0; cleanOkPreso = 0; cleanOkNaoPode = 0;
+    if (cartao) { if (cleanCartaoIaAberto()) cleanTecla(SDLK_RETURN); }   // toque curto: o botao do cartao
+    else if (toque) {   // toque curto: o OK de sempre (pausa/retoma), agora que se sabe que nao era "segurar"
+      SDL_Event t = *e;
+      t.type = SDL_KEYDOWN; t.key.type = SDL_KEYDOWN; t.key.state = SDL_PRESSED; t.key.repeat = 0;
+      cleanOkDireto = 1; player_evento(&t); cleanOkDireto = 0;
+    }
     return 0;
   }
   // A escolha do tipo toma o controle
@@ -6508,6 +6519,8 @@ static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
   // Marcando: OK termina, Voltar cancela
   if (cleanMarcando) {
     if (cleanEhOk(k)) {
+      // Ainda o mesmo aperto que comecou a marca (ha controles que repetem a tecla como apertos novos)
+      if (cleanOkPreso && SDL_GetTicks() - cleanMarcaDesde < 1500u) return 1;
       if (!e->key.repeat) { cleanMarcaTerminar(); esconderControles(); }
       return 1;
     }
@@ -6515,13 +6528,20 @@ static int cleanTeclaMarca(const SDL_Event *e, SDL_Keycode k) {
     return 0;
   }
   if (!cleanEhOk(k)) return 0;
-  // Segurar OK: o primeiro toque segue o caminho de sempre (pausa); as repeticoes ate 700 ms sao
-  // engolidas; aos 700 ms comeca a marcar (o filme volta a tocar)
-  if (!e->key.repeat) {
-    if (cleanPodeMarcar()) { cleanOkDesde = SDL_GetTicks(); cleanOkPos = (long)(posSeg * 1000.0f); if (!cleanOkDesde) cleanOkDesde = 1; }
-    else cleanOkDesde = 0;
-    cleanOkCartao = cleanOkDesde && cleanCartaoIaAberto();
-    return cleanOkCartao;
+  // Segurar OK: o filme NAO para (o dono, 25/12/2026: "when holding ok it stops and get back"; antes o aperto
+  // pausava na hora e a marca retomava aos 700 ms). O toque curto vale ao soltar; aos 500 ms comeca a marca.
+  if (!e->key.repeat && !cleanOkDesde) {
+    cleanOkNaoPode = 0;
+    if (!cleanPodeMarcar()) return 0;
+    cleanOkDesde = SDL_GetTicks(); cleanOkPos = (long)(posSeg * 1000.0f); if (!cleanOkDesde) cleanOkDesde = 1;
+    cleanOkCartao = cleanCartaoIaAberto();
+    return 1;
+  }
+  if (!cleanOkDesde && !cleanOkNaoPode && comVideo) {
+    cleanOkNaoPode = 1;
+    printf("[nuvioclean] OK held, no marking here: %s\n", !cleanBotaoMudo() ? "skipping off, a children's profile or no title" :
+           pausao_visivel() ? "pause panel" : cleanCartao >= 0 ? "scene card" : trechoPulavel(NULL) || skipFoco ? "skip button" : "another button or not playing");
+    fflush(stdout);
   }
   if (!cleanOkDesde) return 0;
   if (SDL_GetTicks() - cleanOkDesde < CLEAN_SEGURAR_MS) return 1;
@@ -6535,6 +6555,7 @@ static void cleanMarcaQuadro(void) {
   if (cleanOkDesde && SDL_GetTicks() - cleanOkDesde >= CLEAN_SEGURAR_MS) {
     const Uint8 *t = SDL_GetKeyboardState(NULL);
     if (t && (t[SDL_SCANCODE_RETURN] || t[SDL_SCANCODE_KP_ENTER] || t[SDL_SCANCODE_SPACE])) cleanMarcaComecar(cleanOkPos, "OK held");
+    else if (SDL_GetTicks() - cleanOkDesde > 3000u) { cleanOkDesde = 0; cleanOkCartao = 0; }   // a soltura se perdeu
   }
   int r = cleanstream_marca_resultado();
   if (r == 2) player_toast(i18n("Enviado ✓ Já vale para todos. Obrigado!"), 4000u);
@@ -6613,6 +6634,7 @@ static void edFechar(void) {
 #ifdef NV_SHOT_HOOKS
 void player_shot_marca(int cartaoIa) { snprintf(cleanChave, sizeof cleanChave, "tt1"); edCartao = cartaoIa; cleanCtrlPos = (long)(posSeg * 1000.0f); }
 int player_shot_cartao_ia(void) { return edCartao; }
+int player_shot_tocando(void) { return tocando; }
 int player_shot_marca_botao(void) { return PLR_MARCA; }
 int player_shot_controles(void) { return visivel; }
 #endif
