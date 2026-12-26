@@ -68,4 +68,22 @@ class AjudantesTest {
         assertEquals(61, kept.size)
         assertEquals(70_000L, kept.first().positionMs)
     }
+
+    // 26 Dec 2026: a 4K film came out dark in every copy and nearly half of it counted as black
+    @Test fun aDarkCopyLowersTheBlackLine() {
+        val l = Luz()
+        repeat(19) { l.notar(50) }
+        assertEquals(-1, l.nivel); assertEquals(Ajudantes.PRETO, l.preto)
+        repeat(60) { l.notar(20) }; repeat(30) { l.notar(60) }
+        assertEquals(60, l.nivel); assertEquals(9, l.preto)
+        assertTrue(20 >= l.preto); assertEquals(9f, Ajudantes.ganho(20, l.preto, l.ganhoMax), 0.01f)
+        // A normal film, dark scenes and all, stays as before
+        val n = Luz()
+        repeat(100) { n.notar(20) }; repeat(60) { n.notar(220) }
+        assertEquals(Ajudantes.PRETO, n.preto); assertEquals(4f, n.ganhoMax, 0f); assertEquals(1f, Ajudantes.ganho(20, n.preto, n.ganhoMax), 0f)
+        l.limpar(); assertEquals(-1, l.nivel)
+        // A wholly black start: no division by zero, still black
+        val p = Luz(); repeat(30) { p.notar(0) }
+        assertEquals(8, p.preto); assertTrue(p.ganhoMax <= 10f)
+    }
 }

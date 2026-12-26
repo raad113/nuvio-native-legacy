@@ -359,6 +359,25 @@ object RegrasCena {
         return out.sortedBy { it.ini }
     }
 
+    /** Um momento de beijo acima do limite com imagens de menos para ser cena: so para o registro. */
+    data class Quase(val posMs: Long, val pico: Float, val fotos: Int)
+
+    /** Os beijos que nao chegaram a [KISSING_MIN_PICTURES] imagens, na ordem do filme. */
+    fun quaseBeijos(frames: List<AiSceneFrame>, scenes: List<AiScene>): List<Quase> {
+        val limite = THRESHOLDS.getValue(AiSceneKind.KISSING)
+        val out = mutableListOf<Quase>()
+        var ultima = 0L
+        for (f in frames.sortedBy { it.positionMs }) {
+            val n = f.scores[AiSceneKind.KISSING] ?: 0f
+            if (n < limite || scenes.any { it.kind == AiSceneKind.KISSING && f.positionMs in it.startMs..it.endMs }) continue
+            val q = out.lastOrNull()
+            if (q != null && f.positionMs - ultima <= JOIN_MS) out[out.size - 1] = q.copy(pico = maxOf(q.pico, n), fotos = q.fotos + 1)
+            else out += Quase(f.positionMs, n, 1)
+            ultima = f.positionMs
+        }
+        return out
+    }
+
     /** As cenas que vao como dicas: sem as que o espectador disse que nao eram cena ([fora]). */
     fun partilhaveis(scenes: List<AiScene>, fora: List<Pair<Long, Long>>): List<AiScene> =
         scenes.filterNot { s -> fora.any { (a, b) -> s.startMs <= b && a < s.endMs } }

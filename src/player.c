@@ -5910,7 +5910,7 @@ static struct { char ref[17]; long a; } cleanIaSemCartao; static char cleanIaLog
 static CleanItem cleanCobreItem;   // o item coberto agora (da lista ou da IA desta TV)
 // A IA desta TV pela tela (iatv.h): ligada a cada copia com o ajuste, lida uma vez por segundo
 static IaTvEstado iaTv; static CleanItem iaItens[IATV_COBRIR_MAX]; static int iaN, iaLigada, iaEstadoVisto = -1;
-static Uint32 iaLidoEm, iaDicasEm; static unsigned iaDicasMarca; static char iaRelatoVisto[320], iaChave[160];
+static Uint32 iaLidoEm, iaDicasEm; static unsigned iaDicasMarca; static char iaRelatoVisto[640], iaChave[160];
 static int cleanBaixoVol = -1;   // o volume baixo aplicado (-1 = nenhum)
 static CleanMudo *cleanMudosEmb, *cleanMudosTela; static int cleanNEmb, cleanNTela;
 static CleanMudo cleanMudosIng[CLEAN_MUDOS_MAX]; static int cleanNIng; static Uint32 cleanMudosIngEm;

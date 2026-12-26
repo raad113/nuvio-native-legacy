@@ -40,6 +40,17 @@ static int medicao(const char *l) {
 // As linhas do Nuvio Clean (IA, pagina do ator, pulos, congelamento) tem uma parte so delas, as mais
 // novas: o comeco da sessao e as linhas do catalogo/Trakt as empurravam para fora (log do dono, 19/12/2026)
 #define CLEANRELATO_NC 3000
+// O estado da IA de minuto em minuto ("[ia] state 3, ...: N pictures"): so o mais novo de cada sequencia
+// interessa. Dez deles empurravam para fora por que a leitura a frente nao ligou (logs do dono, 26/12/2026).
+static int iaPeriodica(const char *l) {
+  const char *f = strchr(l, '\n'), *p = strstr(l, " pictures (");
+  return !strncmp(l, "[ia] state ", 11) && p && (!f || p < f);
+}
+static int iaRepetida(const char *l) {
+  if (!iaPeriodica(l)) return 0;
+  const char *q = strstr(l, "\n[ia]");
+  return q && iaPeriodica(q + 1);
+}
 static int linhaNc(const char *l) {
   static const char *const P[] = { "[nuvioclean]", "[ia]", "[pessoa]", "[congelou]", "[relato-3s]", "[video] 30 s", "[arranque] etapa", NULL };
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
@@ -95,8 +106,9 @@ static char *semMedicoes(const char *t, int *fora, char *chaves, size_t nch, cha
     if (medicao(l)) (*fora)++;
     else {
       memcpy(w, l, k); w += k;
-      if (nc && knc > 2 && linhaNc(l)) juntaChave(nc, &k3, knc, l, k, 1);
-      if (chave(l) && fim) {
+      int rep = iaRepetida(l);
+      if (nc && knc > 2 && !rep && linhaNc(l)) juntaChave(nc, &k3, knc, l, k, 1);
+      if (!rep && chave(l) && fim) {
         if (k1 + k < meio - 1) juntaChave(chaves, &k1, meio, l, k, 0);
         else juntaChave(fim, &k2, meio, l, k, 1);
       }

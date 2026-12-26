@@ -24,7 +24,7 @@ typedef struct {
   int nc, ns;
   IaTvCena cobrir[IATV_COBRIR_MAX];
   IaTvCena cenas[IATV_CENAS_MAX];
-  char relato[320];
+  char relato[640];
 } IaTvEstado;
 
 // Le o JSON do Kotlin ({"e","p","c":[{"a","b","k","o":1 = fim nao conhecido}],"s":[{"a","b","k","m","f"}],"r"}). 0, ou -1 (estado zerado).

@@ -20,12 +20,42 @@ object Ajudantes {
      * Quanto clarear uma imagem escura (como o Nuvio Clean): ja clara (>= 180) ou quase preta
      * (< [PRETO]) fica como esta (ruido clareado parecia pele); as outras ate 4 vezes.
      */
-    fun ganho(alto: Int): Float = if (alto >= 180 || alto < PRETO) 1f else (180f / alto).coerceAtMost(4f)
+    fun ganho(alto: Int, preto: Int = PRETO, maximo: Float = 4f): Float =
+        if (alto >= 180 || alto < preto) 1f else (180f / alto).coerceAtMost(maximo)
 
     /** Cor media de uma copia que saiu verde ou roxa (Dolby Vision lido pela PixelCopy). */
     fun corEstranha(r: Int, g: Int, b: Int): Boolean {
         if (maxOf(r, g, b) < 40) return false
         return (g > r + 60 && g > b + 60) || (r > g + 60 && b > g + 60)
+    }
+}
+
+/**
+ * Quao clara e a copia DESTE filme. Um filme em HDR pode sair todo escuro na copia da tela: com o limite
+ * fixo, quase metade das imagens de um filme em 4K contou como preta e nao foi avaliada (1298 de ~2900, log
+ * do dono, 26/12/2026). O nivel e o percentil 90 do "alto" das ultimas 200 imagens; so abaixo de
+ * [ESCURO] (nenhum filme normal fica ali) o limite de preta desce e o clareamento sobe, na mesma razao.
+ */
+class Luz {
+    private val altos = ArrayDeque<Int>()
+
+    fun notar(alto: Int) {
+        if (alto < 0) return
+        altos.addLast(alto)
+        if (altos.size > 200) altos.removeFirst()
+    }
+
+    /** -1 com menos de 20 imagens. */
+    val nivel: Int get() = if (altos.size < 20) -1 else altos.sorted()[altos.size * 90 / 100]
+    private val escura: Boolean get() = nivel in 0 until ESCURO
+    val preto: Int get() = if (escura) (Ajudantes.PRETO * nivel / 200).coerceAtLeast(PRETO_MIN) else Ajudantes.PRETO
+    val ganhoMax: Float get() = if (escura) (4f * 200 / nivel.coerceAtLeast(1)).coerceAtMost(GANHO_MAX) else 4f
+    fun limpar() = altos.clear()
+
+    companion object {
+        const val ESCURO = 100
+        const val PRETO_MIN = 8
+        const val GANHO_MAX = 10f
     }
 }
 

@@ -135,12 +135,28 @@ static void quadros_lentos(void) {
   free(c); free(t);
 }
 
+// 26 Dec 2026: the AI's once-a-minute lines pushed out why it wasn't reading ahead
+static void ia_de_minuto_em_minuto(void) {
+  size_t cap = 400000; char *t = malloc(cap); size_t k = 0;
+  k += (size_t)snprintf(t + k, cap - k, "[ia] state 3, 0 scene(s): reading ahead off: the reason\n");
+  for (int i = 1; i <= 60; i++) {
+    k += (size_t)snprintf(t + k, cap - k, "[ia] state 3, 0 scene(s): %d pictures (821 ms each), 19 black (not checked), brightened 1510, body check 110\n", i * 100);
+    for (int j = 0; j < 40; j++) k += (size_t)snprintf(t + k, cap - k, "[rede] line %d with a lot of text after it to fill the log up\n", j);
+  }
+  k += (size_t)snprintf(t + k, cap - k, "[ia] off\n");
+  char *c = cleanrelato_corpo("error", "3.1.29", "android", NULL, t);
+  assert(c && strstr(c, "reading ahead off: the reason") && strstr(c, ": 6000 pictures"));
+  assert(!strstr(c, ": 3000 pictures"));
+  free(c); free(t);
+}
+
 int main(void) {
+  ia_de_minuto_em_minuto();
   anotacoes();
   linhas_chave();
   sem_medicoes();
   cabeca();
   url(); corpo(); so_o_fim(); utf8(); linhas_nuvio_clean(); quadros_lentos();
-  printf("ok: cleanrelato (10 tests)\n");
+  printf("ok: cleanrelato (11 tests)\n");
   return 0;
 }

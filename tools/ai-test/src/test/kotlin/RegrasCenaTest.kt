@@ -145,4 +145,13 @@ class RegrasCenaTest {
         assertEquals(listOf(2, 2), sparse.map { it.pictures })
         assertTrue(RegrasCena.scenes(listOf(f(0), f(10, sex = 0.9f), f(15), f(20, sex = 0.9f), f(22))).isEmpty())
     }
+
+    // For the log: kisses over the line that had too few pictures to be a scene
+    @Test fun nearKissesAreListed() {
+        val fr = listOf(f(0), f(2, kiss = 0.7f), f(4, kiss = 0.8f), f(6, kiss = 0.65f), f(8), f(40), f(60, kiss = 0.7f), f(62),
+            f(100, kiss = 0.9f), f(102, kiss = 0.9f), f(104, kiss = 0.9f), f(106, kiss = 0.9f), f(108))
+        val q = RegrasCena.quaseBeijos(fr, RegrasCena.scenes(fr))
+        assertEquals(listOf(2_000L to 3, 60_000L to 1), q.map { it.posMs to it.fotos })
+        assertEquals(0.8f, q[0].pico, 0.001f)
+    }
 }

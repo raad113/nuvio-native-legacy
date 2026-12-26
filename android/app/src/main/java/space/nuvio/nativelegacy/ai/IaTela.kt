@@ -100,6 +100,9 @@ object IaTela {
     @Volatile private var nLembradas = 0
     @Volatile private var msTotal = 0L
     @Volatile private var relato = ""
+    /** Por que a leitura a frente nao esta ligada ("" = ligada ou ainda nao tentada). */
+    @Volatile private var semFrente = ""
+    private val luz = Luz()   // so o fio da IA deste filme a usa
     // Lendo a frente no cache do player (LeitorCache): a cobertura usa as regras do cache
     @Volatile private var adiante = false
     @Volatile private var leitorAtual: LeitorCache? = null
@@ -121,7 +124,7 @@ object IaTela {
             salvar()
             minha = ++geracao
             frames.clear(); fora.clear(); cenas = emptyList(); aulas.limpar(); ensinando = false
-            nFotos = 0; nPretas = 0; nClareadas = 0; nCorpo = 0; nCorpoLimpou = 0; nLembradas = 0; msTotal = 0L; relato = ""
+            nFotos = 0; nPretas = 0; nClareadas = 0; nCorpo = 0; nCorpoLimpou = 0; nLembradas = 0; msTotal = 0L; relato = ""; semFrente = ""
             chave = if (ligar) chaveCopia else ""
             ctx = context.applicationContext
             estado = if (ligar) E_COMECANDO else E_DESLIGADA
@@ -214,6 +217,7 @@ object IaTela {
             return
         }
         if (!vale()) return
+        luz.limpar()
         ModeloCena.escolherCabeca(c)
         Log.i(TAG, "[ia] head: " + if (ModeloCena.versaoTreinada > 0) "trained version ${ModeloCena.versaoTreinada}" else "first (v$VERSAO_CABECA)")
         carregar(c)
@@ -225,6 +229,7 @@ object IaTela {
             rodadas++
             if (porque == PARAR || porque == null || !vale()) return
             val deNovo = porque.startsWith(DE_NOVO) && rodadas < 8
+            semFrente = porque.removePrefix(DE_NOVO)
             relato = "reading ahead off: ${porque.removePrefix(DE_NOVO)}" + if (deNovo) " (trying again in a minute)" else ""
             Log.i(TAG, "[ia] $relato")
             synchronized(trava) { if (vale()) estado = E_VENDO else return }
@@ -277,8 +282,8 @@ object IaTela {
             try {
                 val px = IntArray(bmp.width * bmp.height)
                 bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-                val alto = Ajudantes.alto(px)
-                if (alto in 0 until Ajudantes.PRETO) {
+                val alto = Ajudantes.alto(px); luz.notar(alto)
+                if (alto in 0 until luz.preto) {
                     // Quase preta: nao e avaliada, conta como limpa
                     nPretas++
                     adicionar(minha, pos, AiSceneKind.entries.associateWith { 0f })
@@ -296,7 +301,7 @@ object IaTela {
                     continue
                 }
                 corFalhas = 0
-                val claro = clarear(bmp, Ajudantes.ganho(alto))
+                val claro = clarear(bmp, Ajudantes.ganho(alto, luz.preto, luz.ganhoMax))
                 if (claro !== bmp) nClareadas++
                 try {
                     val notas = avaliar(c, claro, pos) { meio ->
@@ -339,8 +344,8 @@ object IaTela {
     private fun processar(c: Context, minha: Int, pos: Long, bmp: Bitmap, aoMarcar: () -> Unit): Fim {
         val px = IntArray(bmp.width * bmp.height)
         bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-        val alto = Ajudantes.alto(px)
-        if (alto in 0 until Ajudantes.PRETO) {
+        val alto = Ajudantes.alto(px); luz.notar(alto)
+        if (alto in 0 until luz.preto) {
             nPretas++
             adicionar(minha, pos, AiSceneKind.entries.associateWith { 0f })
             return Fim.PRETA
@@ -349,7 +354,7 @@ object IaTela {
         for (p in px) { r += (p shr 16) and 0xFF; g += (p shr 8) and 0xFF; b += p and 0xFF }
         val n = px.size.coerceAtLeast(1)
         if (Ajudantes.corEstranha((r / n).toInt(), (g / n).toInt(), (b / n).toInt())) return Fim.COR
-        val claro = clarear(bmp, Ajudantes.ganho(alto))
+        val claro = clarear(bmp, Ajudantes.ganho(alto, luz.preto, luz.ganhoMax))
         if (claro !== bmp) nClareadas++
         try {
             val notas = avaliar(c, claro, pos) { meio ->
@@ -397,6 +402,7 @@ object IaTela {
                 if (!vale()) return null
                 adiante = true
                 estado = E_ADIANTE
+                semFrente = ""
                 relato = "reading ahead on (decoder ${leitor.decoder})"
             }
             Log.i(TAG, "[ia] $relato")
@@ -516,11 +522,17 @@ object IaTela {
 
     private fun linha(): String {
         val porTipo = cenas.groupingBy { it.kind.id }.eachCount()
+        val quase = synchronized(trava) { RegrasCena.quaseBeijos(frames, cenas) }
+        fun hora(ms: Long) = "%d:%02d".format(java.util.Locale.US, ms / 60_000, ms / 1000 % 60)
         return "$nFotos pictures" + (if (nFotos > 0) " (${msTotal / nFotos} ms each)" else "") +
             ", $nPretas black (not checked), brightened $nClareadas" +
             (if (nCorpo > 0) ", body check $nCorpo (cleared $nCorpoLimpou)" else "") +
             (if (nLembradas > 0) ", $nLembradas remembered from an earlier viewing" else "") +
-            "; scenes: ${porTipo["kissing"] ?: 0} kissing, ${porTipo["nudity"] ?: 0} nudity, ${porTipo["sex"] ?: 0} sex"
+            "; scenes: ${porTipo["kissing"] ?: 0} kissing, ${porTipo["nudity"] ?: 0} nudity, ${porTipo["sex"] ?: 0} sex" +
+            (if (quase.isEmpty()) "" else "; ${quase.size} kiss(es) with too few pictures, last: " +
+                quase.takeLast(4).joinToString { "${hora(it.posMs)} (%.2f, ${it.fotos})".format(java.util.Locale.US, it.pico) }) +
+            "; brightness ${luz.nivel}" + (if (luz.preto != Ajudantes.PRETO) " (a dark copy: black under ${luz.preto})" else "") +
+            (if (semFrente.isEmpty()) "" else "; from the screen: ${semFrente.take(110)}")
     }
 
     // --- Notas guardadas por copia ---
