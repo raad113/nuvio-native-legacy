@@ -42,6 +42,7 @@ extern void cat_historico_apelido(long tmdb, const char *tipo, const char *imdb)
 #include "servidores.h"
 #include "descdebounce.h"
 #include "naocriancas.h"
+extern int naocriancas_oculta(const char *imdb) __attribute__((weak));   // tests link this file without it
 #include "nlanc.h"
 #include <stdint.h>   /* uintptr_t: a geracao viaja no argumento do fio */
 #include <unistd.h>
@@ -752,7 +753,7 @@ static int deMeta(const char *ini, const char *fim, const char *tipo, CatItem *d
 static int descOcultaNaoLancado(const CatItem *it) {
   time_t t;
   struct tm tmv;
-  if (naocriancas_oculta(it->imdb)) return 1;   // Nuvio Clean Legacy: kids' profiles
+  if (naocriancas_oculta && naocriancas_oculta(it->imdb)) return 1;   // Nuvio Clean Legacy: kids' profiles
   if (!ajustes_ocultar_nao_lancados()) return 0;
   t = time(NULL);
   if (!gmtime_r(&t, &tmv)) return 0;
