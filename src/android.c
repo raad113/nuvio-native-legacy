@@ -588,6 +588,15 @@ Java_space_nuvio_nativelegacy_NuvioActivity_nativeTrailerYt(JNIEnv *env, jobject
               estado == 4 ? "opening the YouTube app" : estado == 3 ? "loading again" : estado == 2 ? "playing" : estado ? "shown" : "closed", (int)ms);
   fflush(stdout);
 }
+JNIEXPORT void JNICALL
+Java_space_nuvio_nativelegacy_NuvioActivity_nativeTrailerYtTexto(JNIEnv *env, jobject act, jstring texto) {
+  const char *t = texto ? (*env)->GetStringUTFChars(env, texto, NULL) : NULL;
+  (void)act;
+  if (!t) return;
+  printf("[nuvioclean] trailer on youtube: %s\n", t);
+  fflush(stdout);
+  (*env)->ReleaseStringUTFChars(env, texto, t);
+}
 int android_trailer_yt_cobre(void) { return __atomic_load_n(&trailerYtEstado, __ATOMIC_ACQUIRE) != 0; }
 // O controle parou num trailer: o player se prepara escondido. "" desfaz.
 int android_preparar_youtube(const char *ids) {

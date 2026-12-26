@@ -709,6 +709,7 @@ class NuvioActivity : SDLActivity() {
     private fun idsYoutube(ids: String) =
         ids.split(',').filter { Regex("^[A-Za-z0-9_-]{6,20}$").matches(it) }.distinct()
     private external fun nativeTrailerYt(estado: Int, ms: Int)
+    private external fun nativeTrailerYtTexto(texto: String)
     private fun criarTrailerYt(lista: List<String>): Boolean {
         if (trailerYt != null) return true
         return try {
@@ -719,7 +720,8 @@ class NuvioActivity : SDLActivity() {
                     nativeTrailerYt(4, 0)
                     if (avisoYt.isNotEmpty()) android.widget.Toast.makeText(this, avisoYt, android.widget.Toast.LENGTH_LONG).show()
                     abrirYoutube(id, "")
-                })
+                },
+                { t -> if (!mBrokenLibraries) nativeTrailerYtTexto(t) })
             true
         } catch (e: Throwable) {   // sem WebView no aparelho (ou sendo atualizado)
             Log.w("nuvio", "[trailer] no web view on this TV: ${e.javaClass.simpleName}")

@@ -6,7 +6,6 @@ import android.graphics.Color
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
@@ -26,7 +25,8 @@ import android.widget.ProgressBar
 // A video whose owner doesn't allow embedding, or that doesn't start (9 s, twice), gives way to the title's next one
 // (in the same page: loading the page again cost 3 s each time); with none left, `falhou` opens the YouTube app as before.
 // YouTube is asked beforehand which ones may play inside other apps (PodeEmbutir), so a title whose trailers are all
-// refused (Harry Potter, 26/12/2026: four refusals, 13 s of a black screen) opens the YouTube app at once. Everything here runs on the UI thread.
+// refused (Harry Potter, 26/12/2026: five refusals, 11 s of a black screen) opens the YouTube app after the first refusal;
+// a refusal by the player is remembered on the TV for 30 days, and then the YouTube app opens at once. Everything here runs on the UI thread.
 // The web view and YouTube's script are made ready HIDDEN when the remote rests on a trailer (starting them takes the
 // TV a second or more, which the owner saw as lag after OK). The PLAYER is only made once visible.
 // The page ASKS for the video when it loads (Ponte.video), and comecar() is for a page already there: in 3.1.11 and
@@ -39,7 +39,8 @@ class TrailerYoutube(
     private var ids: List<String>,
     private val cobriu: (Int, Int) -> Unit,   // 1 shown, 2 playing, 0 closed, 3 again, 10+N: N videos refused, 100+N error, 300+N too slow in state N-3; ms since OK
     private val fechou: () -> Unit,
-    private val falhou: (String) -> Unit      // the video for the YouTube app
+    private val falhou: (String) -> Unit,     // the video for the YouTube app
+    private val registro: (String) -> Unit    // to nuvio.log (Log.i never reaches the sent log)
 ) {
     private val mao = Handler(Looper.getMainLooper())
     private val caixa = FrameLayout(act)
@@ -60,6 +61,7 @@ class TrailerYoutube(
     }
 
     init {
+        PodeEmbutir.abrir(act)
         caixa.setBackgroundColor(Color.BLACK)
         caixa.isClickable = true          // touch screens: nothing under it is pressed
         caixa.visibility = View.INVISIBLE
@@ -89,20 +91,21 @@ class TrailerYoutube(
         caixa.addView(espera, FrameLayout.LayoutParams((48 * d).toInt(), (48 * d).toInt(), Gravity.CENTER))
         pai.addView(caixa, ViewGroup.LayoutParams(cheia, cheia))
         carregar()
-        verificar()
+        PodeEmbutir.verificar(ids)
     }
 
-    private fun verificar() = PodeEmbutir.verificar(ids) { id -> mao.post {
-        // Refused while still waiting for it: the next one now, not after YouTube's error
-        if (!fim && visivel && !tocou && ids.getOrNull(qual) == id) proximo()
-    } }
+    // What YouTube says beforehand is only believed after the player itself has refused one of the title's videos:
+    // a wrong answer must never send a trailer that plays here to the YouTube app.
+    private var recusas = 0
+    private fun pular(id: String) = PodeEmbutir.recusado(id) || (recusas > 0 && PodeEmbutir.duvidoso(id)) ||
+        (recusas > 1 && PodeEmbutir.mesmoDono(id, ids))
 
     // OK on the trailer. `lista`: the chosen video first, then the title's others.
     fun mostrar(lista: List<String>, quando: Long) {
         if (fim || visivel) return
         pedidoEm = quando
         ids = lista
-        qual = ids.indexOfFirst { !PodeEmbutir.recusado(it) }
+        qual = ids.indexOfFirst { !pular(it) }
         val recusados = ids.count { PodeEmbutir.recusado(it) }
         if (recusados > 0) cobriu(10 + recusados, desde)
         if (qual < 0) { fechar(); falhou(ids[0]); return }
@@ -110,7 +113,7 @@ class TrailerYoutube(
         caixa.visibility = View.VISIBLE
         caixa.keepScreenOn = true
         cobriu(1, desde)
-        verificar()
+        PodeEmbutir.verificar(ids)
         pedir()
     }
 
@@ -144,7 +147,7 @@ class TrailerYoutube(
         if (fim) return
         if (!visivel) { fechar(); return }   // only prepared: OK tries again from the start
         denovo = false
-        val prox = (qual + 1 until ids.size).firstOrNull { !PodeEmbutir.recusado(ids[it]) }
+        val prox = (qual + 1 until ids.size).firstOrNull { !pular(ids[it]) }
         if (prox == null || desde > 12_000) { desistir("no video left"); return }
         val lenta = estadoYt == -2 && desde > 9_000   // no player was ever made here: a new page
         qual = prox
@@ -153,7 +156,7 @@ class TrailerYoutube(
 
     private fun desistir(porque: String) {
         if (fim) return
-        Log.i("nuvio", "[trailer] youtube inside the app: gave up ($porque)")
+        registro("gave up ($porque)")
         val pedido = visivel
         fechar()
         if (pedido) falhou(ids[0])
@@ -207,7 +210,11 @@ class TrailerYoutube(
         } }
         @JavascriptInterface fun erro(video: Int, c: Int) { mao.post { if (!fim && video == qual) {
             if (visivel) cobriu(100 + maxOf(c, 0), desde)   // 101 and 150: embedding not allowed; 100: gone or no script
-            if (c == 100 || c == 101 || c == 150) PodeEmbutir.recusar(ids[video])
+            if (c == 100 || c == 101 || c == 150) {
+                recusas++
+                PodeEmbutir.recusar(ids[video])
+                registro("refused ${ids[video]}; asked beforehand: ${PodeEmbutir.resumo(ids)}")
+            }
             proximo(c < 0)
         } } }
     }
@@ -246,31 +253,72 @@ document.body.appendChild(s);
 </script></body></html>"""
 }
 
-// Which YouTube videos may play inside other apps. YouTube's public oEmbed address answers 401 or 403 when the owner
-// doesn't allow it and 404 when the video is gone; no key, only the video's id is sent. No answer = not known (it is tried).
+// Which YouTube videos may play inside other apps. A refusal by the player itself (error 100, 101, 150) is sure and kept
+// for 30 days. Beforehand, the page of YouTube's embedded player is read for its own "can this play here" (no key, only the
+// video's id is sent) and oEmbed names the channel: YouTube's oEmbed answers 200 even for refused videos (Harry Potter).
 object PodeEmbutir {
-    private val sabido = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private const val DIAS_30 = 30L * 24 * 3600 * 1000
+    private val certeza = java.util.concurrent.ConcurrentHashMap<String, Long>()   // refused by the player: when
+    private val dito = java.util.concurrent.ConcurrentHashMap<String, String>()    // what the page said: OK, ERROR, UNPLAYABLE...; "" = nothing
+    private val dono = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val fila = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "nv-yt-pode").apply { isDaemon = true } }
+    private var guardado: android.content.SharedPreferences? = null
+    @Volatile private var casa = ""
 
-    fun recusado(id: String) = sabido[id] == false
-    fun recusar(id: String) { sabido[id] = false }
+    fun abrir(ctx: android.content.Context) {
+        if (guardado != null) return
+        casa = "https://" + ctx.packageName.lowercase() + "/"
+        val g = ctx.getSharedPreferences("trailers_youtube", android.content.Context.MODE_PRIVATE)
+        guardado = g
+        val agora = System.currentTimeMillis()
+        val velhos = g.edit()
+        for ((id, quando) in g.all) {
+            if (quando is Long && agora - quando in 0..DIAS_30) certeza[id] = quando else velhos.remove(id)
+        }
+        velhos.apply()
+    }
 
-    fun verificar(ids: List<String>, aoRecusar: (String) -> Unit) {
+    fun recusado(id: String) = certeza.containsKey(id)
+    fun recusar(id: String) {
+        val agora = System.currentTimeMillis()
+        certeza[id] = agora
+        guardado?.edit()?.putLong(id, agora)?.apply()
+    }
+    fun duvidoso(id: String) = dito[id].let { !it.isNullOrEmpty() && it != "OK" }
+    fun mesmoDono(id: String, ids: List<String>) = dono[id].let { d -> d != null && ids.count { it != id && recusado(it) && dono[it] == d } > 1 }
+    fun resumo(ids: List<String>) = ids.joinToString(", ") { "$it ${dito[it] ?: "?"}" }
+
+    fun verificar(ids: List<String>) {
         for (id in ids) {
-            if (sabido.containsKey(id)) continue
+            if (recusado(id) || dito.putIfAbsent(id, "") != null) continue
             fila.execute {
-                if (!sabido.containsKey(id)) pergunta(id)?.let { sabido[id] = it }
-                if (recusado(id)) aoRecusar(id)
+                val pagina = ler("https://www.youtube.com/embed/$id", 1_500_000)
+                if (pagina != null) dito[id] = estado(pagina) else dito.remove(id)
+                ler("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$id", 20_000)
+                    ?.let { Regex("\"author_url\"\\s*:\\s*\"([^\"]+)\"").find(it) }?.let { dono[id] = it.groupValues[1] }
             }
         }
     }
 
-    private fun pergunta(id: String): Boolean? {
+    // The page holds the player's answer as JSON inside a string, so its quotes come escaped: \"status\":\"OK\"
+    fun estado(pagina: String): String {
+        if (Regex("playableInEmbed[^a-zA-Z0-9]{1,8}false").containsMatchIn(pagina)) return "NOT_EMBEDDABLE"
+        return Regex("[pP]layabilityStatus[^a-zA-Z0-9]{1,12}status[^a-zA-Z0-9]{1,12}([A-Z_]{2,30})").find(pagina)?.groupValues?.get(1) ?: ""
+    }
+
+    private fun ler(url: String, maximo: Int): String? {
         var c: java.net.HttpURLConnection? = null
         return try {
-            c = java.net.URL("https://www.youtube.com/oembed?format=json&url=https%3A%2F%2Fwww.youtube.com%2Fwatch%3Fv%3D$id").openConnection() as java.net.HttpURLConnection
+            c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
             c.connectTimeout = 4_000; c.readTimeout = 4_000
-            when (c.responseCode) { 200 -> true; 401, 403, 404 -> false; else -> null }
+            c.setRequestProperty("Referer", casa)
+            if (c.responseCode != 200) null
+            else c.inputStream.use { e ->
+                val saida = java.io.ByteArrayOutputStream()
+                val b = ByteArray(16_384)
+                while (saida.size() < maximo) { val n = e.read(b); if (n < 0) break; saida.write(b, 0, n) }
+                saida.toString("UTF-8")
+            }
         } catch (_: Exception) { null } finally { c?.disconnect() }
     }
 }
