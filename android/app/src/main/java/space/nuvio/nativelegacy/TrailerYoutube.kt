@@ -24,9 +24,11 @@ import android.widget.ProgressBar
 // the focus: NuvioActivity.dispatchKeyEvent hands it the remote (OK pauses, left/right 10 s, Back closes).
 // A video whose owner doesn't allow embedding, or that doesn't start (9 s, twice), gives way to the title's next one
 // (in the same page: loading the page again cost 3 s each time); with none left, `falhou` opens the YouTube app as before.
-// YouTube is asked beforehand which ones may play inside other apps (PodeEmbutir), so a title whose trailers are all
-// refused (Harry Potter, 26/12/2026: five refusals, 11 s of a black screen) opens the YouTube app after the first refusal;
-// a refusal by the player is remembered on the TV for 30 days, and then the YouTube app opens at once. Everything here runs on the UI thread.
+// Error 150 has two meanings: the owner doesn't allow it, or YouTube doesn't accept THIS APP (codes 152, 153). On 26/12/2026
+// every trailer was refused (HBO, Netflix), though Netflix's had played on the 24th. So a refused video is tried once more
+// the other way YouTube documents for apps: its player page opened directly, the app named in the Referer (`direto`).
+// That page also shows the real reason, which goes to the log. If the app itself is refused, the YouTube app opens at once
+// until the next start. Everything here runs on the UI thread.
 // The web view and YouTube's script are made ready HIDDEN when the remote rests on a trailer (starting them takes the
 // TV a second or more, which the owner saw as lag after OK). The PLAYER is only made once visible.
 // The page ASKS for the video when it loads (Ponte.video), and comecar() is for a page already there: in 3.1.11 and
@@ -51,13 +53,19 @@ class TrailerYoutube(
     private var denovo = false      // this video was already loaded a second time
     @Volatile private var alvo = "" // the video to play now, with its place in the list ("0 id"); "" while only prepared
     private var estadoYt = -2       // the player's last state: -2 no player yet, -1 made, 3 loading, 5 ready
+    private var direto = false      // YouTube's player page itself, not our page around it
+    private var diretoTentado = false
+    @Volatile private var embedVisto = false
     private var fim = false
     private var visivel = false
     private var pedidoEm = 0L
     private val desde get() = if (pedidoEm == 0L) 0 else (SystemClock.elapsedRealtime() - pedidoEm).toInt()
     private val prazo = Runnable {
         cobriu(303 + estadoYt, desde)
-        if (denovo) proximo() else { denovo = true; cobriu(3, desde); carregar() }
+        if (direto) web.evaluateJavascript("(document.body?document.body.innerText:'').slice(0,200)") { t ->
+            if (!fim && !tocou) { registro("player page, nothing after 8 s; it says $t"); recusadoDireto("") }
+        }
+        else if (denovo) proximo() else { denovo = true; cobriu(3, desde); carregar() }
     }
 
     init {
@@ -80,6 +88,15 @@ class TrailerYoutube(
         web.webViewClient = object : WebViewClient() {
             // The page never leaves the player (YouTube's logo and links would open the site here)
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.isForMainFrame
+            override fun onPageFinished(v: WebView, url: String?) { if (direto && !fim) js(roteiroDireto()) }
+            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): android.webkit.WebResourceResponse? {
+                if (!embedVisto && r.url.path?.startsWith("/embed/") == true) {
+                    embedVisto = true
+                    val de = r.requestHeaders["Referer"] ?: r.requestHeaders["referer"] ?: "none"
+                    mao.post { registro("player asked for with referer $de") }
+                }
+                return null
+            }
             override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean {
                 desistir("web view process gone")
                 return true
@@ -92,6 +109,11 @@ class TrailerYoutube(
         pai.addView(caixa, ViewGroup.LayoutParams(cheia, cheia))
         carregar()
         PodeEmbutir.verificar(ids)
+        if (!PodeEmbutir.contado) {
+            PodeEmbutir.contado = true
+            val v = if (android.os.Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.versionName else null
+            registro("web view ${v ?: "?"}")
+        }
     }
 
     // What YouTube says beforehand is only believed after the player itself has refused one of the title's videos:
@@ -105,7 +127,7 @@ class TrailerYoutube(
         if (fim || visivel) return
         pedidoEm = quando
         ids = lista
-        qual = ids.indexOfFirst { !pular(it) }
+        qual = if (PodeEmbutir.appRecusado) -1 else ids.indexOfFirst { !pular(it) }
         val recusados = ids.count { PodeEmbutir.recusado(it) }
         if (recusados > 0) cobriu(10 + recusados, desde)
         if (qual < 0) { fechar(); falhou(ids[0]); return }
@@ -114,7 +136,7 @@ class TrailerYoutube(
         caixa.keepScreenOn = true
         cobriu(1, desde)
         PodeEmbutir.verificar(ids)
-        pedir()
+        if (PodeEmbutir.diretoFunciona) abrirDireto() else pedir()
     }
 
     // The page makes a player for this video. A page still loading reads `alvo` itself.
@@ -129,10 +151,35 @@ class TrailerYoutube(
 
     private fun contarPrazo() {
         mao.removeCallbacks(prazo)
-        if (visivel) mao.postDelayed(prazo, 9_000)
+        if (visivel) mao.postDelayed(prazo, if (direto) 8_000 else 9_000)
+    }
+
+    // YouTube's player page, opened directly with the app's own address as the Referer (YouTube's instructions for web views)
+    private fun abrirDireto() {
+        direto = true
+        diretoTentado = true
+        embedVisto = false
+        tocou = false
+        estadoYt = -2
+        espera.visibility = View.VISIBLE
+        contarPrazo()
+        alvo = "$qual ${ids[qual]}"
+        val casa = "https://" + act.packageName.lowercase()
+        web.loadUrl("https://www.youtube.com/embed/${ids[qual]}?autoplay=1&controls=1&rel=0&fs=0&playsinline=1&disablekb=1" +
+            "&origin=" + android.net.Uri.encode(casa) + "&widget_referrer=" + android.net.Uri.encode(casa), mapOf("Referer" to "$casa/"))
+    }
+
+    private fun recusadoDireto(texto: String) {
+        if (fim || !direto) return
+        PodeEmbutir.recusar(ids[qual])
+        if (Regex("\\b15[23]\\b").containsMatchIn(texto)) {
+            PodeEmbutir.appRecusado = true
+            desistir("YouTube doesn't accept this app")
+        } else proximo()
     }
 
     private fun carregar() {
+        direto = false
         tocou = false
         estadoYt = -2
         espera.visibility = View.VISIBLE
@@ -148,10 +195,10 @@ class TrailerYoutube(
         if (!visivel) { fechar(); return }   // only prepared: OK tries again from the start
         denovo = false
         val prox = (qual + 1 until ids.size).firstOrNull { !pular(ids[it]) }
-        if (prox == null || desde > 12_000) { desistir("no video left"); return }
+        if (prox == null || desde > (if (PodeEmbutir.tocouAlgum) 14_000 else 6_000)) { desistir("no video left"); return }
         val lenta = estadoYt == -2 && desde > 9_000   // no player was ever made here: a new page
         qual = prox
-        if (paginaMorta || lenta) carregar() else pedir()
+        if (PodeEmbutir.diretoFunciona) abrirDireto() else if (paginaMorta || lenta || direto) carregar() else pedir()
     }
 
     private fun desistir(porque: String) {
@@ -202,22 +249,50 @@ class TrailerYoutube(
                 1 -> {
                     mao.removeCallbacks(prazo)
                     espera.visibility = View.GONE
-                    if (!tocou && visivel) cobriu(2, desde)
+                    if (!tocou && visivel) {
+                        cobriu(2, desde)
+                        PodeEmbutir.tocouAlgum = true
+                        if (direto && !PodeEmbutir.diretoFunciona) { PodeEmbutir.diretoFunciona = true; registro("the player page itself works") }
+                    }
                     tocou = true
                 }
                 0 -> if (tocou) fechar()
             }
         } }
-        @JavascriptInterface fun erro(video: Int, c: Int) { mao.post { if (!fim && video == qual) {
+        @JavascriptInterface fun detalhe(t: String) { val curto = t.take(300).replace('\n', ' '); mao.post { if (!fim) registro("details: $curto") } }
+        @JavascriptInterface fun recusa(video: Int, t: String) { val curto = t.take(200).replace('\n', ' '); mao.post {
+            if (!fim && direto && video == qual && !tocou) { registro("player page refused ${ids[video]}: $curto"); recusadoDireto(curto) }
+        } }
+        @JavascriptInterface fun erro(video: Int, c: Int) { mao.post { if (!fim && !direto && video == qual) {
             if (visivel) cobriu(100 + maxOf(c, 0), desde)   // 101 and 150: embedding not allowed; 100: gone or no script
             if (c == 100 || c == 101 || c == 150) {
                 recusas++
-                PodeEmbutir.recusar(ids[video])
                 registro("refused ${ids[video]}; asked beforehand: ${PodeEmbutir.resumo(ids)}")
+                if (c != 100 && visivel && !diretoTentado) { abrirDireto(); return@post }
+                PodeEmbutir.recusar(ids[video])
             }
             proximo(c < 0)
         } } }
     }
+
+    // The same remote functions as pagina(), on YouTube's own page, and what the player shows when it refuses.
+    private fun roteiroDireto() = """(function () {
+  if (window.nvDireto) return; window.nvDireto = 1;
+  var ult = -9, dito = false;
+  function v() { return document.querySelector('video'); }
+  window.tocar = function () { var e = v(); if (e) e.play(); };
+  window.parar = function () { var e = v(); if (e) e.pause(); };
+  window.alternar = function () { var e = v(); if (e) { if (e.paused) e.play(); else e.pause(); } };
+  window.andar = function (s) { var e = v(); if (e) e.currentTime = Math.max(0, e.currentTime + s); };
+  setInterval(function () {
+    var x = document.querySelector('.ytp-error'), t = x ? (x.innerText || '') : '';
+    if (!t) { var m = /.{0,80}error[^0-9]{0,20}15[0-9]\b.{0,20}/i.exec(document.body ? document.body.innerText : ''); if (m) t = m[0]; }
+    if (t && !dito) { dito = true; nuvio.recusa($qual, t); return; }
+    var e = v(); if (!e) return;
+    var s = e.ended ? 0 : e.paused ? 2 : e.currentTime > 0 ? 1 : 3;
+    if (s != ult) { ult = s; nuvio.estado($qual, s); }
+  }, 300);
+})()"""
 
     private fun pagina(casa: String) = """<!DOCTYPE html><html><head>
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -229,10 +304,10 @@ function criar() {
   if (p || !api || !alvo) return;
   var n = +alvo.split(' ')[0];
   p = new YT.Player('p', { width: '100%', height: '100%', videoId: alvo.split(' ')[1],
-    playerVars: { autoplay: 1, controls: 1, rel: 0, fs: 0, playsinline: 1, disablekb: 1, origin: '$casa' },
+    playerVars: { autoplay: 1, controls: 1, rel: 0, fs: 0, playsinline: 1, disablekb: 1, origin: '$casa', widget_referrer: '$casa' },
     events: { onReady: function () { pronto = true; p.playVideo(); },
               onStateChange: function (e) { nuvio.estado(n, e.data); },
-              onError: function (e) { nuvio.erro(n, e.data); } } });
+              onError: function (e) { try { nuvio.detalhe(String(p.getDebugText())); } catch (x) {} nuvio.erro(n, e.data); } } });
 }
 function comecar(v) {
   if (p && v == alvo) return;
@@ -253,37 +328,26 @@ document.body.appendChild(s);
 </script></body></html>"""
 }
 
-// Which YouTube videos may play inside other apps. A refusal by the player itself (error 100, 101, 150) is sure and kept
-// for 30 days. Beforehand, the page of YouTube's embedded player is read for its own "can this play here" (no key, only the
+// Which YouTube videos may play inside other apps. Refusals are kept until the app closes (not longer: YouTube refusing
+// the app itself looks the same, and may pass). Beforehand, the page of YouTube's embedded player is read for its own "can this play here" (no key, only the
 // video's id is sent) and oEmbed names the channel: YouTube's oEmbed answers 200 even for refused videos (Harry Potter).
 object PodeEmbutir {
-    private const val DIAS_30 = 30L * 24 * 3600 * 1000
-    private val certeza = java.util.concurrent.ConcurrentHashMap<String, Long>()   // refused by the player: when
+    @Volatile var appRecusado = false       // YouTube said 152 or 153: it doesn't accept this app, whatever the video
+    @Volatile var diretoFunciona = false    // the player page opened directly plays here, our own page was refused
+    @Volatile var tocouAlgum = false       // since the app opened; until one plays, a refused title isn't tried for long
+    var contado = false
+    private val certeza = java.util.Collections.synchronizedSet(HashSet<String>())   // refused by the player
     private val dito = java.util.concurrent.ConcurrentHashMap<String, String>()    // what the page said: OK, ERROR, UNPLAYABLE...; "" = nothing
     private val dono = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val fila = java.util.concurrent.Executors.newFixedThreadPool(3) { r -> Thread(r, "nv-yt-pode").apply { isDaemon = true } }
-    private var guardado: android.content.SharedPreferences? = null
     @Volatile private var casa = ""
 
     fun abrir(ctx: android.content.Context) {
-        if (guardado != null) return
         casa = "https://" + ctx.packageName.lowercase() + "/"
-        val g = ctx.getSharedPreferences("trailers_youtube", android.content.Context.MODE_PRIVATE)
-        guardado = g
-        val agora = System.currentTimeMillis()
-        val velhos = g.edit()
-        for ((id, quando) in g.all) {
-            if (quando is Long && agora - quando in 0..DIAS_30) certeza[id] = quando else velhos.remove(id)
-        }
-        velhos.apply()
     }
 
-    fun recusado(id: String) = certeza.containsKey(id)
-    fun recusar(id: String) {
-        val agora = System.currentTimeMillis()
-        certeza[id] = agora
-        guardado?.edit()?.putLong(id, agora)?.apply()
-    }
+    fun recusado(id: String) = certeza.contains(id)
+    fun recusar(id: String) { certeza.add(id) }
     fun duvidoso(id: String) = dito[id].let { !it.isNullOrEmpty() && it != "OK" }
     fun mesmoDono(id: String, ids: List<String>) = dono[id].let { d -> d != null && ids.count { it != id && recusado(it) && dono[it] == d } > 1 }
     fun resumo(ids: List<String>) = ids.joinToString(", ") { "$it ${dito[it] ?: "?"}" }
