@@ -21,6 +21,7 @@ import space.nuvio.nativelegacy.ai.regras.AiSceneKind
 import space.nuvio.nativelegacy.ai.regras.Ajudantes
 import space.nuvio.nativelegacy.ai.regras.Aulas
 import space.nuvio.nativelegacy.ai.regras.Lembradas
+import space.nuvio.nativelegacy.ai.regras.Luz
 import space.nuvio.nativelegacy.ai.regras.RegrasCena
 import space.nuvio.nativelegacy.ai.regras.RegrasLeitura
 import space.nuvio.nativelegacy.ai.regras.Tropeco
