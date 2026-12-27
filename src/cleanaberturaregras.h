@@ -4,7 +4,8 @@
 #ifndef NV_CLEANABERTURAREGRAS_H
 #define NV_CLEANABERTURAREGRAS_H
 
-#define CAB_TOTAL_MS 3450.0f
+#define CAB_LOGO_MS  3450.0f   // o logo ja saiu
+#define CAB_TOTAL_MS 6000.0f   // e o credito tambem
 // Cores (0xRRGGBB) da abertura do Nuvio Clean
 #define CAB_NOITE   0x0A111B
 #define CAB_MARINHO 0x121A28
@@ -42,6 +43,12 @@ enum { CAB_PASSA, CAB_ENGOLE, CAB_PULA };
 typedef struct { int tecla; int toque; } CabEngolir;   // tecla 0 = nenhuma
 // `doToque` = o evento de mouse foi inventado a partir de um toque (SDL_TOUCH_MOUSEID).
 int cab_evento(CabEngolir *e, int ativa, int tipo, int doToque, int scancode, int repete);
+
+// O CREDITO (o dono, 27/12/2026: "stays longer after the intro", "move from the bottom of the screen and being
+// bigger"): sobe de baixo da tela, pequeno; quando o logo sai, vai para o meio crescendo; o coracao bate duas
+// vezes; e some com o palco. `y`: o centro, em fracao da altura da tela; `escala` 1 = o tamanho final.
+typedef struct { float y, escala, alfa, coracao, luz; } CabCredito;
+CabCredito cab_credito_em(float t_ms);
 
 // "Feito com ♥ por Raad" ja traduzido: o texto antes e depois do coracao, na ordem da tela
 // (arabe le da direita para a esquerda: a primeira parte fica a direita). 0 = sem coracao

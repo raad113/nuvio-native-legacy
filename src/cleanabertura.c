@@ -110,14 +110,15 @@ int cleanabertura_desenhar(Uint32 agora) {
   float t = (float)(agora - inicio);
   if (t >= CAB_TOTAL_MS) { ativa = 0; return 0; }
   const float W = NV_TELA_W, H = NV_TELA_H, m = H * 0.26f;
-  const float A = 1.0f - cab_fase(t, 2750, 3450, CAB_SUAVE);       // tudo some no fim
+  const float A = 1.0f - cab_fase(t, 2750, CAB_LOGO_MS, CAB_SUAVE);   // o logo some
+  const float P = 1.0f - cab_fase(t, 5350, CAB_TOTAL_MS, CAB_SUAVE);  // o palco fica ate o credito acabar
   const float bg = cab_fase(t, 0, 450, CAB_SAIDA), fill = cab_fase(t, 1000, 1300, CAB_SAIDA);
   const float gx = W * 0.5f, gy = H * 0.5f - m * 0.45f;              // centro do brilho atras do logo
 
   // O palco: azul-noite com o brilho teal subindo de baixo
   { int fundo = legado ? LEG_FUNDO : CAB_NOITE;
-    gfx_cor((GfxRect){ 0, 0, W, H }, 0.0f, cr(fundo), cg(fundo), cb(fundo), A); }
-  brilho(W * 0.5f, H * 1.15f, H * 1.1f * (W / H) * 0.75f, H * 1.1f, legado ? LEG_BRILHO : CAB_TEAL, (legado ? 0.40f : 0.55f) * bg * A);
+    gfx_cor((GfxRect){ 0, 0, W, H }, 0.0f, cr(fundo), cg(fundo), cb(fundo), P); }
+  brilho(W * 0.5f, H * 1.15f, H * 1.1f * (W / H) * 0.75f, H * 1.1f, legado ? LEG_BRILHO : CAB_TEAL, (legado ? 0.40f : 0.55f) * bg * P);
   brilho(gx, gy, m * 1.6f, m * 1.6f, legado ? LEG_BRILHO : CAB_MARCA_TEAL, (0.10f * bg + 0.18f * fill) * A);
   { float flash = t < 1050 ? 0.0f : (1.0f - cab_fase(t, 1050, 1600, CAB_SAIDA)) * (legado ? 0.22f : 0.35f);
     brilho(gx, gy, m * 1.2f, m * 1.2f, 0xFFFFFF, flash * A); }
@@ -182,22 +183,37 @@ int cleanabertura_desenhar(Uint32 agora) {
       brilho(x, gy, 60.0f, 60.0f, legado ? LEG_CIANO : CAB_MENTA, 0.15f * forca * A);
     } }
 
-  // "Feito com ♥ por Raad" embaixo
-  { float p = cab_fase(t, 1900, 2300, CAB_SAIDA) * A;
-    if (p > 0.004f) {
+  // "Feito com ♥ por Raad": de baixo para o meio, crescendo (cab_credito_em)
+  { CabCredito k = cab_credito_em(t);
+    if (k.alfa > 0.004f) {
       // O coracao vai a parte, na Inter (so ela tem o glifo; as outras fontes o tirariam)
       char esq[160], dir[160];
       int tem = cab_credito(i18n("Feito com \xe2\x99\xa5 por Raad"), esq, sizeof esq, dir, sizeof dir);
-      TxtLinha le = txt_linha_familia(TXT_G21B, esq, 255, 255, 255, 255, TXT_FAMILIA_INTER);
-      TxtLinha lc = txt_linha_familia(TXT_G21B, "\xe2\x99\xa5", 255, 255, 255, 255, TXT_FAMILIA_INTER);
-      TxtLinha ld = txt_linha_familia(TXT_G21B, dir, 255, 255, 255, 255, TXT_FAMILIA_INTER);
-      float gap = 10.0f, total = (float)le.w + (tem ? gap + (float)lc.w + gap + (float)ld.w : 0.0f);
-      float x = (W - total) * 0.5f, y = H - 40.0f - (float)le.h;
-      txt_desenhar_alpha(le, x, y, 0.7f * p);
+      const float FINAL = 1.42f;   // a letra de 52 no tamanho final
+      TxtLinha l[3] = { txt_linha_familia(TXT_G52B, esq, 255, 255, 255, 255, TXT_FAMILIA_INTER) };
+      float cy = H * k.y, gap = 22.0f, total = (float)l[0].w, x;
+      int n = 1;
       if (tem) {
-        txt_desenhar_alpha(lc, x + le.w + gap, y, 0.7f * p);
-        txt_desenhar_alpha(ld, x + le.w + gap + lc.w + gap, y, 0.7f * p);
+        l[1] = txt_linha_familia(TXT_G52B, "\xe2\x99\xa5", 255, 84, 112, 255, TXT_FAMILIA_INTER);
+        l[2] = txt_linha_familia(TXT_G52B, dir, 255, 255, 255, 255, TXT_FAMILIA_INTER);
+        n = 3; total += gap + (float)l[1].w + gap + (float)l[2].w;
       }
+      brilho(W * 0.5f, cy, total * 0.75f * FINAL, H * 0.24f, legado ? LEG_BRILHO : CAB_MARCA_TEAL, 0.30f * k.luz);
+      k.escala *= FINAL;
+      x = -total * 0.5f;
+      for (int i = 0; i < n; i++) {
+        // Cada parte cresce em torno do proprio centro, que se afasta do meio na mesma escala
+        float px = W * 0.5f + (x + (float)l[i].w * 0.5f) * k.escala;
+        if (i == 1) brilho(px, cy, 125.0f * k.coracao, 125.0f * k.coracao, 0xFF5470, 0.9f * (k.coracao - 1.0f) * k.luz);
+        gfx_transformar(px, cy, k.escala * (i == 1 ? k.coracao : 1.0f), 0, 0);
+        txt_desenhar_alpha(l[i], px - (float)l[i].w * 0.5f, cy - (float)l[i].h * 0.5f, k.alfa);
+        gfx_sem_transformar();
+        x += (float)l[i].w + gap;
+      }
+      // O reflexo que passa pelo nome
+      { float f = (t - 4150.0f) / 900.0f;
+        if (f > 0.0f && f < 1.0f)
+          brilho(W * (0.28f + 0.44f * cab_curva(CAB_SUAVE, f)), cy + 64.0f, W * 0.16f, 3.0f, 0xFFFFFF, 0.55f * sinf(f * 3.14159265f)); }
     } }
   return 1;
 }

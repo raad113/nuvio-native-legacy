@@ -77,9 +77,23 @@ static void credito(void) {
   assert(cab_credito("no heart", e, sizeof e, d, sizeof d) == 0 && !strcmp(e, "no heart"));
 }
 
+// The credit line: from below the screen, to the middle and bigger once the logo leaves, stays, then goes
+static void creditoAnda(void) {
+  CabCredito a = cab_credito_em(1900), b = cab_credito_em(2700), c = cab_credito_em(3900), d = cab_credito_em(5300);
+  assert(a.y > 1.0f && a.alfa == 0.0f);
+  assert(b.y > 0.9f && b.y < 1.0f && b.escala < 0.45f && b.alfa > 0.7f);
+  assert(perto(c.y, 0.5f, 0.001f) && c.escala >= 1.0f && c.alfa > 0.99f && d.alfa > 0.99f);
+  assert(cab_credito_em(4070).coracao > 1.2f && cab_credito_em(4720).coracao > 1.2f && perto(d.coracao, 1.0f, 0.001f));
+  assert(cab_credito_em(CAB_TOTAL_MS).alfa < 0.001f);
+  for (float t = 1900; t < CAB_TOTAL_MS; t += 16) {   // no jump, never back down
+    CabCredito x = cab_credito_em(t), y = cab_credito_em(t + 16);
+    assert(y.y <= x.y + 1e-4f && x.y - y.y < 0.03f && y.escala >= x.escala - 1e-4f && y.escala - x.escala < 0.04f);
+  }
+}
+
 int main(void) {
-  engolir(); credito();
+  engolir(); credito(); creditoAnda();
   fases(); contorno();
-  printf("ok: cleanaberturaregras (4 tests)\n");
+  printf("ok: cleanaberturaregras (5 tests)\n");
   return 0;
 }

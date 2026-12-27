@@ -108,3 +108,22 @@ int cab_credito(const char *s, char *esq, unsigned ne, char *dir, unsigned nd) {
   snprintf(esq, ne, "%s", arabe ? b : a); snprintf(dir, nd, "%s", arabe ? a : b);
   return 1;
 }
+
+// Uma batida: cresce depressa e volta devagar (0..1..0)
+static float batida(float t, float de) {
+  float a = cab_fase(t, de, de + 120, CAB_SAIDA), b = cab_fase(t, de + 120, de + 480, CAB_SUAVE);
+  return a * (1.0f - b);
+}
+CabCredito cab_credito_em(float t) {
+  CabCredito c;
+  float sobe = cab_fase(t, 1900, 2550, CAB_SAIDA), vai = cab_fase(t, 2850, 3850, CAB_SUAVE);
+  float fim = cab_fase(t, 5350, CAB_TOTAL_MS, CAB_SUAVE);
+  c.y = 1.05f + (0.945f - 1.05f) * sobe;
+  c.y += (0.5f - c.y) * vai;
+  // Continua a crescer bem devagar enquanto fica: nunca parado
+  c.escala = 0.28f + 0.72f * vai + 0.05f * cab_fase(t, 3850, 5350, CAB_LINEAR) + 0.25f * cab_fase(t, 5350, CAB_TOTAL_MS, CAB_ZOOM);
+  c.alfa = sobe * (0.75f + 0.25f * vai) * (1.0f - fim);
+  c.coracao = 1.0f + 0.32f * batida(t, 3950) + 0.32f * batida(t, 4600);
+  c.luz = vai * (1.0f - fim);
+  return c;
+}
