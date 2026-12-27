@@ -749,7 +749,7 @@ class NuvioActivity : SDLActivity() {
         runOnUiThread {
             if (isFinishing || !trailerNaFrente || trailerVisivel) return@runOnUiThread
             avisoYt = aviso
-            if (TrailersYt.bloqueado(this)) { trailerYt?.fechar(); trailerNoYoutube(lista[0]); return@runOnUiThread }
+            if (TrailersYt.bloqueado(this)) { nativeTrailerYtTexto("refused less than an hour ago on this connection, not asked again"); trailerYt?.fechar(); trailerNoYoutube(lista[0]); return@runOnUiThread }
             if (criarTrailerYt(lista)) trailerYt?.mostrar(lista, quando) else abrirYoutube(lista[0], "")
         }
         return true

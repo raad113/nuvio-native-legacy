@@ -336,9 +336,19 @@ object TrailersYt {
     fun recusado(id: String) = certeza.contains(id)
     fun recusar(id: String) { certeza.add(id) }
 
-    private fun guardado(ctx: android.content.Context) = ctx.getSharedPreferences("trailers_youtube", android.content.Context.MODE_PRIVATE)
-    fun bloquear(ctx: android.content.Context) = guardado(ctx).edit().clear().putLong("bloqueado", System.currentTimeMillis()).apply()
-    // For an hour after a refusal of this TV; then one trailer is tried again
+    // Changes when the TV connects again or the VPN moves to another server
+    private fun rede(ctx: android.content.Context): Long = try {
+        (ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager).activeNetwork?.networkHandle ?: 0L
+    } catch (_: Throwable) { 0L }
+    private var quando = 0L
+    private var redeDoBloqueio = 0L
+    fun bloquear(ctx: android.content.Context) {
+        certeza.clear()
+        quando = System.currentTimeMillis()
+        redeDoBloqueio = rede(ctx)
+    }
+    // For an hour after a refusal of this TV, on the same connection and until the app closes (a VPN on the router changes
+    // without the TV noticing); then one trailer is tried again
     fun bloqueado(ctx: android.content.Context) =
-        System.currentTimeMillis() - (guardado(ctx).all["bloqueado"] as? Long ?: 0L) in 0 until HORA
+        System.currentTimeMillis() - quando in 0 until HORA && redeDoBloqueio == rede(ctx)
 }
