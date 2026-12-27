@@ -209,6 +209,7 @@ void player_atualizar(float dt, Uint32 agora);
 void player_desenhar(Uint32 agora);
 int  player_quer_sair(void);  // 1 assim que o Back foi apertado
 int  player_sem_fonte(void);
+int  player_saiu_sem_tocar(void);
 void player_sair(void);       // o mesmo que o Back: grava e volta para a pagina
 void player_encerrar(void);
 // Manual source replacement saves resume position without marking watched.

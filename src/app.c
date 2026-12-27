@@ -89,6 +89,7 @@
 #include "agendaui.h"
 #include "agenda.h"
 #include "cwordem.h"
+#include "continuar.h"
 #include "agendaviso.h"
 #include "perfil.h"
 #include "salvos.h"
@@ -3749,6 +3750,7 @@ int app_iniciar(const char *dirArte) {
   arranque_etapa("app_iniciar/stream_fit_fonte_metadados");
   stream_fit_fonte_metadados(fitRuntimeMeta);
   arranque_etapa("app_iniciar/home_iniciar");
+  continuar_lembrados_carregar();
   homePronta = home_iniciar(dirArte);
   arranque_etapa("app_iniciar/novidades148_dir");
   novidades148_dir(dirArte);
@@ -6822,6 +6824,10 @@ void app_atualizar(float dt, Uint32 agora) {
     char fundoVoo[sizeof ci->backdrop], imdbSaiu[sizeof ci->imdb];
     snprintf(fundoVoo, sizeof fundoVoo, "%s", ci ? ci->backdrop : "");
     snprintf(imdbSaiu, sizeof imdbSaiu, "%s", ci ? ci->imdb : "");
+    // NUVIO CLEAN LEGACY (27/12/2026): cancelar a lista de fontes nao e assistir. O titulo ia para a frente do
+    // Continuar, a fileira era salva assim, e a abertura seguinte mostrava essa ordem ate a refacao corrigir.
+    // Se algo tocou antes de a fonte falhar, a refacao (pelo progresso gravado) o poe na frente.
+    int semTocar = player_saiu_sem_tocar();
     { unsigned vivoAntes = ilhacart_vivo_seq();
       if (!ajustes_saida_player_home() || !player_suspender()) player_encerrar();
       // UM LUGAR SO (cwretido.h): o cartao da ilha / a faixa "Retomar agora"
@@ -6831,7 +6837,7 @@ void app_atualizar(float dt, Uint32 agora) {
       // titulo terminado), o de sempre: na frente, local.
       cwRetidoSincronizar();
       // O indice CORRENTE do titulo (o player grava por ele, idxAtual).
-      if (imdbSaiu[0] && !cw_retido_exclui(imdbSaiu))
+      if (!semTocar && imdbSaiu[0] && !cw_retido_exclui(imdbSaiu))
         desc_continuar_otimista(cat_indice_vivo(idx, imdbSaiu));
       // MINIMIZAR NA ILHA (pedido do dono, 02/10): saiu no MEIO (esta saida
       // virou a atividade ao vivo, o criterio de home_retorno_vale) com o

@@ -2061,6 +2061,8 @@ int player_aberto(void)    { return aberto; }
 int player_quer_sair(void) { return pediuSair; }
 // Nuvio Clean Legacy: nada tocando nem abrindo (esperando a escolha, ou a fonte falhou)
 int player_sem_fonte(void) { return aberto && (esperandoFonte || erroFonte); }
+// Saiu sem nada ter tocado (a lista de fontes cancelada, a fonte que nao abriu). Antes de player_encerrar.
+int player_saiu_sem_tocar(void) { return !comVideo && (esperandoFonte || erroFonte); }
 void player_sair(void) { if (aberto) { saindo = 1; pediuSair = 1; } }
 
 // --- PRE-BUSCA LATERAL DA LEGENDA ------------------------------------------

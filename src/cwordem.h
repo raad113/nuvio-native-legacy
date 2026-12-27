@@ -134,6 +134,14 @@ int  cwo_cartao_a_seguir(const char *id);
 #define CWO_FIM_MS (LLONG_MAX - 1)
 void cwo_fim_definir(const char *const *ids, int n);
 int  cwo_fim(const char *id);
+// O PROXIMO DE UM EPISODIO TERMINADO, lembrado entre aberturas (27/12/2026, o dono: a cada abertura o cartao
+// mostrava 10-20 s o episodio ja visto, ate a lista de episodios chegar). `id` e o do terminado, "tt1:2:6".
+// So a tabela mora aqui; o arquivo e com continuar.c. `cwo_prox_lembrar` devolve 1 quando algo mudou.
+typedef struct { char id[64]; int temporada, episodio; long long estreiaMs; char nome[120]; } CwoProx;
+int  cwo_prox_lembrar(const char *id, int t, int e, const char *nome, long long estreiaMs);
+int  cwo_prox(const char *id, CwoProx *saida);
+void cwo_prox_ler(const char *texto);
+int  cwo_prox_texto(char *dst, size_t cap);
 void cwo_ajustados_definir(const char *const *ids, int n);
 // A virada de temporada do enfeite (S3E10 nao existe, vira S4E1) muda o id.
 void cwo_conta_trocar(const char *velho, const char *novo);

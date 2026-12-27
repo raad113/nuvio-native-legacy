@@ -6,6 +6,8 @@
 // Conteudo sobre a capa; a home continua responsavel por imagem e foco.
 // `raio`: o MESMO raio da arte do cartao (fracao da altura, raioDe em home.c).
 void continuar_desenhar(const CatItem *item, GfxRect card, float raio);
+// O proximo de um episodio terminado, lembrado da ultima vez (cwo_prox). Uma vez, na abertura.
+void continuar_lembrados_carregar(void);
 // O veu da base que continuar_desenhar pede (gfx_veu_base): a home o poe
 // dentro da arte (gfx_veu_card_por) antes de desenha-la.
 #define NV_CW_VEU_F 0.66f

@@ -205,6 +205,78 @@ int cwo_cartao_a_seguir(const char *id) {
   return sim;
 }
 
+static CwoProx prox[CWO_FILEIRA_MAX];   // a mais nova primeiro
+static int nProx;
+static int proxPor(const char *id, int t, int e, const char *nome, long long ms) {
+  CwoProx x;
+  int i;
+  memset(&x, 0, sizeof x);
+  snprintf(x.id, sizeof x.id, "%s", id);
+  x.temporada = t; x.episodio = e; x.estreiaMs = ms;
+  snprintf(x.nome, sizeof x.nome, "%s", nome ? nome : "");
+  { char *p; for (p = x.nome; *p; p++) if (*p == '\n' || *p == '\r' || *p == '\t') *p = ' '; }
+  for (i = 0; i < nProx && strcmp(prox[i].id, id); i++) {}
+  if (i < nProx && !memcmp(&prox[i], &x, sizeof x)) return 0;
+  if (i == nProx && nProx < CWO_FILEIRA_MAX) nProx++;
+  if (i >= CWO_FILEIRA_MAX) i = CWO_FILEIRA_MAX - 1;   // a mais velha cede
+  memmove(&prox[1], &prox[0], sizeof prox[0] * (size_t)i);
+  prox[0] = x;
+  return 1;
+}
+int cwo_prox_lembrar(const char *id, int t, int e, const char *nome, long long ms) {
+  int mudou;
+  if (!id || !id[0] || strlen(id) >= sizeof prox[0].id || t < 0 || e < 1) return 0;
+  pthread_mutex_lock(&contaTrava);
+  mudou = proxPor(id, t, e, nome, ms);
+  pthread_mutex_unlock(&contaTrava);
+  return mudou;
+}
+int cwo_prox(const char *id, CwoProx *saida) {
+  int i, ok = 0;
+  if (!id || !id[0]) return 0;
+  pthread_mutex_lock(&contaTrava);
+  for (i = 0; i < nProx && !ok; i++)
+    if (!strcmp(prox[i].id, id)) { ok = 1; if (saida) *saida = prox[i]; }
+  pthread_mutex_unlock(&contaTrava);
+  return ok;
+}
+int cwo_prox_texto(char *dst, size_t cap) {
+  size_t k = 0;
+  int i;
+  if (!dst || !cap) return 0;
+  dst[0] = 0;
+  pthread_mutex_lock(&contaTrava);
+  for (i = nProx - 1; i >= 0; i--) {   // a mais nova por ultimo: a leitura repoe a mesma ordem
+    int n = snprintf(dst + k, cap - k, "%s\t%d\t%d\t%lld\t%s\n", prox[i].id, prox[i].temporada, prox[i].episodio,
+                     prox[i].estreiaMs, prox[i].nome);
+    if (n < 0 || (size_t)n >= cap - k) { dst[k] = 0; break; }
+    k += (size_t)n;
+  }
+  pthread_mutex_unlock(&contaTrava);
+  return (int)k;
+}
+void cwo_prox_ler(const char *texto) {
+  const char *p = texto;
+  pthread_mutex_lock(&contaTrava);
+  nProx = 0;
+  while (p && *p) {
+    const char *f = strchr(p, '\n');
+    char lin[320], id[64], nome[120] = "";
+    size_t L = f ? (size_t)(f - p) : strlen(p);
+    int t, e, c = 0;
+    long long ms;
+    if (L < sizeof lin) {
+      memcpy(lin, p, L); lin[L] = 0;
+      if (sscanf(lin, "%63[^\t]\t%d\t%d\t%lld\t%n", id, &t, &e, &ms, &c) == 4 && c > 0 && t >= 0 && e > 0) {
+        snprintf(nome, sizeof nome, "%s", lin + c);
+        proxPor(id, t, e, nome, ms);
+      }
+    }
+    p = f ? f + 1 : NULL;
+  }
+  pthread_mutex_unlock(&contaTrava);
+}
+
 static char fimSeg[CWO_FILEIRA_MAX][64];
 static int nFimSeg;
 void cwo_fim_definir(const char *const *ids, int n) {

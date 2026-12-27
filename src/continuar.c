@@ -13,7 +13,10 @@
 #include "simkl.h"
 #include "cwordem.h"
 #include "descoberta.h"
+#include "dados.h"
+#include <pthread.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -49,6 +52,48 @@ static void pedirEpisodios(int idx, const char *imdb) {
   desc_episodios(idx, 0);
 }
 
+// NUVIO CLEAN LEGACY: o proximo de um episodio terminado fica lembrado no disco (cwordem.h), e a abertura
+// seguinte ja o mostra no primeiro quadro, sem esperar a lista de episodios.
+#define CW_PROX_ARQ "cwproximo.txt"
+void continuar_lembrados_carregar(void) {
+  char *t = dados_ler(CW_PROX_ARQ);
+  if (t) cwo_prox_ler(t);
+  free(t);
+}
+static void *fioGravarLembrados(void *u) {
+  static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
+  size_t cap = CWO_FILEIRA_MAX * 260 + 1;
+  char *t = malloc(cap);
+  (void)u;
+  pthread_mutex_lock(&trava);   // o texto e tirado ja com a vez: o ultimo a gravar grava o mais novo
+  if (t && cwo_prox_texto(t, cap) > 0) dados_gravar_leve(CW_PROX_ARQ, t);
+  pthread_mutex_unlock(&trava);
+  free(t);
+  return NULL;
+}
+static void idTerminado(const CatItem *c, char *dst, size_t cap) {
+  int L = (int)strcspn(c->imdb, ":");
+  snprintf(dst, cap, "%.*s:%d:%d", L, c->imdb, c->temporada, c->episodio);
+}
+static void lembrarProximo(const CatItem *c, int t, int e, const char *nome, long long estreiaMs) {
+  char id[64];
+  pthread_t f;
+  idTerminado(c, id, sizeof id);
+  if (cwo_prox_lembrar(id, t, e, nome, estreiaMs) && !pthread_create(&f, NULL, fioGravarLembrados, NULL)) pthread_detach(f);
+}
+static int proximoLembrado(const CatItem *c, ProxSugestao *saida, int *futuro) {
+  char id[64];
+  CwoProx p;
+  if (!c || strcmp(c->tipo, "series")) return 0;
+  idTerminado(c, id, sizeof id);
+  if (!cwo_prox(id, &p)) return 0;
+  memset(saida, 0, sizeof *saida);
+  saida->temporada = p.temporada; saida->episodio = p.episodio;
+  snprintf(saida->nome, sizeof saida->nome, "%s", p.nome);
+  if (futuro) *futuro = p.estreiaMs != CWO_SEM_DATA && p.estreiaMs > (long long)time(NULL) * 1000LL;
+  return 1;
+}
+
 void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   CatItem copia;
   ProxSugestao prox;
@@ -78,10 +123,35 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
   idx = cat_indice_titulo(ci->imdb, cat_indice_por_imdb(ci->imdb));
   if (idx >= 0 && !strcmp(ci->tipo, "series") && ci->temporada > 0 &&
       ci->episodio > 0 && ci->progresso >= ajustes_cw_concluido()) {
-    if (cat_n_episodios(idx) <= 0) pedirEpisodios(idx, ci->imdb);
-    else if (prox_seguinte_anunciado(ci, cat_episodio(idx, 0), cat_n_episodios(idx),
+    if (cat_n_episodios(idx) <= 0) {
+      pedirEpisodios(idx, ci->imdb);
+      // A lista ainda nao chegou: o proximo da ultima vez. Sem ele, so a serie; o episodio visto nunca.
+      copia = *ci;
+      copia.restanteMin = copia.progresso = copia.episodio = 0;
+      copia.nomeEpisodio[0] = 0;
+      if (proximoLembrado(ci, &prox, &futuro)) {
+        copia.temporada = prox.temporada;
+        copia.episodio = prox.episodio;
+        snprintf(copia.nomeEpisodio, sizeof copia.nomeEpisodio, "%s", prox.nome);
+      } else {
+        AgItem ag;
+        char base[24];
+        snprintf(base, sizeof base, "%.*s", (int)strcspn(ci->imdb, ":"), ci->imdb);
+        semProx = agenda_registro_em(base, &ag) && !ag.dataProx[0] && ag.ultT > 0 && ag.dataUlt[0] &&
+                  agenda_dias(ag.dataUlt) < 0 && !agenda_ja_saiu(&ag, ci->temporada, ci->episodio + 1);
+      }
+      ci = &copia;
+      trocado = 1;
+    } else if (prox_seguinte_anunciado(ci, cat_episodio(idx, 0), cat_n_episodios(idx),
                                      ajustes_cw_concluido(),
                                      (long long)time(NULL) * 1000LL, &prox, &futuro)) {
+      long long ms = PROX_SEM_DATA;   // o mesmo valor de CWO_SEM_DATA
+      int k, nk = cat_n_episodios(idx);
+      for (k = 0; k < nk; k++) {
+        const CatEp *ep = cat_episodio(idx, k);
+        if (ep && ep->temporada == prox.temporada && ep->episodio == prox.episodio) { ms = prox_episodio_data_ms(ep); break; }
+      }
+      lembrarProximo(ci, prox.temporada, prox.episodio, prox.nome, ms);
       copia = *ci;
       copia.temporada = prox.temporada;
       copia.episodio  = prox.episodio;
@@ -110,6 +180,8 @@ void continuar_desenhar(const CatItem *ci, GfxRect r, float raio) {
         copia.restanteMin = 0;
         copia.progresso = 0;
         if (ag.dataProx[0] && depois) {
+          lembrarProximo(ci, ag.temporada, ag.episodio, ag.nomeEp,
+                         dp == AG_SEM_DATA ? CWO_SEM_DATA : ((long long)time(NULL) / 86400LL + dp) * 86400000LL);
           copia.temporada = ag.temporada;
           copia.episodio  = ag.episodio;
           snprintf(copia.nomeEpisodio, sizeof copia.nomeEpisodio, "%s", ag.nomeEp);

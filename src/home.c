@@ -1440,6 +1440,11 @@ static const char *arte_card_retomada(const CatItem *item) {
                                   ajustes_cw_concluido(), (long long)time(NULL) * 1000LL, &prox, NULL)) {
         copia.temporada = prox.temporada;
         copia.episodio = prox.episodio;
+      } else if (idx < 0 || cat_n_episodios(idx) <= 0) {   // a lista ainda nao chegou: o da ultima vez
+        CwoProx p;
+        char id[64];
+        snprintf(id, sizeof id, "%.*s:%d:%d", (int)strcspn(item->imdb, ":"), item->imdb, item->temporada, item->episodio);
+        if (cwo_prox(id, &p)) { copia.temporada = p.temporada; copia.episodio = p.episodio; }
       }
     }
     ep = artehero_url_episodio(&copia);
