@@ -2040,6 +2040,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Alege o atmosferă și urmează firul unei povești"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Alege unul dintre cele 17 stiluri din Xperience, pe folder sau pe toată colecția: bannerul principal și pagina colecției folosesc acel fundal, cu logo-ul deasupra."),
   T("Escolha uma cópia", "Alege o copie"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Alege o subtitrare externă pentru sincronizare"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Alege de unde vine Biblioteca și unde publică și +. Lista acestui televizor primește titlul în toate cazurile."),

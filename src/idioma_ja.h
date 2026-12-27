@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "気分を選んで、物語の糸をたどろう"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Xperience の 17 種類のスタイルから、フォルダ単位またはコレクション全体で選べます。ホームのヒーローとコレクションページがその背景を使い、上にロゴが重なります。"),
   T("Escolha uma cópia", "コピーを選択"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "同期する外部字幕を選んでください"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "ライブラリの取得元と、+ の追加公開先を選びます。このテレビのリストには常にタイトルが追加されます。"),

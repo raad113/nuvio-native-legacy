@@ -2040,6 +2040,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Выбери настроение и иди по нити истории"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Выберите один из 17 стилей в Xperience — для папки или всей коллекции: главный баннер и страница коллекции используют этот фон с логотипом сверху."),
   T("Escolha uma cópia", "Выберите копию"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Выберите внешние субтитры для синхронизации"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Выбирает, откуда берётся Библиотека и куда дополнительно публикует +. Список этого телевизора получает название в любом случае."),

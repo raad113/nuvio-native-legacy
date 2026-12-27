@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Scegli un'atmosfera e segui il filo di una storia"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Scegli uno dei 17 stili in Xperience, per cartella o per un'intera raccolta: l'hero della home e la pagina della raccolta usano quello sfondo, con il logo sopra."),
   T("Escolha uma cópia", "Scegli una copia"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Scegli un sottotitolo esterno da sincronizzare"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Sceglie da dove arriva la Libreria e dove pubblica anche il +. L'elenco di questa TV riceve il titolo in ogni caso."),

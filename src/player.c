@@ -948,6 +948,9 @@ void player_definir_motivo_inicio(const char *texto) {
 }
 int player_pediu_ajustes_fonte(void) { int v = pedAjFonte; pedAjFonte = 0; return v; }
 Uint32 player_aberto_ha_ms(void) { return aberto && abertoEm ? SDL_GetTicks() - abertoEm : 0; }
+#ifdef NV_SHOT_HOOKS
+void player_teste_pedir_fontes(void) { pedFontes = 1; }
+#endif
 int player_pediu_fontes(void) { int p = pedFontes; pedFontes = 0; return p; }
 int player_pediu_proximo(int *t,int *e) {
   if(pedProxT<0||pedProxE<=0)return 0;
@@ -2056,6 +2059,9 @@ void player_abrir(int indiceCatalogo, const char *url) {
 
 int player_aberto(void)    { return aberto; }
 int player_quer_sair(void) { return pediuSair; }
+// Nuvio Clean Legacy: nada tocando nem abrindo (esperando a escolha, ou a fonte falhou)
+int player_sem_fonte(void) { return aberto && (esperandoFonte || erroFonte); }
+void player_sair(void) { if (aberto) { saindo = 1; pediuSair = 1; } }
 
 // --- PRE-BUSCA LATERAL DA LEGENDA ------------------------------------------
 // O pipeline abre imediatamente; mkvass colhe pelo playhead em fio proprio.
@@ -7450,7 +7456,10 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
     ra.w = p0.w + (anel.w - p0.w) * k; ra.h = p0.h + (anel.h - p0.h) * k;
     if (aw > 0.0f) gfx_cor(ra, 0.5f, 1, 1, 1, aw * v);
   }
-  gfx_anel(ra, 0.5f, 3.0f, 1, 1, 1, 0.16f * v * entra);
+  // NUVIO CLEAN LEGACY (27/12/2026, o dono): com a lista de fontes aberta quem espera e o app, pela pessoa. Sem o anel e
+  // sem "Procurando nos add-ons…"; a linha pede a escolha e so diz que chegam mais quando chegam.
+  int escolhendo = esperandoFonte && stream_folha_aberta();
+  if (!escolhendo) gfx_anel(ra, 0.5f, 3.0f, 1, 1, 1, 0.16f * v * entra);
   // Como na carga da Home: o arco so enche com progresso medido.
   // Samsung informa porcentagem; segundos de buffer dos demais nao sao %.
   { VideoStats stats;
@@ -7460,7 +7469,7 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
     pct = !esperandoFonte && stats.bufferPct >= 0 && stats.bufferPct <= 100 ? stats.bufferPct : -1;
     // O arco leva a cor do logo, como a Imersiva (dono, 14/10); sem paleta, o realce.
     if (!corviva_logo_acento(&r, &g, &b)) corFocoPlayer(&r, &g, &b);
-    if (aa > 0.0f) {
+    if (aa > 0.0f && !escolhendo) {
       if (pct > 0) gfx_arco(ra, 3.0f, 0.0f, pct / 100.0f, r, g, b, 0.9f * aa);
       else if (pct < 0 && !reduz) gfx_arco(ra, 3.0f, fmodf(t / 1.2f, 1.0f), 0.25f, r, g, b, 0.9f * aa);
     } }
@@ -7479,10 +7488,11 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
     // fonte escolhida diz; enquanto os add-ons ainda respondem a lista pode ser a de antes, entao nada dela.
     const Stream *st = esperandoFonte ? NULL : stream_item(stream_atual());
     char det[260];
-    fonteDeOnde(st, det, sizeof det);
+    if (escolhendo) snprintf(det, sizeof det, "%s", addons_busca_parcial() ? i18n("Escolha uma fonte. Ainda estão chegando mais.") : i18n("Escolha uma fonte."));
+    else fonteDeOnde(st, det, sizeof det);
     // O nome e uma linha, como os rotulos da ilha.
     for (char *p = det; *p; p++) if ((unsigned char)*p < 32) *p = ' ';
-    if (tentativaN >= 2 && tentativaM >= tentativaN) {
+    if (!escolhendo && tentativaN >= 2 && tentativaM >= tentativaN) {
       size_t n = strlen(det);
       snprintf(det + n, sizeof det - n, "%s", n ? " \xc2\xb7 " : "");
       n = strlen(det);
@@ -7497,7 +7507,7 @@ static void desenharCinema(Uint32 agora, const CatItem *c, int furou) {
       y += (float)d.h + 18.0f;
     } }
   // DEMOROU: uma linha so, curta e calma, que entra devagar.
-  if (abrecine_demorando(&cine, agora)) {
+  if (!escolhendo && abrecine_demorando(&cine, agora)) {
     float d = (float)(agora - cine.desde - ABRECINE_DEMORA_MS) / 600.0f;
     TxtLinha l = txt_linha(TXT_G19M, i18n("Só mais um instante…"), 243, 242, 239, 255);
     txt_desenhar_alpha(l, canto ? tx : cx - l.w * 0.5f, y, 0.62f * v * (reduz || d > 1.0f ? 1.0f : d));

@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Pasirinkite nuotaiką ir sekite istorijos giją"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Pasirinkite vieną iš 17 stilių Xperience – kiekvienam aplankui arba visai kolekcijai: pradžios pagrindinis blokas ir kolekcijos puslapis naudoja tą foną, o logotipas – viršuje."),
   T("Escolha uma cópia", "Pasirinkite kopiją"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Pasirinkite išorinius subtitrus sinchronizuoti"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Pasirenka, iš kur ateina Biblioteka ir kur dar skelbia +. Šio televizoriaus sąrašas gauna pavadinimą bet kuriuo atveju."),

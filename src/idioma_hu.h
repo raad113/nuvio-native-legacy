@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Válassz hangulatot, és kövesd egy történet fonalát"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Válassz a 17 stílus közül az Xperience-ben, mappánként vagy egy egész gyűjteményre: a főoldali főkép és a gyűjtemény oldala ezt a hátteret használja, a logóval felül."),
   T("Escolha uma cópia", "Válassz egy példányt"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Válassz külső feliratot a szinkronizáláshoz"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Kiválasztja, honnan jön a Könyvtár, és hova publikál a + is. A tévé listája minden esetben megkapja a címet."),

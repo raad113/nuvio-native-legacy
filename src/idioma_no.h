@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Velg en stemning og følg tråden i en historie"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Velg en av de 17 stilene i Xperience, per mappe eller for en hel samling: hovedbanneret i Hjem og samlingssiden bruker den bakgrunnen, med logoen oppå."),
   T("Escolha uma cópia", "Velg en kopi"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Velg eksterne undertekster å synkronisere"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Velger hvor biblioteket kommer fra, og hvor + også publiserer. Listen på denne TV-en får tittelen i alle tilfeller."),

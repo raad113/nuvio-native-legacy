@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Διάλεξε διάθεση και ακολούθησε το νήμα μιας ιστορίας"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Διάλεξε ένα από τα 17 στυλ στο Xperience, ανά φάκελο ή για ολόκληρη τη συλλογή: το banner της αρχικής και η σελίδα της συλλογής χρησιμοποιούν αυτό το φόντο, με το λογότυπο από πάνω."),
   T("Escolha uma cópia", "Επιλέξτε αντίγραφο"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Επιλέξτε εξωτερικούς υπότιτλους για συγχρονισμό"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Επιλέγει από πού προέρχεται η Βιβλιοθήκη και πού δημοσιεύει επίσης το +. Η λίστα αυτής της τηλεόρασης λαμβάνει τον τίτλο σε κάθε περίπτωση."),

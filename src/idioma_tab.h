@@ -2040,6 +2040,8 @@
   { "Escolha um clima e puxe o fio de uma história", "Pick a mood and follow the thread of a story" },
   { "Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Pick one of the 17 styles in Xperience, per folder or for a whole collection: the home hero and the collection page use that backdrop, with the logo on top." },
   { "Escolha uma cópia", "Choose a copy" },
+  { "Escolha uma fonte.", "Choose a source." },
+  { "Escolha uma fonte. Ainda estão chegando mais.", "Choose a source. More are still arriving." },
   { "Escolha uma legenda externa para sincronizar", "Pick an external subtitle to sync" },
   { "Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project." },
   { "Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Picks where the Library comes from and where + also publishes. This TV's list gets the title in every case." },

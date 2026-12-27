@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Bir hava seç ve bir hikâyenin izini sür"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Xperience'taki 17 stilden birini seç; klasör başına ya da tüm koleksiyon için: ana ekran bannerı ve koleksiyon sayfası o arka planı, üstünde logoyla kullanır."),
   T("Escolha uma cópia", "Bir kopya seçin"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Senkronize etmek için harici bir altyazı seçin"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Kütüphanenin nereden geldiğini ve + işaretinin ayrıca nereye yayımladığını seçer. Bu TV'nin listesi başlığı her durumda alır."),

@@ -9,6 +9,9 @@ int fixture_discovery_open(void) { return 1; }
 #include <assert.h>
 #include <stdlib.h>
 
+void player_teste_pedir_fontes(void);
+static void pedirFolhaTeste(void) { player_teste_pedir_fontes(); }
+
 int main(int argc, char **argv) {
   assert(argc == 2);
   assert(SDL_Init(SDL_INIT_TIMER) == 0);
@@ -49,6 +52,22 @@ int main(int argc, char **argv) {
     stream_folha_evento(&e);
     assert(stream_folha_escolheu(&pick) && pick == 1);
     puts("PASS: manual resume opens sheet, waits, focuses saved source");
+    // Nuvio Clean Legacy: Back on the sheet leaves the film, at the first press; after a failed source too.
+    SDL_Event v = {0}; v.type = SDL_KEYDOWN; v.key.keysym.sym = SDLK_AC_BACK;
+    for (int falhou = 0; falhou < 2; falhou++) {
+      player_encerrar(); aguardandoFonte = 0; folhaParaTocar = 0;
+      player_abrir(0, NULL); player_definir_episodio(1, 7);
+      if (falhou) { player_erro_fonte(); player_voltar_a_esperar(); pedirFolhaTeste(); }
+      else { stream_definir_lista(s, 2); aguardandoFonte = 1; }
+      app_atualizar(0, SDL_GetTicks());
+      assert(stream_folha_aberta() && folhaParaTocar && !player_quer_sair());
+      app_evento(&v);
+      v.type = SDL_KEYUP; app_evento(&v); v.type = SDL_KEYDOWN;
+      assert(!stream_folha_aberta());
+      app_atualizar(0, SDL_GetTicks());
+      assert(!folhaParaTocar && !stream_folha_aberta() && (player_quer_sair() || !player_aberto()));
+      printf("PASS: one Back on the sources list leaves the film (%s)\n", falhou ? "after a failed source" : "first choice");
+    }
   } else {
     assert(!stream_folha_aberta());
     assert(aguardandoFonte == 2);

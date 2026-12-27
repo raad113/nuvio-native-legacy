@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Chọn một tâm trạng và lần theo sợi chỉ của câu chuyện"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Chọn một trong 17 kiểu trong Xperience, theo từng thư mục hoặc cho cả bộ sưu tập: banner chính ở trang chủ và trang bộ sưu tập dùng ảnh nền đó, với logo ở trên."),
   T("Escolha uma cópia", "Chọn một bản sao"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Chọn phụ đề ngoài để đồng bộ"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Chọn Thư viện lấy từ đâu và nút + còn đăng lên đâu. Danh sách trên TV này luôn nhận tiêu đề trong mọi trường hợp."),

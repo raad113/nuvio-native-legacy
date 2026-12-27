@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "Vyberte náladu a sledujte nit příběhu"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "Vyberte jeden ze 17 stylů v Xperience, pro složku nebo celou kolekci: hlavní baner úvodní obrazovky a stránka kolekce použijí toto pozadí s logem navrchu."),
   T("Escolha uma cópia", "Vyberte kopii"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "Vyberte externí titulky k synchronizaci"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "Vybere, odkud se bere Knihovna a kam + také publikuje. Seznam v této televizi dostane titul v každém případě."),

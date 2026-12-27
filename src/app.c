@@ -2778,6 +2778,7 @@ static void abrirParte(int fonte, const PartesLista *l, int k) {
   if (!s || !l || k < 0 || k >= l->n) return;
   escolhida = *s; s = &escolhida;
   aguardandoFonte = 0;
+  folhaParaTocar = 0;
   limparFonteVOD();
   titulo = player_aberto() ? player_indice() : detail_indice();
   { const CatItem *ci = cat_item(titulo); serie = ci && !strcmp(ci->tipo, "series");
@@ -6633,6 +6634,9 @@ void app_atualizar(float dt, Uint32 agora) {
   } PERF_AQUI();
   if (aguardandoFonte != 2 && player_pediu_fontes()) {
     char base[24];
+    // A folha aberta sem nada tocando atras (a fonte falhou, ou os addons ainda respondem e quem escolhe e a pessoa):
+    // Voltar nela sai do filme, ver abaixo.
+    if (player_sem_fonte() && (!aguardandoFonte || ajustes_fonte_manual())) folhaParaTocar = 1;
     stream_folha_contexto(player_linha_episodio());
     idBaseDoTitulo(base, sizeof base);
     stream_preferir(base[0] ? fontepref_escolher_manual(base) : -1);
@@ -6762,12 +6766,16 @@ void app_atualizar(float dt, Uint32 agora) {
   if (!player_retido()) faixas_atualizar(dt, agora);
   atualizarFolha(dt, agora);
   // FOLHA FECHADA SEM ESCOLHER, com o player esperando por ela. Voltar na
-  // folha e "desisti", nao "tente sozinho": abrir a fonte que a pessoa acabou
-  // de recusar seria contradizer o gesto. O player mostra o erro de fonte, que
-  // ja tem saida pela mesma tecla.
-  if (folhaParaTocar && !stream_folha_aberta()) {
+  // folha e "desisti": sai do filme, de volta a pagina dele.
+  // NUVIO CLEAN LEGACY (27/12/2026, o dono: "I need to press many times to go back"): aqui o player mostrava o erro de
+  // fonte, e no Android o Voltar do erro REABRE a folha (#409): eram quatro toques para sair.
+  if (folhaParaTocar && !stream_folha_aberta() && aguardandoFonte != 2) {
     folhaParaTocar = 0;
-    if (player_aberto()) player_erro_fonte();
+    if (player_sem_fonte()) {
+      printf("[nuvioclean] sources list closed without a choice: leaving the film\n"); fflush(stdout);
+      aguardandoFonte = 0;
+      player_sair();
+    }
   } PERF_AQUI();
 
   // SAIR DO PLAYER COLOCA O TITULO NA FRENTE DE "CONTINUAR ASSISTINDO".

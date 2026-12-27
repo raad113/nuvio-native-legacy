@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "选一种氛围,顺着故事的线索走"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "在 Xperience 的 17 种样式中任选，可按文件夹或整个合集设置：主页主视觉和合集页会使用该背景，上方叠加 Logo。"),
   T("Escolha uma cópia", "选择一个副本"),
+  T("Escolha uma fonte.", ""),
+  T("Escolha uma fonte. Ainda estão chegando mais.", ""),
   T("Escolha uma legenda externa para sincronizar", "请选择要同步的外挂字幕"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "Choose an alternative Nuvio icon on this TV. A thank-you for supporting the project."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "选择媒体库的来源，以及 + 还会发布到哪里。无论如何，这台电视的列表都会收到该标题。"),

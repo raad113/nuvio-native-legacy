@@ -2041,6 +2041,8 @@
   T("Escolha um clima e puxe o fio de uma história", "اختر مزاجًا واتبع خيط قصة"),
   T("Escolha um dos 17 estilos no Xperience, por pasta ou coleção inteira: o herói da home e a página da coleção usam esse fundo, com a logo por cima.", "اختر أحد الأنماط الـ17 في Xperience، لكل مجلد أو لمجموعة كاملة: تستخدم واجهة الرئيسية وصفحة المجموعة تلك الخلفية، مع الشعار فوقها."),
   T("Escolha uma cópia", "اختر نسخة"),
+  T("Escolha uma fonte.", "اختر مصدرًا."),
+  T("Escolha uma fonte. Ainda estão chegando mais.", "اختر مصدرًا. ما زالت مصادر أخرى تصل."),
   T("Escolha uma legenda externa para sincronizar", "اختر ترجمة خارجية لمزامنتها"),
   T("Escolha uma marca alternativa para o Nuvio nesta TV. Um agradecimento a quem apoia o projeto.", "اختر أيقونة Nuvio بديلة على هذا التلفاز. شكرًا لدعمك المشروع."),
   T("Escolhe de onde vem a Biblioteca e para onde o + também publica. A lista desta TV recebe o título em todos os casos.", "يختار مصدر المكتبة وأين ينشر + أيضًا. قائمة هذا التلفاز تحصل على العنوان في كل الأحوال."),
