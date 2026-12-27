@@ -10,6 +10,7 @@
 #include <SDL2/SDL_image.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 #ifdef NV_ANDROID
 #include "android.h"
 #endif
@@ -186,34 +187,42 @@ int cleanabertura_desenhar(Uint32 agora) {
   // "Feito com ♥ por Raad": de baixo para o meio, crescendo (cab_credito_em)
   { CabCredito k = cab_credito_em(t);
     if (k.alfa > 0.004f) {
-      // O coracao vai a parte, na Inter (so ela tem o glifo; as outras fontes o tirariam)
-      char esq[160], dir[160];
-      int tem = cab_credito(i18n("Feito com \xe2\x99\xa5 por Raad"), esq, sizeof esq, dir, sizeof dir);
+      // Uma ou duas linhas (a traducao traz o "|"; o arabe, a pedido do dono, 27/12/2026)
       const float FINAL = 1.42f;   // a letra de 52 no tamanho final
-      TxtLinha l[3] = { txt_linha_familia(TXT_G52B, esq, 255, 255, 255, 255, TXT_FAMILIA_INTER) };
-      float cy = H * k.y, gap = 22.0f, total = (float)l[0].w, x;
-      int n = 1;
-      if (tem) {
-        l[1] = txt_linha_familia(TXT_G52B, "\xe2\x99\xa5", 255, 84, 112, 255, TXT_FAMILIA_INTER);
-        l[2] = txt_linha_familia(TXT_G52B, dir, 255, 255, 255, 255, TXT_FAMILIA_INTER);
-        n = 3; total += gap + (float)l[1].w + gap + (float)l[2].w;
-      }
-      brilho(W * 0.5f, cy, total * 0.75f * FINAL, H * 0.24f, legado ? LEG_BRILHO : CAB_MARCA_TEAL, 0.30f * k.luz);
+      char texto[320], *lin[2] = { texto, NULL };
+      float cy = H * k.y, largo = 0.0f, meia = 0.0f;
+      snprintf(texto, sizeof texto, "%s", i18n("Feito com \xe2\x99\xa5 por Raad"));
+      { char *q = strchr(texto, '|'); if (q) { *q++ = 0; lin[1] = q + strspn(q, " "); meia = 38.0f; } }
       k.escala *= FINAL;
-      x = -total * 0.5f;
-      for (int i = 0; i < n; i++) {
-        // Cada parte cresce em torno do proprio centro, que se afasta do meio na mesma escala
-        float px = W * 0.5f + (x + (float)l[i].w * 0.5f) * k.escala;
-        if (i == 1) brilho(px, cy, 125.0f * k.coracao, 125.0f * k.coracao, 0xFF5470, 0.9f * (k.coracao - 1.0f) * k.luz);
-        gfx_transformar(px, cy, k.escala * (i == 1 ? k.coracao : 1.0f), 0, 0);
-        txt_desenhar_alpha(l[i], px - (float)l[i].w * 0.5f, cy - (float)l[i].h * 0.5f, k.alfa);
-        gfx_sem_transformar();
-        x += (float)l[i].w + gap;
+      for (int volta = 0; volta < 2; volta++) {   // 0 = mede e poe a luz; 1 = desenha
+        for (int j = 0; j < 2 && lin[j]; j++) {
+          // O coracao vai a parte, na Inter (so ela tem o glifo; as outras fontes o tirariam)
+          char esq[160], dir[160];
+          int tem = cab_credito(lin[j], esq, sizeof esq, dir, sizeof dir), n = 0, cor = -1;
+          TxtLinha l[3];
+          float gap = 22.0f, total = 0.0f, x, ly = cy + (j ? meia : -meia) * k.escala;
+          if (esq[0]) l[n++] = txt_linha_familia(TXT_G52B, esq, 255, 255, 255, 255, TXT_FAMILIA_INTER);
+          if (tem) { cor = n; l[n++] = txt_linha_familia(TXT_G52B, "\xe2\x99\xa5", 255, 84, 112, 255, TXT_FAMILIA_INTER); }
+          if (tem && dir[0]) l[n++] = txt_linha_familia(TXT_G52B, dir, 255, 255, 255, 255, TXT_FAMILIA_INTER);
+          for (int i = 0; i < n; i++) total += (float)l[i].w + (i ? gap : 0.0f);
+          if (!volta) { if (total > largo) largo = total; continue; }
+          x = -total * 0.5f;
+          for (int i = 0; i < n; i++) {
+            // Cada parte cresce em torno do proprio centro, que se afasta do meio na mesma escala
+            float px = W * 0.5f + (x + (float)l[i].w * 0.5f) * k.escala;
+            if (i == cor) brilho(px, ly, 125.0f * k.coracao, 125.0f * k.coracao, 0xFF5470, 0.9f * (k.coracao - 1.0f) * k.luz);
+            gfx_transformar(px, ly, k.escala * (i == cor ? k.coracao : 1.0f), 0, 0);
+            txt_desenhar_alpha(l[i], px - (float)l[i].w * 0.5f, ly - (float)l[i].h * 0.5f, k.alfa);
+            gfx_sem_transformar();
+            x += (float)l[i].w + gap;
+          }
+        }
+        if (!volta) brilho(W * 0.5f, cy, largo * 0.75f * FINAL, H * 0.24f + meia, legado ? LEG_BRILHO : CAB_MARCA_TEAL, 0.30f * k.luz);
       }
       // O reflexo que passa pelo nome
       { float f = (t - 4150.0f) / 900.0f;
         if (f > 0.0f && f < 1.0f)
-          brilho(W * (0.28f + 0.44f * cab_curva(CAB_SUAVE, f)), cy + 64.0f, W * 0.16f, 3.0f, 0xFFFFFF, 0.55f * sinf(f * 3.14159265f)); }
+          brilho(W * (0.28f + 0.44f * cab_curva(CAB_SUAVE, f)), cy + 64.0f + meia * k.escala, W * 0.16f, 3.0f, 0xFFFFFF, 0.55f * sinf(f * 3.14159265f)); }
     } }
   return 1;
 }
