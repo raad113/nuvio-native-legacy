@@ -2282,7 +2282,7 @@
   T("Feche o Xtream em outro aparelho e tente de novo.", "أغلق Xtream على جهاز آخر وحاول مجددًا."),
   T("Feed de cartões", "الموجز"),
   T("Feito", "تم"),
-  T("Feito com ♥ por Raad", "تطوير رعد"),
+  T("Feito com ♥ por Raad", "تم تطويره بـ ♥ بواسطة رعد"),
   T("Fevereiro", "فبراير"),
   T("Fica ao lado das abas da coleção. Aperte OK nele para passar para a próxima exibição.", "يقع بجانب تبويبات المجموعة. اضغط OK عليه للتبديل إلى التخطيط التالي."),
   T("Fica guardada nesta TV. O que você salvar no celular continua chegando aqui pela sua conta.", "يُحفظ على هذا التلفاز. ما تحفظه على هاتفك يصل إلى هنا عبر حسابك."),
