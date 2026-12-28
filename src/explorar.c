@@ -27,6 +27,7 @@
 #include "mapa.h"
 #include "posterprov.h"
 #include "catalogo.h"
+#include "badges.h"
 #include "descoberta.h"
 #include "tex_cache.h"
 #include "gfx.h"
@@ -237,12 +238,15 @@ static void cartaz(const MapaObra *obra, GfxRect r, float f, float a) {
   }
 }
 
-// Selo "visto" no canto do cartaz: palavra e nao so cor.
+// O selo de assistido e o da Home e da Biblioteca, com o mesmo ajuste.
+static int obraVista(const MapaObra *o) {
+  const CatItem *ci;
+  if (mapa_obra_vista(o)) return 1;
+  ci = o->catIndice >= 0 && o->catIndice < cat_n() ? cat_item(o->catIndice) : NULL;
+  return ci && !strcmp(ci->titulo, o->titulo) && cat_visto(ci);
+}
 static void seloVisto(GfxRect r, float a) {
-  TxtLinha l = txt_linha(TXT_CAPTION2, i18n("Visto"), 20, 20, 24, 255);
-  GfxRect p = { r.x + 6.0f, r.y + 6.0f, l.w + 18.0f, l.h + 6.0f };
-  gfx_cor(p, 0.5f, 0.92f, 0.93f, 0.95f, 0.92f * a);
-  txt_desenhar_alpha(l, p.x + 9.0f, p.y + 3.0f, a);
+  if (ajustes_selo_visto()) badges_selo_visto(r.x, r.y, r.w, a);
 }
 
 static void metaObra(const MapaObra *o, char *dst, size_t n) {
@@ -915,6 +919,7 @@ static void fileiraClima(int linha, float y, float w, float h, float a) {
 #endif
     if (sel) r = crescer(r, 0.06f * f);
     cartaz(o, r, f, a);
+    if (obraVista(o)) seloVisto(r, a);
     if (sel) {
       TxtLinha t = txt_linha_corta(TXT_BODY, o->titulo, 240, 241, 245, 255, w + 120.0f);
       txt_desenhar_alpha(t, x, r.y + r.h + 12.0f, a);
@@ -1037,7 +1042,7 @@ static void desenharHero(float a) {
   float f = vzLinha < 0 ? focoT : 0.0f;
   GfxRect p = { x, y, 240.0f, 360.0f };
   cartaz(o, p, 0.0f, a);
-  if (viz.focoVisto) seloVisto(p, a);
+  if (viz.focoVisto || obraVista(o)) seloVisto(p, a);
   y += p.h + 22.0f;
   y += txt_bloco_corta(TXT_TITULO3, o->titulo, 246, 246, 248, x, y, EX_HERO_W, 56.0f, a, 2) + 8.0f;
   metaObra(o, meta, sizeof meta);
@@ -1153,7 +1158,7 @@ static void desenharGrupos(float a) {
         p = crescer(p, 0.05f * f);
       }
       cartaz(&it->obra, p, f, ae);
-      if (it->visto) seloVisto(p, ae);
+      if (it->visto || obraVista(&it->obra)) seloVisto(p, ae);
       ty = p.y + 2.0f;
       ty += txt_bloco_corta(TXT_CAPTION, it->obra.titulo, sel ? 255 : 230, sel ? 255 : 232, sel ? 255 : 238,
                             x + EX_VZ_PW + 14.0f, ty, EX_VZ_CARD - EX_VZ_PW - 18.0f, 31.0f, ae, 2) + 4.0f;
@@ -1349,6 +1354,7 @@ static void desenharClimaTelefone(void) {
       const MapaObra *o=&c->itens[caIdx[l][i]];GfxRect r={px,cy,pw,exPlano.cardH[l]};
       telefoneAlvo(r,ponteiroClima,l,i);
       cartaz(o,(GfxRect){px,cy,pw,ph},l==caLinha && i==caCol[l]?focoT:0,a);
+      if(obraVista(o))seloVisto((GfxRect){px,cy,pw,ph},a);
       telefoneTexto(o->titulo,px,cy+ph+16,pw,a,240,241,245);
     }
     gfx_sem_recorte();
@@ -1361,7 +1367,7 @@ static void desenharVizTelefone(void) {
   telefoneRecorte(x,exPlano.topo,exPlano.w,exPlano.baixo-exPlano.topo);
   telefoneTexto(s,x,exPlano.topo-exPagina,exPlano.w,1,170,176,196);
   GfxRect poster=exPlano.poster;poster.y-=exPagina;cartaz(&viz.foco,poster,0,a);
-  if(viz.focoVisto)telefoneVisto(poster,a);
+  if(viz.focoVisto || obraVista(&viz.foco))telefoneVisto(poster,a);
   telefoneHeroTexto(&exPlano,exPlano.heroY-exPagina,a);
   GfxRect b=exPlano.botao;b.y-=exPagina;telefoneAlvo(b,ponteiroViz,-1,0);
   float ar,ag,ab;ajustes_acento(&ar,&ag,&ab);
@@ -1395,7 +1401,7 @@ static void desenharVizTelefone(void) {
       const MapaVizItem *it=&g->itens[i];int sel=l==vzLinha && i==vzCol;
       telefoneAlvo(r,ponteiroViz,l,i);
       if(sel)painel(r,16/r.h,a*.8f);
-      GfxRect p={r.x+12,r.y+12,160,240};cartaz(&it->obra,p,sel?focoT:0,a);if(it->visto)telefoneVisto(p,a);
+      GfxRect p={r.x+12,r.y+12,160,240};cartaz(&it->obra,p,sel?focoT:0,a);if(it->visto || obraVista(&it->obra))telefoneVisto(p,a);
       float th=telefoneTexto(it->obra.titulo,r.x+184,r.y+12,tw,a,240,241,245),ty=r.y+12+th+12;
       char pq[140];porque(g,it,pq,sizeof pq);telefoneTexto(pq,r.x+184,ty,tw,a,170,176,196);
     }
@@ -1460,7 +1466,14 @@ void explorar_encerrar(void) {
 
 void explorar_atualizar(float dt, Uint32 agora) {
   int reduzida = ajustes_animacoes_reduzidas();
-  (void)agora;
+  // O historico (Trakt, conta) chega com a tela aberta: no maximo uma conferencia por segundo.
+  static Uint32 conferiuEm; static unsigned conferiuRev;
+  if (conferiuRev != cat_revisao_itens() && agora - conferiuEm >= 1000) {
+    conferiuRev = cat_revisao_itens(); conferiuEm = agora;
+    mapa_climas_conferir();
+  }
+  MapaObra antes; const MapaObra *fo = modo == MODO_CLIMA ? climaObraFocada() : NULL;
+  if (fo) antes = *fo;
   if (mapa_climas_copiar(&climas, &climasRev)) {
 #ifdef NV_TOUCH_UI
     if(telefoneui_ativo() && modo!=MODO_VIZ)
@@ -1469,6 +1482,12 @@ void explorar_atualizar(float dt, Uint32 agora) {
     if (clFoco >= climas.n) clFoco = climas.n > 0 ? climas.n - 1 : 0;
     // O /discover do clima aberto chegou: as fileiras crescem, o foco fica.
     climaSeparar();
+    // Um titulo que passou para VOCE JA VIU nao leva o foco para outro cartaz sem a pessoa apertar nada.
+    if (fo && clAberto >= 0 && clAberto < climas.n)
+      for (int k = 0; k < 2; k++) for (int i = 0; i < caN[k]; i++) {
+        const MapaObra *o = &climas.c[clAberto].itens[caIdx[k][i]];
+        if (o->tmdb == antes.tmdb && !strcmp(o->imdb, antes.imdb) && !strcmp(o->titulo, antes.titulo)) { caLinha = k; caCol[k] = i; }
+      }
   }
   if (mapa_vizinhos_copiar(&viz, &vizRev)) {
 #ifdef NV_TOUCH_UI

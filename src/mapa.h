@@ -216,6 +216,10 @@ const char *mapa_clima_descricao(int id);
 // e fixada aqui e nao muda quando o /discover chega: azulejo nao pula.
 void mapa_climas_pedir(void);
 void mapa_clima_abrir(int id);
+// Visto pelo historico, tambem quando so ha o numero do TMDB; e a conferencia do que ja esta publicado
+// quando o historico muda com a tela aberta (1 = mudou, copiar de novo).
+int  mapa_obra_vista(const MapaObra *o);
+int  mapa_climas_conferir(void);
 int  mapa_climas_copiar(MapaClimas *dst, unsigned *revisao);
 
 // ---------------------------------------------------------------------------

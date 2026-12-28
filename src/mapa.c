@@ -1967,7 +1967,7 @@ static int vizColetarVistos(unsigned *v, int max) {
   int n = 0, i, total = cat_n();
   for (i = 0; i < total && n < max; i++) {
     const CatItem *ci = cat_item(i);
-    if (ci && ci->titulo[0] && (ci->progresso > 0 || cat_visto(ci))) v[n++] = mapa_hash_titulo(ci->titulo);
+    if (ci && ci->titulo[0] && (cat_visto(ci) || desc_filme_visto(ci))) v[n++] = mapa_hash_titulo(ci->titulo);
   }
   return n;
 }
@@ -2289,6 +2289,35 @@ int mapa_climas_copiar(MapaClimas *dst, unsigned *revisao) {
   return copiou;
 }
 
+// VISTO PELO HISTORICO (NUVIO CLEAN LEGACY, o dono, 28/12/2026: "it doesn't show me the watched tags", filmes
+// vistos em PARA DESCOBRIR). Os titulos do TMDB so trazem o numero dele, e eram comparados pelo NOME com o que
+// esta nas fileiras da Home: um filme visto fora delas passava por nao visto. O numero leva ao IMDb do historico.
+int mapa_obra_vista(const MapaObra *o) {
+  char id[32];
+  int h;
+  if (!o) return 0;
+  h = !strncmp(o->imdb, "tt", 2) || strchr(o->imdb, ':') ? cat_historico_estado_id(o->imdb, o->tipo) : -1;
+  if (h < 0 && o->tmdb > 0) {
+    snprintf(id, sizeof id, "tmdb:%ld", o->tmdb);
+    h = cat_historico_estado_id(id, o->tipo);
+  }
+  return h == 1;
+}
+
+// O historico chega depois da tela aberta (Trakt, conta): o publicado acompanha. 1 = algo mudou.
+int mapa_climas_conferir(void) {
+  int p, i, mudou = 0;
+  pthread_mutex_lock(&travaClima);
+  for (p = 0; p < climaPub.n; p++) {
+    MapaClima *c = &climaPub.c[p];
+    for (i = 0; i < c->n; i++)
+      if (!c->visto[i] && mapa_obra_vista(&c->itens[i])) { c->visto[i] = 1; c->vistos++; mudou = 1; }
+  }
+  if (mudou) climaPub.revisao = ++climaRevPub;
+  pthread_mutex_unlock(&travaClima);
+  return mudou;
+}
+
 // Local + o que o /discover ja trouxe, e publica. Chamar com travaClima tomada.
 static void climaFundir(void) {
   int p, i, k;
@@ -2308,6 +2337,7 @@ static void climaFundir(void) {
       for (k = 0; k < c->n; k++) if (mapa_hash_titulo(c->itens[k].titulo) == h) break;
       if (k < c->n) continue;
       for (k = 0; k < nClimaVistos; k++) if (climaVistos[k] == h) visto = 1;
+      if (!visto) visto = mapa_obra_vista(&r->o[i]);
       c->itens[c->n] = r->o[i];
       c->visto[c->n] = (unsigned char)visto;
       c->n++;
@@ -2538,7 +2568,7 @@ void mapa_climas_pedir(void) {
       // clima aberto tem de onde tirar.
       if (c->n >= MAPA_CLIMA_ITENS || (visto ? nSeen[m] : nUnseen[m]) >= MAPA_CLIMA_ITENS / 2) continue;
       obraDoItem(ci, i, &c->itens[c->n]);
-      { char *d = strchr(c->itens[c->n].imdb, ':'); if (d) *d = 0; }
+      if (!strncmp(c->itens[c->n].imdb, "tt", 2)) { char *d = strchr(c->itens[c->n].imdb, ':'); if (d) *d = 0; }   // "tmdb:<n>" fica inteiro
       c->visto[c->n] = (unsigned char)visto;
       c->n++;
       if (visto) nSeen[m]++; else nUnseen[m]++;
