@@ -72,6 +72,8 @@ void legenda_atualizar_corpo(const char *corpo);
  * atualizar_se devolve 1 quando publicou (mesma geracao, legenda ligada). */
 unsigned legenda_geracao(void);
 int      legenda_ligada_em(unsigned geracao);
+// A legenda de addon no ar e so um aviso do addon (1 a 3 linhas)? A geracao dela, com o texto sem links; 0 = nao.
+unsigned legenda_aviso(char *dst, size_t n);
 unsigned legenda_definir_corpo_se(const char *corpo, unsigned geracao);
 int      legenda_atualizar_corpo_se(const char *corpo, unsigned geracao);
 int  legenda_texto(double posSeg, int atrasoMs, char *dst, size_t tam);

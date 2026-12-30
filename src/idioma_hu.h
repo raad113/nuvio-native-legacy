@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Balra/jobbra választ · OK indít · fel/le görget · Vissza bezár"),
   T("Essa conta Simkl já está em outro perfil", "Ez a Simkl-fiók már egy másik profilban van"),
   T("Essa conta Trakt já está em outro perfil", "Ez a Trakt-fiók már egy másik profilon van"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Ez a saját kódod."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Ez a csoport nem fér el ezen a tévén. Előbb vegyen ki egy másikat."),
   T("Esta TV", "Ez a TV"),

@@ -390,6 +390,38 @@ static void pilPedir(void) {
 // R4: a sincronia automatica (legsync.c) pede OUTRA legenda do mesmo idioma
 // quando a escolhida nao fecha com a referencia. Liga pelo mesmo caminho da
 // escolha da pessoa. `voltar` devolve a primeira tentada (a escolha original).
+
+// ADDON QUE MANDOU UM AVISO NO LUGAR DA LEGENDA (legenda_aviso): as legendas dele ficam por ultimo ate o app
+// fechar (o aviso costuma ser o mesmo para todas), e a que era so aviso nao volta neste app aberto.
+#define AVISO_PROV 6
+#define AVISO_HASH 24
+static char avisoProv[AVISO_PROV][64]; static int nAvisoProv;
+static uint64_t avisoHash[AVISO_HASH]; static int nAvisoHash;
+static unsigned avisoFeito; static int avisoTrocas;
+static int provAvisou(const Legenda *l) {
+  for (int i = 0; i < nAvisoProv; i++) if (!strcmp(avisoProv[i], l->provedor)) return 1;
+  return 0;
+}
+static int hashAvisou(uint64_t h) {
+  for (int i = 0; i < nAvisoHash; i++) if (avisoHash[i] == h) return 1;
+  return 0;
+}
+static int contemForced(const char *s) {
+  for (; *s; s++) if (!strncasecmp(s, "forced", 6)) return 1;
+  return 0;
+}
+static int legForcada(const Legenda *l) { return contemForced(l->arquivo) || contemForced(l->rotulo) || contemForced(l->id); }
+// legauto_escolher sem os avisos: primeiro sem os addons que avisaram e sem as forced; so sobrando eles, sem as ja vistas.
+static int escolherSemAvisos(const Legenda *v, int n, const char *pref, uint64_t lembrada) {
+  static uint64_t ex[LEG_MAX + AVISO_HASH];
+  int k = 0, r;
+  if (!nAvisoHash) return legauto_escolher(v, n, pref, legauto_midia(video_url_atual()), NULL, 0, lembrada);
+  for (int i = 0; i < nAvisoHash; i++) ex[k++] = avisoHash[i];
+  for (int i = 0; i < n && i < LEG_MAX; i++) if (provAvisou(&v[i]) || legForcada(&v[i])) ex[k++] = legsync_hash_url(v[i].url);
+  r = legauto_escolher(v, n, pref, legauto_midia(video_url_atual()), ex, k, lembrada);
+  return r >= 0 ? r : legauto_escolher(v, n, pref, legauto_midia(video_url_atual()), avisoHash, nAvisoHash, lembrada);
+}
+
 static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar,
                      char *nome, unsigned tamNome) {
   Legenda *v = malloc(sizeof *v * LEG_MAX);
@@ -404,7 +436,7 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
     else {
       if (!idioma || !idioma[0] || strcasecmp(idioma, v[j].idioma)) continue;
       for (k = 0; k < n; k++) if (tent[k] == h) jaFoi = 1;
-      if (jaFoi) continue;
+      if (jaFoi || hashAvisou(h) || provAvisou(&v[j])) continue;
     }
     snprintf(nome, tamNome, "%s", v[j].provedor[0] ? v[j].provedor : v[j].rotulo);
     pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
@@ -426,7 +458,7 @@ static void reiniciarFaixas(int preservarPrebusca) {
   legOverlayTV = legOverlayColhidos = 0;
   if (!preservarPrebusca) mkvass_parar();
   legenda_desligar(); legenda_pre_reiniciar();
-  legAuto = 1; legAutoDesde = 0; pilZerar(); pil.espera = 0;
+  legAuto = 1; legAutoDesde = 0; avisoTrocas = 0; pilZerar(); pil.espera = 0;
   legendasui_reiniciar();   // F04: the second subtitle belongs to the session too
   // #202: speed is per playback: a new title starts at 1x.
   velFoco = 0; velPedidaUi = VEL_NORMAL; video_velocidade(VEL_NORMAL);
@@ -982,7 +1014,12 @@ static int legendaExata(const LegMem *mt, int nEmb, int nAdd) {
     emb[i] = f ? f->idioma : "";
     nomes[i] = f ? f->rotulo : "";
   }
-  for (i = 0; i < nAdd; i++) { legendasui_id_addon(addons_legenda(i), idsBuf[i]); ids[i] = idsBuf[i]; }
+  // Um addon que ja mandou um aviso no lugar da legenda nao volta so por estar lembrado (episodio seguinte).
+  for (i = 0; i < nAdd; i++) {
+    const Legenda *l = addons_legenda(i);
+    legendasui_id_addon(l, idsBuf[i]); if (l && provAvisou(l)) idsBuf[i][0] = 0;
+    ids[i] = idsBuf[i];
+  }
   return legmem_exata(mt, nums, emb, nomes, nEmb, ids, nAdd);
 }
 static void legendaPreDownload(void) {
@@ -1135,7 +1172,7 @@ static void legendaAutomatica(Uint32 agora) {
     if (v) {
       int nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
       uint64_t lem = ci ? legauto_lembrada(ci->imdb[0] ? ci->imdb : ci->titulo, pref) : 0;
-      int b = legauto_escolher(v, nv, pref, legauto_midia(video_url_atual()), NULL, 0, lem);
+      int b = escolherSemAvisos(v, nv, pref, lem);
       if (b >= 0 && b < nAdd) r = nEmb + b;
       free(v);
     }
@@ -1288,6 +1325,40 @@ static void avisarQueda(int e) {
   player_toast_ex(b, 6000, "aj_triangle-alert", 1);
 }
 
+// A legenda no ar e so um aviso do addon: diz isso e poe outra do mesmo idioma. Ate 5 por reproducao.
+static void trocarAviso(void) {
+  char texto[161], aviso[260], id[24];
+  unsigned g = legenda_aviso(texto, sizeof texto);
+  Legenda *v; int n, j, atual = -1, r = -1;
+  if (!g || g == avisoFeito || !legExternaId[0] || !player_aberto()) return;
+  if (video_duracao() <= 0) return;                       // ainda sem saber: um clipe curto pode ter 3 falas
+  avisoFeito = g;
+  if (video_duracao() < 600 || !(v = malloc(sizeof *v * LEG_MAX))) return;
+  n = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
+  for (j = 0; j < n && atual < 0; j++) { legendasui_id_addon(&v[j], id); if (!strcmp(id, legExternaId)) atual = j; }
+  // Uma legenda "forced" de verdade pode ter 2 ou 3 falas no filme inteiro: fica.
+  if (atual >= 0 && legForcada(&v[atual])) { free(v); return; }
+  if (atual >= 0) {
+    uint64_t h = legsync_hash_url(v[atual].url);
+    if (!hashAvisou(h)) { if (nAvisoHash == AVISO_HASH) { memmove(avisoHash, avisoHash + 1, sizeof avisoHash - sizeof avisoHash[0]); nAvisoHash--; }
+      avisoHash[nAvisoHash++] = h; }
+    if (v[atual].provedor[0] && !provAvisou(&v[atual]) && nAvisoProv < AVISO_PROV)
+      snprintf(avisoProv[nAvisoProv++], sizeof avisoProv[0], "%s", v[atual].provedor);
+    if (avisoTrocas < 5) r = escolherSemAvisos(v, n, v[atual].idioma, 0);
+  }
+  printf("[legenda] %s sent a notice, not a subtitle: \"%s\" -> %s\n", atual >= 0 ? v[atual].provedor : "?", texto,
+         r >= 0 ? v[r].provedor : "no other subtitle in this language");
+  fflush(stdout);
+  if (r >= 0) {
+    avisoTrocas++;
+    emTroca = 1; faixas_escolher_externa(&v[r]); emTroca = 0;   // nao e escolha da pessoa: nao fica lembrada
+    pilExterna(&v[r]);
+    snprintf(aviso, sizeof aviso, "%s", i18n("Esse addon mandou um aviso em vez da legenda. Usando outra legenda."));
+  } else snprintf(aviso, sizeof aviso, "%s%s%s", i18n("Esse addon mandou um aviso em vez da legenda."), texto[0] ? " " : "", texto);
+  player_toast_ex(aviso, 9000, "aj_triangle-alert", 1);
+  free(v);
+}
+
 void faixas_atualizar(float dt, Uint32 agora) {
   if (aberta && modo && coluna == 1) legendasui_atualizar(dt);
   // #202: the platform refused the speed (LG/.tpk answer after the request):
@@ -1315,6 +1386,7 @@ void faixas_atualizar(float dt, Uint32 agora) {
   if (aberta || anim < .01f) animTopo = anim_mola(animTopo, faixas_estilo_topo() ? 1.0f : 0.0f, dt, NV_MOLA_TELA);
   legendaPreDownload();
   legendaAutomatica(agora);
+  trocarAviso();
   if (!legAuto) legenda_pre_descartar("automatica encerrada");
   pilAtualizar(agora);
   // Recuo vencido: a MESMA faixa de novo. O overlay nao foi desligado — o que

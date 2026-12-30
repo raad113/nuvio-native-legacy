@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Αριστερά/δεξιά επιλέγει · OK ξεκινά · πάνω/κάτω κυλά · Πίσω κλείνει"),
   T("Essa conta Simkl já está em outro perfil", "Αυτός ο λογαριασμός Simkl βρίσκεται ήδη σε άλλο προφίλ"),
   T("Essa conta Trakt já está em outro perfil", "Αυτός ο λογαριασμός Trakt είναι ήδη σε άλλο προφίλ"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Αυτός ο κωδικός είναι δικός σου."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Αυτή η ομάδα δεν χωράει σε αυτήν την τηλεόραση. Αποεπιλέξτε πρώτα μια άλλη."),
   T("Esta TV", "Αυτή η τηλεόραση"),

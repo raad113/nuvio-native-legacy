@@ -2106,6 +2106,8 @@
   { "Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Left/right picks · OK starts · up/down scrolls · Back closes" },
   { "Essa conta Simkl já está em outro perfil", "That Simkl account is already on another profile" },
   { "Essa conta Trakt já está em outro perfil", "This Trakt account is already on another profile" },
+  { "Esse addon mandou um aviso em vez da legenda.", "This add-on sent a notice instead of a subtitle." },
+  { "Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", "This add-on sent a notice instead of a subtitle. Using another subtitle." },
   { "Esse código é o seu.", "That code is your own." },
   { "Esse grupo não cabe nesta TV. Desmarque outro antes.", "This group doesn't fit on this TV. Untick another first." },
   { "Esta TV", "This TV" },

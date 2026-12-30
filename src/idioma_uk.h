@@ -2106,6 +2106,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Ліворуч/праворуч вибирає · OK запускає · вгору/вниз прокручує · «Назад» закриває"),
   T("Essa conta Simkl já está em outro perfil", "Цей обліковий запис Simkl уже в іншому профілі"),
   T("Essa conta Trakt já está em outro perfil", "Цей обліковий запис Trakt уже в іншому профілі"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Цей код — ваш власний."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Ця група не вміщується на цьому телевізорі. Спершу зніміть іншу."),
   T("Esta TV", "Цей телевізор"),

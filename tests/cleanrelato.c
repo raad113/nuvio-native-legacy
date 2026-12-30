@@ -150,13 +150,31 @@ static void ia_de_minuto_em_minuto(void) {
   free(c); free(t);
 }
 
+// 30 Dec 2026: after a film the summary alone passed the limit and the whole 190 KB went: HTTP 413
+static void depois_de_um_filme(void) {
+  size_t cap = 700000; char *t = malloc(cap), cab[4001]; size_t k = 0;
+  for (int i = 0; i < 1000; i++) {
+    k += (size_t)snprintf(t + k, cap - k, "[quadro] pior=%d.0ms | ev=1 tela=home trans=- %0150d\n[quadro-des] rects=%d tela=home %0200d\n", 40 + i % 90, i, i, i);
+    if (i % 3 == 0) k += (size_t)snprintf(t + k, cap - k, "[desc] fileira %d com um nome comprido para encher as linhas-chave\n[nuvioclean] line %d %060d\n[legsync] automatico: passo %d %060d\n", i, i, i, i, i);
+  }
+  k += (size_t)snprintf(t + k, cap - k, "[autosync] the last one: sparse_dialogue\nthe end of the log\n");
+  memset(cab, 'x', 4000); for (int i = 79; i < 4000; i += 80) cab[i] = '\n';
+  cab[4000] = 0;
+  char *c = cleanrelato_corpo("error", "3.1.42", "android", cab, t);
+  assert(c && strlen(c) < 24000);
+  assert(strstr(c, "Subtitle sync lines:") && strstr(c, "the last one: sparse_dialogue") && strstr(c, "the end of the log"));
+  assert(strstr(c, "Key lines") && strstr(c, "Nuvio Clean lines") && strstr(c, "Slow frames"));
+  free(c); free(t);
+}
+
 int main(void) {
+  depois_de_um_filme();
   ia_de_minuto_em_minuto();
   anotacoes();
   linhas_chave();
   sem_medicoes();
   cabeca();
   url(); corpo(); so_o_fim(); utf8(); linhas_nuvio_clean(); quadros_lentos();
-  printf("ok: cleanrelato (11 tests)\n");
+  printf("ok: cleanrelato (12 tests)\n");
   return 0;
 }

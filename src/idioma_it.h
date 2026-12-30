@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Sinistra/destra sceglie · OK avvia · su/giù scorre · Indietro chiude"),
   T("Essa conta Simkl já está em outro perfil", "Quell’account Simkl è già in un altro profilo"),
   T("Essa conta Trakt já está em outro perfil", "Questo account Trakt è già su un altro profilo"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Quel codice è il tuo."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Questo gruppo non sta su questa TV. Deseleziona prima un altro."),
   T("Esta TV", "Questa TV"),

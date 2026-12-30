@@ -795,6 +795,35 @@ void legenda_pre_baixar(const char *url) {
   pthread_mutex_unlock(&trava);
 }
 
+// SO UM AVISO (NUVIO CLEAN LEGACY, o dono, 30/12/2026: "the subtitles are not syncing"): um addon sem cota ou
+// sem conta devolve no lugar da legenda um arquivo de 1 linha ("limit reached..."; 120 bytes no log dele), que
+// nao tem o que sincronizar. Guarda a geracao e o texto, sem os links; faixas.c troca por uma legenda de verdade.
+#define AVISO_LINHAS 3
+#define AVISO_BYTES  900
+static unsigned avisoG; static char avisoTexto[161];
+static void avisoGuardar(const LegendaCue *v, int n, size_t bytes, unsigned g) {   // com trava
+  size_t k = 0;
+  if (n < 1 || n > AVISO_LINHAS || bytes > AVISO_BYTES) return;
+  avisoG = g;
+  for (int i = 0; i < n; i++)
+    for (const char *p = v[i].texto; *p; ) {
+      size_t m, limpo;
+      p += strspn(p, " \r\n\t"); m = strcspn(p, " \r\n\t"); if (!m) break;
+      limpo = !memchr(p, '/', m) && !memchr(p, '@', m) && !memchr(p, '<', m);
+      if (limpo && k + m + 2 < sizeof avisoTexto) { if (k) avisoTexto[k++] = ' '; memcpy(avisoTexto + k, p, m); k += m; }
+      p += m;
+    }
+  avisoTexto[k] = 0;
+}
+unsigned legenda_aviso(char *dst, size_t n) {
+  unsigned g;
+  pthread_mutex_lock(&trava);
+  g = ligada && avisoG == geracao ? avisoG : 0;
+  if (dst && n) snprintf(dst, n, "%s", g ? avisoTexto : "");
+  pthread_mutex_unlock(&trava);
+  return g;
+}
+
 static void *baixar(void *u) {
   Pedido *p=u; long nb=0; const char *cs="utf-8";
   char host[128]; double t0=msAgora();
@@ -826,6 +855,7 @@ static void *baixar(void *u) {
   for(i=0;i<n;i++){ double d=v[i].fim-v[i].inicio; if(d>dur)dur=d; }
   pthread_mutex_lock(&trava);
   if(p->g==geracao&&ligada){
+    avisoGuardar(v,n,corpo?strlen(corpo):0,p->g);
     free(cues);cues=v;nCues=n;maiorDur=dur;v=NULL;
     aceitarAss=ass ? 1 : plain ? 2 : 0;
     assrender_geracao(geracao);

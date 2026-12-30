@@ -2106,6 +2106,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Stânga/dreapta alege · OK pornește · sus/jos derulează · Înapoi închide"),
   T("Essa conta Simkl já está em outro perfil", "Contul Simkl este deja pe alt profil"),
   T("Essa conta Trakt já está em outro perfil", "Acest cont Trakt este deja pe alt profil"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Acest cod este al tău."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Acest grup nu încape pe acest TV. Debifează mai întâi altul."),
   T("Esta TV", "Acest televizor"),

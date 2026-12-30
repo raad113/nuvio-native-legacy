@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Venstre/højre vælger · OK starter · op/ned ruller · Tilbage lukker"),
   T("Essa conta Simkl já está em outro perfil", "Den Simkl-konto er allerede på en anden profil"),
   T("Essa conta Trakt já está em outro perfil", "Denne Trakt-konto er allerede på en anden profil"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Den kode er din egen."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Denne gruppe er for stor til dette TV. Fjern markeringen af en anden først."),
   T("Esta TV", "Dette TV"),

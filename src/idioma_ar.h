@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "يسار/يمين للاختيار · OK للبدء · أعلى/أسفل للتمرير · رجوع للإغلاق"),
   T("Essa conta Simkl já está em outro perfil", "حساب Simkl هذا موجود بالفعل في ملف شخصي آخر"),
   T("Essa conta Trakt já está em outro perfil", "حساب Trakt هذا موجود بالفعل في ملف شخصي آخر"),
+  T("Esse addon mandou um aviso em vez da legenda.", "أرسلت هذه الإضافة إشعارًا بدلاً من الترجمة."),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", "أرسلت هذه الإضافة إشعارًا بدلاً من الترجمة. نستخدم ترجمة أخرى."),
   T("Esse código é o seu.", "هذا الرمز رمزك أنت."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "هذه المجموعة لا تتسع على هذا التلفاز. ألغِ تحديد مجموعة أخرى أولًا."),
   T("Esta TV", "هذا التلفاز"),

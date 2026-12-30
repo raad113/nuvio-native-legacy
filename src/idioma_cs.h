@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Vlevo/vpravo vybírá · OK spustí · nahoru/dolů posouvá · Zpět zavře"),
   T("Essa conta Simkl já está em outro perfil", "Tento účet Simkl už je v jiném profilu"),
   T("Essa conta Trakt já está em outro perfil", "Tento účet Trakt už je v jiném profilu"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Ten kód je váš vlastní."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Tato skupina se do této TV nevejde. Nejdřív zrušte jinou."),
   T("Esta TV", "Tato televize"),

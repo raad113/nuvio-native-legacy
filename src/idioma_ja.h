@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "左右で選択 · OK で開始 · 上下でスクロール · 戻るで閉じる"),
   T("Essa conta Simkl já está em outro perfil", "その Simkl アカウントは別のプロフィールで使われています"),
   T("Essa conta Trakt já está em outro perfil", "このTraktアカウントは別のプロフィールにあります"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "このコードはあなた自身のものです。"),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "このグループはこのテレビに入りきりません。先に別のグループのチェックを外してください。"),
   T("Esta TV", "このテレビ"),

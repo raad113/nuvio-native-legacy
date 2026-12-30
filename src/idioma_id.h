@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Kiri/kanan memilih · OK memulai · atas/bawah menggulir · Kembali menutup"),
   T("Essa conta Simkl já está em outro perfil", "Akun Simkl itu sudah ada di profil lain"),
   T("Essa conta Trakt já está em outro perfil", "Akun Trakt ini sudah ada di profil lain"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Kode itu milikmu sendiri."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Grup ini tidak muat di TV ini. Hapus centang grup lain dulu."),
   T("Esta TV", "TV ini"),

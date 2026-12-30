@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Trái/phải để chọn · OK để bắt đầu · lên/xuống để cuộn · Quay lại để đóng"),
   T("Essa conta Simkl já está em outro perfil", "Tài khoản Simkl đó đã ở hồ sơ khác"),
   T("Essa conta Trakt já está em outro perfil", "Tài khoản Trakt này đã ở hồ sơ khác"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Mã đó là của chính bạn."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Nhóm này không vừa với TV này. Hãy bỏ chọn nhóm khác trước."),
   T("Esta TV", "TV này"),

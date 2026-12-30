@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Kairėn/dešinėn pasirenka · OK paleidžia · aukštyn/žemyn slenka · Atgal uždaro"),
   T("Essa conta Simkl já está em outro perfil", "Ta Simkl paskyra jau yra kitame profilyje"),
   T("Essa conta Trakt já está em outro perfil", "Ši Trakt paskyra jau yra kitame profilyje"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Tai jūsų pačių kodas."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Ši grupė netelpa šiame televizoriuje. Pirmiausia nuimkite kitą."),
   T("Esta TV", "Šis televizorius"),

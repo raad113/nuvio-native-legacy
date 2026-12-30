@@ -180,6 +180,19 @@ static void lentos(const char *t, char *dst, size_t cap) {
   if (k) snprintf(dst + k, cap - k, "---\n");
 }
 
+// O fim do log que sempre cabe depois do resumo.
+#define CLEANRELATO_FIM 2500
+// Tira linhas do MEIO ate caber em `max` bytes: ficam o comeco da sessao e o mais recente.
+static void encurtar(char *t, size_t max) {
+  size_t n = strlen(t), a, b;
+  if (n <= max) return;
+  if (max < 200) { t[0] = 0; return; }
+  max -= 8;
+  a = max / 2; while (a && t[a - 1] != '\n') a--;
+  b = n - (max - a); while (b < n && t[b - 1] != '\n') b++;
+  memmove(t + a + 4, t + b, n - b + 1); memcpy(t + a, "...\n", 4);
+}
+
 char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataforma,
                         const char *cabeca, const char *texto) {
   const char *k = kind && (!strcmp(kind, "crash") || !strcmp(kind, "sync") || !strcmp(kind, "log")) ? kind : "error";
@@ -201,11 +214,20 @@ char *cleanrelato_corpo(const char *kind, const char *versao, const char *plataf
     if (lt && lt[0]) { size_t u = strlen(cab); snprintf(cab + u, sizeof cab - u, "%s", lt); }
     free(lt); }
   if (chaves[0] && strlen(texto) > CLEANRELATO_MAX_TEXTO - strlen(cab) - 64) {
+    char leg[CLEANRELATO_LEG]; linhasLeg(texto, leg, sizeof leg);
     size_t u = strlen(cab);
+    // O RESUMO TAMBEM TEM TETO (30/12/2026: depois de um filme ele passava do limite sozinho, a conta do que
+    // cabe dava a volta no size_t e ia o log inteiro, 190 KB: HTTP 413). As linhas-chave cedem, pelo meio.
+    size_t outros = u + strlen(nc) + strlen(leg) + CLEANRELATO_FIM + 260;
+    encurtar(chaves, outros < CLEANRELATO_MAX_TEXTO ? CLEANRELATO_MAX_TEXTO - outros : 0);
     snprintf(cab + u, sizeof cab - u, "Key lines (add-ons, rows, collections):\n%s---\n", chaves);
     if (nc[0]) { u = strlen(cab); snprintf(cab + u, sizeof cab - u, "Nuvio Clean lines (AI, cast page, skips):\n%s---\n", nc); }
-    char leg[CLEANRELATO_LEG]; linhasLeg(texto, leg, sizeof leg);
     if (leg[0]) { u = strlen(cab); snprintf(cab + u, sizeof cab - u, "Subtitle sync lines:\n%s---\n", leg); }
+  }
+  if (strlen(cab) > CLEANRELATO_MAX_TEXTO - 1064) {   // nunca deveria: uma cabeca enorme
+    size_t c = CLEANRELATO_MAX_TEXTO - 1064;
+    while (c && cab[c - 1] != '\n') c--;
+    cab[c] = 0;
   }
   size_t n = strlen(texto), cabe = CLEANRELATO_MAX_TEXTO - strlen(cab) - 64;
   const char *ini = texto;

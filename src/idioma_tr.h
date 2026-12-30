@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Sol/sağ seçer · OK başlatır · yukarı/aşağı kaydırır · Geri kapatır"),
   T("Essa conta Simkl já está em outro perfil", "Bu Simkl hesabı zaten başka bir profilde"),
   T("Essa conta Trakt já está em outro perfil", "Bu Trakt hesabı zaten başka bir profilde"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Bu kod senin kendi kodun."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Bu grup bu TV'ye sığmıyor. Önce başka birinin işaretini kaldırın."),
   T("Esta TV", "Bu TV"),

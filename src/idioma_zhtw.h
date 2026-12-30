@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "左右選擇 · OK 開始 · 上下捲動 · 返回關閉"),
   T("Essa conta Simkl já está em outro perfil", "該 Simkl 帳號已在其他個人檔案中"),
   T("Essa conta Trakt já está em outro perfil", "此 Trakt 帳號已在另一個個人檔案中"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "這個代碼是你自己的。"),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "這個群組放不進這台電視。請先取消勾選其他群組。"),
   T("Esta TV", "這台電視"),

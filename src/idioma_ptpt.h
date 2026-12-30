@@ -2107,6 +2107,8 @@
   T("Esquerda/direita escolhe · OK inicia · cima/baixo rola · Voltar fecha", "Esquerda/direita escolhe · OK inicia · cima/baixo desloca · Voltar fecha"),
   T("Essa conta Simkl já está em outro perfil", "Essa conta Simkl já está noutro perfil"),
   T("Essa conta Trakt já está em outro perfil", "Esta conta Trakt já está noutro perfil"),
+  T("Esse addon mandou um aviso em vez da legenda.", ""),
+  T("Esse addon mandou um aviso em vez da legenda. Usando outra legenda.", ""),
   T("Esse código é o seu.", "Esse código é o teu."),
   T("Esse grupo não cabe nesta TV. Desmarque outro antes.", "Este grupo não cabe nesta TV. Desmarque outro antes."),
   T("Esta TV", "Esta TV"),
