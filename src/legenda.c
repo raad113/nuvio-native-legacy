@@ -751,13 +751,19 @@ static double msAgora(void) {
   return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
 }
 
+// Por que nao baixou ("HTTP 429", "curl 28"): vem de rede.c pelo fio que baixou. Ponteiro, e nao chamada
+// direta, para os testes deste arquivo seguirem sem a rede inteira.
+static const char *(*motivoRede)(void);
+void legenda_definir_motivo(const char *(*f)(void)) { motivoRede = f; }
+static const char *porque(void) { const char *m = motivoRede ? motivoRede() : ""; return m && m[0] ? m : "no reason given"; }
+
 static void *preBaixar(void *u) {
   PreDownload *p = u;
   double t0 = msAgora(); long nb = 0;
   char *bruto = rede_baixar_bin(p->url, 20, &nb);
   char host[128]; hostDoLink(p->url, host, sizeof host);
-  printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",
-         host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou)");
+  printf("[legenda] download: host=%s %ld bytes em %.0f ms%s%s\n",
+         host, bruto ? nb : 0L, msAgora() - t0, bruto ? "" : " (falhou) ", bruto ? "" : porque());
   fflush(stdout);
   pthread_mutex_lock(&trava);
   p->bruto = bruto; p->nb = nb; p->terminou = 1;
@@ -824,6 +830,18 @@ unsigned legenda_aviso(char *dst, size_t n) {
   return g;
 }
 
+// NAO BAIXOU (dono, 31/12/2026: "why the subtitle for the show couldn't be downloaded"): a geracao que falhou,
+// na rede (1) ou com um corpo sem nenhuma fala (2). faixas.c passa para outra legenda do mesmo idioma.
+static unsigned falhaG; static int falhaTipo;
+unsigned legenda_falhou(int *tipo) {
+  unsigned g;
+  pthread_mutex_lock(&trava);
+  g = ligada && falhaG == geracao ? falhaG : 0;
+  if (tipo) *tipo = g ? falhaTipo : 0;
+  pthread_mutex_unlock(&trava);
+  return g;
+}
+
 static void *baixar(void *u) {
   Pedido *p=u; long nb=0; const char *cs="utf-8";
   char host[128]; double t0=msAgora();
@@ -840,9 +858,10 @@ static void *baixar(void *u) {
     pthread_mutex_unlock(&trava);
   } else bruto = rede_baixar_bin(p->url,20,&nb);
   if (!reaproveitado) {
-    printf("[legenda] download: host=%s %ld bytes em %.0f ms%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou)");
+    printf("[legenda] download: host=%s %ld bytes em %.0f ms%s%s\n",host,bruto?nb:0L,msAgora()-t0,bruto?"":" (falhou) ",bruto?"":porque());
     fflush(stdout);
   }
+  int falha=bruto?2:1;
   char *corpo=bruto?legenda_utf8_idioma(bruto,nb,p->idioma,p->url,&cs):NULL; LegendaCue *v=NULL;
   free(bruto);
   if (corpo && strcmp(cs,"utf-8")) { printf("[legenda] texto em %s, convertido para UTF-8\n",cs); fflush(stdout); }
@@ -856,6 +875,7 @@ static void *baixar(void *u) {
   pthread_mutex_lock(&trava);
   if(p->g==geracao&&ligada){
     avisoGuardar(v,n,corpo?strlen(corpo):0,p->g);
+    if(!n){ falhaG=p->g; falhaTipo=falha; }
     free(cues);cues=v;nCues=n;maiorDur=dur;v=NULL;
     aceitarAss=ass ? 1 : plain ? 2 : 0;
     assrender_geracao(geracao);

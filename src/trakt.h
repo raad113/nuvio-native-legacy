@@ -137,6 +137,9 @@ int  trakt_social(CatItem *saida, int max);
 // Snapshot mensal usado pela tela Perfil e Stats. Faz as chamadas no fio de
 // trabalho do app e nunca deve ser executado no laco de desenho.
 int  trakt_perfil(PerfilDados *saida);
+// Is this TV really connected? Asks Trakt who the token belongs to (`nome`: the account's user name). BLOCKING.
+enum { TRAKT_CONF_SEM_RESPOSTA = -2, TRAKT_CONF_RECUSADO = -1, TRAKT_CONF_SEM_CONTA = 0, TRAKT_CONF_OK = 1 };
+int  trakt_conferir(char *nome, size_t n);
 
 // Informa onde o dono parou. `imdb` pode trazer episodio ("tt123:4:9").
 // Ate agora o app so LIA o Trakt; sem isto, assistir aqui nao mexia no

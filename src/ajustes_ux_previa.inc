@@ -527,7 +527,7 @@ static float ajBarrasQualidade(float x, float y, float w) {
 }
 // O cartao do servico (Trakt/Simkl) com o que o vinculo alimenta no app.
 static float ajPreviaServico(int op, float x, float y, float w) {
-  int trakt = op == AJ_TRAKT, lig2 = ajEstadoLigado(op), i;
+  int trakt = op == AJ_TRAKT || op == AJ_TRAKT_CONFERE, lig2 = ajEstadoLigado(op), i;
   float ix = x + 26, iw = w - 52, y0 = y, ar, ag, ab;
   static const char *const IC[4] = { "aj_eye", "aj_bookmark", "aj_rotate-ccw-clock", "aj_star" };
   static const char *const TX[4] = { "Marcar assistidos", "Salvos (botão +)", "Continuar assistindo", "Nota nos créditos" };
@@ -795,7 +795,7 @@ static float ajPreviaFonte(int op, float x, float y, float w) {
 static float ajPreviaCarta(int op, float x, float y, float w) {
   switch (op) {
     case AJ_ICONE_APP: return ajPreviaIconeApp(x, y, w);
-    case AJ_TRAKT: case AJ_SIMKL: return ajPreviaServico(op, x, y, w);
+    case AJ_TRAKT: case AJ_TRAKT_CONFERE: case AJ_SIMKL: return ajPreviaServico(op, x, y, w);
     case AJ_ENVIAR_LOG: case AJ_VER_REGISTRO: case AJ_ENVIO_AUTO: case AJ_LOG_REDE:
       registro_pacote(x, y, w, 300, 9, i18n("últimos 200 KB"), 1); return 300;
     case AJ_CW_LIGADO: case AJ_CW_OK: case AJ_CW_ESTILO: case AJ_CW_THUMB: case AJ_CW_BLUR_PROX:

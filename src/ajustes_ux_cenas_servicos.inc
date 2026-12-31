@@ -773,7 +773,7 @@ static int ajcNovaServicos(int sec, int op) {
     case AJ_PERFIL_PESQ: ajcSvPesq(); return 1;
     case AJ_PERFIL_EDITAR: ajcSvPerfilEditar(); return 1;
     case AJ_SAIR: ajcSvSair(); return 1;
-    case AJ_TRAKT: ajcSvLista(0); return 1;
+    case AJ_TRAKT: case AJ_TRAKT_CONFERE: ajcSvLista(0); return 1;
     case AJ_SIMKL: ajcSvLista(1); return 1;
     case AJ_SALVOS_DEST: ajcSvSalvos(); return 1;
     case AJ_CW_FONTE: ajcSvContinuar(); return 1;

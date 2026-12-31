@@ -737,6 +737,7 @@ typedef enum {
   AJ_SELO_LANCAMENTO, // Nuvio Clean Legacy: the release band on film posters ("Digital · Jan 15" / "In cinemas"). Device-local, append-only; on.
   AJ_LANC_BP,      // Nuvio Clean Legacy: where it goes on BetterPosters posters (0 under their tab, 1 band at the bottom, 2 above the genre). Device-local, append-only.
   AJ_TITULOS_ARABE, // Nuvio Clean Legacy: films and shows made in Arabic shown in Arabic (arabe.h). Device-local, append-only; on.
+  AJ_TRAKT_CONFERE, // Nuvio Clean Legacy: is Trakt really connected on this TV? Asks Trakt. Action, append-only.
   AJ_N
 } OpcaoId;
 _Static_assert(DEBRID_RD == 0 && DEBRID_TB == 1 && DEBRID_PM == 2 && DEBRID_AD == 3,
@@ -1892,6 +1893,7 @@ static const Opcao OPCOES[AJ_N] = {
   ESC("Selos nos pôsteres", V_LIGA, 2),                 // local: seloLancamentoLocal (a faixa de lancamento)
   ESC("Selos no BetterPosters", V_LANC_BP, 3),          // local: lancamentoBpLocal
   ESC("Títulos árabes em árabe", V_LIGA, 2),            // local: titulosArabeLocal
+  ACAO("Conexão com o Trakt"),                          // pergunta ao Trakt (trakt_conferir)
 };
 
 // Nome de cada opcao no arquivo. O formato era POSICIONAL — uma linha por
@@ -2238,6 +2240,7 @@ static const char *CHAVE[] = {
   "seloLancamentoLocal",
   "lancamentoBpLocal",
   "titulosArabeLocal",
+  "-traktConferir",
 };
 // QUATRO VETORES PARALELOS indexados pelo mesmo enum AJ_*: OPCOES, CHAVE,
 // valor e as secoes. OPCOES ja e declarado [AJ_N], e `valor` aceita inicializacao
@@ -3238,7 +3241,7 @@ static int ajOpcaoDisponivel(int op) {
                    op == AJ_FONTE_PLUGINS_PERM || op == AJ_FONTE_REGEX_PADRAO ||
                    op == AJ_FONTE_REGEX_MODELO || op == AJ_ENQUETES ||
                    op == AJ_PERFIL_PESQ || op == AJ_PERFIL_EDITAR || op == AJ_PERFIL_INFANTIL ||
-                   op == AJ_TRAKT || op == AJ_SIMKL || op == AJ_DISCORD || op == AJ_SAIR)) return 0;
+                   op == AJ_TRAKT || op == AJ_TRAKT_CONFERE || op == AJ_SIMKL || op == AJ_DISCORD || op == AJ_SAIR)) return 0;
   if (op == AJ_AMPLIAR_UI)
     return painel4k() && !telefoneui_ativo();
   if (op == AJ_ARTE_TOM) return valor[AJ_TEMA] == AJ_TEMA_DINAMICA;
@@ -4634,6 +4637,53 @@ static void adTesteRecolher(void) {
     memset(&atual, 0, sizeof atual); memset(&adTesteContexto, 0, sizeof adTesteContexto);
     if (!pertence) { adTesteOk = 0; adTesteMsg[0] = adTesteData[0] = 0; }
     atomic_store_explicit(&adTeste, pertence ? 2 : 0, memory_order_release);
+  }
+}
+// TRAKT CONECTADO OU NAO (o dono, 31/12/2026: duas TVs, "not sure both are connected"). A linha do Trakt so
+// dizia "Sair da conta", que e o token guardado e nao prova nada. Esta pergunta ao Trakt e diz a conta. Confere
+// sozinha quando o foco chega ao Trakt (de novo aos 5 min, ou quando a credencial muda) e no OK.
+static _Atomic int tkConf;              // 0 nunca, 1 conferindo, 2 pronto, 3 fio terminou
+static int tkConfR; static char tkConfNome[80], tkConfNomeFio[80]; static int tkConfRFio;
+static unsigned long long tkConfGer; static Uint32 tkConfEm;
+static void *tkConfFio(void *u) {
+  (void)u;
+  tkConfRFio = trakt_conferir(tkConfNomeFio, sizeof tkConfNomeFio);
+  atomic_store_explicit(&tkConf, 3, memory_order_release);
+  return NULL;
+}
+static void tkConfIniciar(void) {
+  pthread_t f;
+  int e = atomic_load_explicit(&tkConf, memory_order_acquire);
+  if (e == 1 || e == 3) return;
+  tkConfGer = trakt_credencial_geracao(); tkConfNomeFio[0] = 0;
+  atomic_store_explicit(&tkConf, 1, memory_order_release);
+  if (pthread_create(&f, NULL, tkConfFio, NULL) == 0) pthread_detach(f);
+  else { tkConfR = TRAKT_CONF_SEM_RESPOSTA; tkConfEm = SDL_GetTicks(); atomic_store_explicit(&tkConf, 2, memory_order_release); }
+}
+static void tkConfPasso(int noFoco, Uint32 agora) {
+  int e = atomic_load_explicit(&tkConf, memory_order_acquire);
+  if (e == 3) {
+    tkConfR = tkConfRFio; snprintf(tkConfNome, sizeof tkConfNome, "%s", tkConfNomeFio); tkConfEm = agora;
+    atomic_store_explicit(&tkConf, 2, memory_order_release); e = 2;
+  }
+  if (e == 1) return;
+  // Outra credencial (outro perfil, renovada, saiu): a resposta antiga nao vale mais
+  if (e == 2 && tkConfGer != trakt_credencial_geracao()) { atomic_store_explicit(&tkConf, 0, memory_order_release); e = 0; }
+  if (noFoco && (e == 0 || agora - tkConfEm > 300000u)) tkConfIniciar();
+}
+static const char *tkConfTexto(void) {
+  static char b[128];
+  int e = atomic_load_explicit(&tkConf, memory_order_acquire);
+  if (e == 1 || e == 3) return i18n("conferindo…");
+  if (!trakt_ativo()) return i18n("Não conectado nesta TV");
+  if (e == 0) return i18n("OK confere");
+  switch (tkConfR) {
+    case TRAKT_CONF_OK:
+      if (!tkConfNome[0]) return i18n("Conectado");
+      snprintf(b, sizeof b, i18n("Conectado: %s"), tkConfNome); return b;
+    // Recusado: a renovacao automatica (traktauth_passo) ainda pode resolver; so "morta" pede a pessoa
+    case TRAKT_CONF_RECUSADO: return i18n(trakt_recusada() && !trakt_sessao_e_morta() ? "renovando a conexão…" : "Expirou: conecte de novo");
+    default: return i18n("O Trakt não respondeu. OK tenta de novo");
   }
 }
 // O texto vem de debrid_testar_alldebrid como CHAVE de i18n (frases fixas,
@@ -7330,6 +7380,7 @@ static const char *textoLeitura(int op) {
   if (op == AJ_FANART_CHAVE) return fanartMascarada();
   if (op == AJ_SEEKR_CHAVE) return seekrMascarada();
   if (op == AJ_EDITOR_CHAVE) return editorMascarada();
+  if (op == AJ_TRAKT_CONFERE) return tkConfTexto();
   if (op == AJ_SEEKR_TESTAR) return skTesteTexto();
   if (op == AJ_SELOS_PACOTE_ADD) return spAddTexto();
   if (op == AJ_URL_M3U_ADD || op == AJ_URL_XMLTV_ADD) return urlAddTexto();
@@ -8247,6 +8298,7 @@ static const char *ajudaOpcaoBase(int op) {
     case AJ_ADDONS: return "Abre a lista de addons da sua conta, para ligar e desligar cada um nesta TV.";
     case AJ_PLUGINS: return "Scrapers em JavaScript dos repositórios de plugins do Nuvio, como mais uma fonte na lista, ao lado dos add-ons. Os repositórios vêm da sua conta. Desligado por padrão.";
     case AJ_TRAKT: return "Conecta a sua conta do Trakt para marcar o que assistiu e usar a sua lista.";
+    case AJ_TRAKT_CONFERE: return "Pergunta ao Trakt se esta TV está conectada, e em qual conta. Cada TV tem a sua própria conexão, e várias podem estar conectadas ao mesmo tempo: confira em cada uma. Vale para o perfil aberto.";
     case AJ_SIMKL: return "Conecta a sua conta do Simkl, uma alternativa ao Trakt para acompanhar séries.";
     case AJ_DISCORD: return "Mostra no seu perfil do Discord o que você está assistindo, com o cartaz e o tempo. Só sai alguma coisa enquanto um vídeo toca neste perfil.";
     case AJ_SAIR: return "Sai da conta nesta TV e apaga daqui a sessão, os addons e o progresso guardados.";
@@ -10158,6 +10210,7 @@ static void eventoTela(const SDL_Event *e) {
       return;
     }
     if (debTesteServico(focoOp) >= 0) { adTesteIniciar(debTesteServico(focoOp)); return; }
+    if (focoOp == AJ_TRAKT_CONFERE) { tkConfIniciar(); return; }
     if (focoOp == AJ_TRAKT) {
       if (traktauth_estado() == TRA_LIGADO || (traktauth_estado() == TRA_PARADO && trakt_ativo())) { traktauth_desconectar(); desc_repetir(); }
       else traktauth_comecar();
@@ -10224,6 +10277,7 @@ void ajustes_atualizar(float dt, Uint32 agora) {
   p2pTesteRecolher();
   pstTesteRecolher();
   adTesteRecolher();
+  tkConfPasso(focoOp == AJ_TRAKT || focoOp == AJ_TRAKT_CONFERE, agora);
   skTesteRecolher();
   spRecolher();
   urlEspelhar();
@@ -10979,7 +11033,7 @@ static AjPreview familiaPreviaOpcao(int op) {
     case AJ_PERFIL_ATIVO: case AJ_SYNC: case AJ_SAIR:
     case AJ_PERFIL_PESQ: case AJ_PERFIL_EDITAR: case AJ_PERFIL_INFANTIL: case AJ_ADDONS_PRINCIPAL: case AJ_PROVEDORES_ESCOPO: case AJ_ENQUETES:
       return AJPV_CONTA;
-    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
+    case AJ_SALVOS_DEST: case AJ_TRAKT: case AJ_TRAKT_CONFERE: case AJ_SIMKL: case AJ_DISCORD: case AJ_HIST_CONTA: case AJ_SOCIAL:
       return AJPV_RASTREIO;
     case AJ_VERSAO_I: case AJ_ATUALIZAR: case AJ_ENVIAR_LOG: case AJ_GUIA: case AJ_NOVIDADES20: case AJ_DICASCONTROLE: case AJ_APOIAR:
     case AJ_ENVIO_AUTO: case AJ_VER_REGISTRO: case AJ_LOG_REDE:

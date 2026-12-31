@@ -2348,6 +2348,27 @@ static void perfilGenerosJson(PerfilDados *d, const char *b, const char *f) {
   }
 }
 
+int trakt_conferir(char *nome, size_t n) {
+  const char *cab[4]; char aut[200], chave[140], *corpo;
+  int st = 0, r;
+  if (nome && n) nome[0] = 0;
+  if (!ligado) return TRAKT_CONF_SEM_CONTA;
+  HistoricoPedido pedido = historicoPedido();
+  if (!cabecalhosPedido(pedido, cab, aut, sizeof aut, chave, sizeof chave))
+    return sessaoMorta ? TRAKT_CONF_RECUSADO : TRAKT_CONF_SEM_RESPOSTA;
+  corpo = provedorBaixarSt("https://api.trakt.tv/users/settings", 15, cab, &st);
+  r = st == 401 ? TRAKT_CONF_RECUSADO : st == 200 && corpo ? TRAKT_CONF_OK : TRAKT_CONF_SEM_RESPOSTA;
+  if (r == TRAKT_CONF_OK && nome) {
+    const char *u = strstr(corpo, "\"user\"");
+    u = u ? strchr(u, '{') : NULL;
+    if (u) js_texto(u, js_fim(u), "username", nome, n);
+  }
+  free(corpo);
+  printf("[trakt] connection check: HTTP %d (%s)\n", st, r == TRAKT_CONF_OK ? "connected" : r == TRAKT_CONF_RECUSADO ? "refused" : "no answer");
+  fflush(stdout);
+  return r;
+}
+
 int trakt_perfil(PerfilDados *d) {
   const char *cab[4]; char aut[200],chave[140],url[360],*corpo;
   time_t agora=time(NULL); struct tm tmv=*localtime(&agora);

@@ -2465,6 +2465,7 @@ static char *rede_baixar_interno3(const char *url, int segundos, long *tam,
       free(b.p);
       { char seg[120];
         printf("[rede] HTTP %ld em %s\n", http, rede_url_publica(url, seg, sizeof seg)); }
+      snprintf(redeErroTxt, sizeof redeErroTxt, "HTTP %ld", http);
       fflush(stdout);
       return NULL;
     } }

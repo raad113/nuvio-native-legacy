@@ -17,6 +17,8 @@ void __wrap_player_toast_ex(const char *t, unsigned ms, const char *i, int a) { 
 char *__wrap_rede_baixar_bin(const char *url, int s, long *n) {
   char *r; size_t k = 0; (void)s;
   baixou[url[strlen(url) - 1] - '0']++;
+  if (strstr(url, "falha")) return NULL;
+  if (strstr(url, "vazia")) { *n = 13; return strdup("<html></html>"); }
   if (strstr(url, "aviso")) r = strdup("1\n00:00:01,000 --> 00:01:00,000\nDaily limit reached. See https://x.test/key=SECRET for more\n");
   else { r = malloc(60000);
     for (int i = 0; i < 400; i++) k += (size_t)sprintf(r + k, "%d\n00:%02d:%02d,000 --> 00:%02d:%02d,900\nline %d\n\n", i + 1, i * 4 / 60, i * 4 % 60, i * 4 / 60, i * 4 % 60 + 1, i); }
@@ -50,5 +52,12 @@ int main(void) {
   assert(toasts <= 3 && strstr(toast, "Daily limit reached.") && !strstr(toast, "SECRET"));
   // a short clip may really have one line
   { int antes = toasts; dur = 120; addons_shot_legendas(v, 4); faixas_reiniciar(); faixas_escolher_externa(&v[0]); quadros(); assert(toasts == antes); }
+  // one that doesn't download at all, or comes as a web page (owner's log, 31 Dec 2026): the next add-on's is used
+  { Legenda f[4] = { leg("PRO", "ara", "http://a/falha5", ""), leg("PRO", "ara", "http://a/ok6", ""), leg("Fourth", "ara", "http://d/ok7", ""), leg("Fifth", "ara", "http://e/vazia1", "") };
+    int antes = toasts, b7 = baixou[7]; dur = 3000; addons_shot_legendas(f, 4); faixas_reiniciar();
+    faixas_escolher_externa(&f[0]); quadros();
+    assert(toasts == antes + 1 && baixou[7] == b7 + 1 && baixou[6] == 0 && !legenda_falhou(NULL));
+    faixas_reiniciar(); faixas_escolher_externa(&f[3]); quadros();
+    assert(toasts == antes + 2 && !legenda_falhou(NULL)); }
   printf("ok: legaviso\n"); fflush(stdout); _exit(0);
 }

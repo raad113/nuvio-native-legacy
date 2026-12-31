@@ -13,6 +13,7 @@
 #include "anim.h"
 #include "layout.h"
 #include "legenda.h"
+#include "rede.h"
 #include "mkvass.h"
 #include "assrender.h"
 #include "ajustes.h"
@@ -458,6 +459,7 @@ static void reiniciarFaixas(int preservarPrebusca) {
   legOverlayTV = legOverlayColhidos = 0;
   if (!preservarPrebusca) mkvass_parar();
   legenda_desligar(); legenda_pre_reiniciar();
+  legenda_definir_motivo(rede_ultimo_erro);
   legAuto = 1; legAutoDesde = 0; avisoTrocas = 0; pilZerar(); pil.espera = 0;
   legendasui_reiniciar();   // F04: the second subtitle belongs to the session too
   // #202: speed is per playback: a new title starts at 1x.
@@ -1328,16 +1330,18 @@ static void avisarQueda(int e) {
 // A legenda no ar e so um aviso do addon: diz isso e poe outra do mesmo idioma. Ate 5 por reproducao.
 static void trocarAviso(void) {
   char texto[161], aviso[260], id[24];
+  int falha = 0;
   unsigned g = legenda_aviso(texto, sizeof texto);
+  if (!g) g = legenda_falhou(&falha);                     // nem chegou: o mesmo caminho, outra do idioma
   Legenda *v; int n, j, atual = -1, r = -1;
   if (!g || g == avisoFeito || !legExternaId[0] || !player_aberto()) return;
   if (video_duracao() <= 0) return;                       // ainda sem saber: um clipe curto pode ter 3 falas
   avisoFeito = g;
-  if (video_duracao() < 600 || !(v = malloc(sizeof *v * LEG_MAX))) return;
+  if ((!falha && video_duracao() < 600) || !(v = malloc(sizeof *v * LEG_MAX))) return;
   n = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
   for (j = 0; j < n && atual < 0; j++) { legendasui_id_addon(&v[j], id); if (!strcmp(id, legExternaId)) atual = j; }
   // Uma legenda "forced" de verdade pode ter 2 ou 3 falas no filme inteiro: fica.
-  if (atual >= 0 && legForcada(&v[atual])) { free(v); return; }
+  if (!falha && atual >= 0 && legForcada(&v[atual])) { free(v); return; }
   if (atual >= 0) {
     uint64_t h = legsync_hash_url(v[atual].url);
     if (!hashAvisou(h)) { if (nAvisoHash == AVISO_HASH) { memmove(avisoHash, avisoHash + 1, sizeof avisoHash - sizeof avisoHash[0]); nAvisoHash--; }
@@ -1346,15 +1350,19 @@ static void trocarAviso(void) {
       snprintf(avisoProv[nAvisoProv++], sizeof avisoProv[0], "%s", v[atual].provedor);
     if (avisoTrocas < 5) r = escolherSemAvisos(v, n, v[atual].idioma, 0);
   }
-  printf("[legenda] %s sent a notice, not a subtitle: \"%s\" -> %s\n", atual >= 0 ? v[atual].provedor : "?", texto,
+  if (falha) printf("[legenda] change: %s: subtitle %s -> %s\n", atual >= 0 ? v[atual].provedor : "?",
+                    falha == 1 ? "didn't download" : "came without any line",
+                    r >= 0 ? v[r].provedor : "no other subtitle in this language");
+  else printf("[legenda] change: %s sent a notice, not a subtitle: \"%s\" -> %s\n", atual >= 0 ? v[atual].provedor : "?", texto,
          r >= 0 ? v[r].provedor : "no other subtitle in this language");
   fflush(stdout);
   if (r >= 0) {
     avisoTrocas++;
     emTroca = 1; faixas_escolher_externa(&v[r]); emTroca = 0;   // nao e escolha da pessoa: nao fica lembrada
     pilExterna(&v[r]);
-    snprintf(aviso, sizeof aviso, "%s", i18n("Esse addon mandou um aviso em vez da legenda. Usando outra legenda."));
-  } else snprintf(aviso, sizeof aviso, "%s%s%s", i18n("Esse addon mandou um aviso em vez da legenda."), texto[0] ? " " : "", texto);
+    snprintf(aviso, sizeof aviso, "%s", falha ? i18n("Esta legenda não baixou. Usando outra legenda.") : i18n("Esse addon mandou um aviso em vez da legenda. Usando outra legenda."));
+  } else if (falha) snprintf(aviso, sizeof aviso, "%s", i18n("Esta legenda não baixou, e não há outra neste idioma."));
+  else snprintf(aviso, sizeof aviso, "%s%s%s", i18n("Esse addon mandou um aviso em vez da legenda."), texto[0] ? " " : "", texto);
   player_toast_ex(aviso, 9000, "aj_triangle-alert", 1);
   free(v);
 }

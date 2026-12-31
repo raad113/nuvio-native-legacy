@@ -74,6 +74,9 @@ unsigned legenda_geracao(void);
 int      legenda_ligada_em(unsigned geracao);
 // A legenda de addon no ar e so um aviso do addon (1 a 3 linhas)? A geracao dela, com o texto sem links; 0 = nao.
 unsigned legenda_aviso(char *dst, size_t n);
+// The subtitle on air never arrived: *tipo 1 = download failed, 2 = the answer had no lines. 0 = fine.
+unsigned legenda_falhou(int *tipo);
+void     legenda_definir_motivo(const char *(*f)(void));   // rede_ultimo_erro, for the log
 unsigned legenda_definir_corpo_se(const char *corpo, unsigned geracao);
 int      legenda_atualizar_corpo_se(const char *corpo, unsigned geracao);
 int  legenda_texto(double posSeg, int atrasoMs, char *dst, size_t tam);

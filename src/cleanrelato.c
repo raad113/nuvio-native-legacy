@@ -61,7 +61,7 @@ static int linhaNc(const char *l) {
 #define CLEANRELATO_LEG 2600
 static void juntaChave(char *buf, size_t *k, size_t cap, const char *l, size_t n, int rolar);
 static int linhaLeg(const char *l) {
-  static const char *const P[] = { "[legsync]", "[autosync]", "[legref]", "[audsync]", "[nuvioclean] no built-in", "[nuvioclean] built-in", "[nuvioclean] this copy's timing", "[legenda] escolha", "[legenda] automatica", "[legenda] faixa", NULL };
+  static const char *const P[] = { "[legsync]", "[autosync]", "[legref]", "[audsync]", "[nuvioclean] no built-in", "[nuvioclean] built-in", "[nuvioclean] this copy's timing", "[legenda] escolha", "[legenda] automatica", "[legenda] faixa", "[legenda] change", "[legenda] download", "[legenda] SubRip", "[legenda] ASS/SSA", "[legenda] pre-download: descartado", "[legenda] texto", "[legendas]", "[trakt] connection", NULL };
   for (int i = 0; P[i]; i++) if (!strncmp(l, P[i], strlen(P[i]))) return 1;
   return 0;
 }
