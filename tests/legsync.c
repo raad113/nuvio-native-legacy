@@ -592,16 +592,20 @@ int main(int argc, char **argv) {
     assert(v.autoTrocou && !strcmp(v.autoNome, "Prov-ext_mais2500.srt") && abs(v.offsetAutoMs - 2500) <= 25);
     assert(trocas == 1 && strstr(prov.estado(0, prov.u), "Prov-ext_mais2500.srt"));
 
-    // 12c. Regra da legenda piscando (C9, 12/10): UMA troca por episodio e a
-    //      que entrou fica, mesmo sem sincronizar (nada de voltar e piscar).
+    // 12c. A segunda tambem nao serve: tenta a terceira, que sincroniza (dono, 31/12: so 2 de 26 tentadas).
     legsync_iniciar(MKV); trocas = 0; voltou = 0; cand[0] = "ext_ruim2.srt"; cand[1] = "ext_mais2500.srt"; nCand = 2;
+    legsync_primaria_externa("ext://0/ext_ruim.srt", "pt", "Ruim");
+    v = esperarAuto(MKV, 2);
+    assert(trocas == 2 && voltou == 0 && v.autoTrocou && abs(v.offsetAutoMs - 2500) <= 25);
+    // 12c1. Nenhuma serve: no maximo 3 trocas, volta a escolhida e para (nada de piscar).
+    gerarRuim("ext_ruim3.srt"); gerarRuim("ext_ruim4.srt"); gerarRuim("ext_ruim5.srt");
+    legsync_iniciar(MKV); trocas = 0; voltou = 0;
+    cand[0] = "ext_ruim2.srt"; cand[1] = "ext_ruim3.srt"; cand[2] = "ext_ruim4.srt"; cand[3] = "ext_ruim5.srt"; nCand = 4;
     legsync_primaria_externa("ext://0/ext_ruim.srt", "pt", "Ruim");
     v = esperarAuto(MKV, 3);
     for (int k = 0; k < 200; k++) passo(MKV, 0);
     v = legsync_visao(0);
-    assert(trocas == 1 && voltou == 0 && v.autoFase == 3 && v.autoTrocou && legsync_offset_ms(0) == 0);
-    assert(v.motivo == LEGSYNC_M_REGION_DISAGREEMENT);
-    assert(strstr(prov.estado(0, prov.u), "N\xc3\xa3o deu para sincronizar"));
+    assert(trocas == 3 && voltou == 1 && v.autoFase == 3 && !v.autoTrocou && legsync_offset_ms(0) == 0);
     assert(prov.acoes(0, rot, 8, prov.u) == 0);
 
     // 12c2. Candidata com menos da metade das falas da original: volta a original.

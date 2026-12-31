@@ -20,7 +20,9 @@
 // frente (bufferRange percent 100 = 10 s, C9 12/10): com 20 s a leitura nunca
 // andava la. 8 s = so le com o buffer perto de cheio.
 #define LS_FOLGA_MIN     8.0
-#define LS_AUTO_MAX      2                     // a escolhida + 1 troca (troca demais = legenda piscando)
+// Nuvio Clean Legacy (dono, 31/12/2026: 26 legendas em arabe e so 2 tentadas): a escolhida + 3. A referencia ja
+// lida fica, entao cada tentativa custa so o download; nenhuma servindo, volta a escolhida, a de nome mais parecido.
+#define LS_AUTO_MAX      4
 #define LS_AUTO_REFS     2                     // R4: faixas de referencia incompletas que ainda vale pular
 
 static pthread_mutex_t M = PTHREAD_MUTEX_INITIALIZER;
@@ -65,7 +67,7 @@ static struct {
   // 2 sincronizou, 3 nao deu.
   int autoEtapa, autoFase, autoTrocou, autoRefTent, autoPend;
   int autoTroca, autoVolta;       // o proximo primaria_externa vem do trocador
-  int autoTrocasEp;               // trocas automaticas neste episodio (no maximo 1)
+  int autoTrocasEp;               // trocas automaticas neste episodio (no maximo LS_AUTO_MAX - 1)
   int autoOrigN, primN;           // falas da escolha original / da legenda atual
   int manualFase, manualLog;      // LegSyncVisao.manualFase; ultima fase que foi ao log
   char autoNome[64];
@@ -261,7 +263,7 @@ void legsync_primaria_externa(const char *url, const char *idioma, const char *o
     // trocador, o plano continua e so anota a legenda tentada.
     L.audTent = 0;
     L.autoEtapa = 0; L.autoRefTent = 0; L.autoPend = 0; L.manualFase = L.manualLog = 0;
-    L.autoFalha = AUTOSYNC_OK;
+    if (!(L.autoTroca && L.autoVolta)) L.autoFalha = AUTOSYNC_OK;   // na volta fica o porque
     if (L.autoTroca && L.autoVolta) { L.autoFase = 3; L.autoEtapa = 9; L.autoTrocou = 0; L.autoNome[0] = 0; }
     else if (L.autoTroca) {
       L.autoFase = 1; L.autoTrocou = 1; L.autoNome[0] = 0; L.autoTrocasEp++;
@@ -449,7 +451,7 @@ static int iniciarAudio(void) {
 // a escolha original. Com M.
 // Regra (12/10, legenda piscando na C9): a automatica nunca tira da tela a
 // legenda que a pessoa ve so porque nao conseguiu sincronizar. So troca depois
-// de TENTAR e a referencia RECUSAR, uma vez por episodio; a candidata com menos
+// de TENTAR e a referencia RECUSAR, ate LS_AUTO_MAX - 1 vezes por episodio; a candidata com menos
 // da metade das falas da original devolve a original (autoPasso).
 static void autoEncerrar(const char *motivo) {
   L.autoFase = 3; L.autoEtapa = 9;
@@ -482,11 +484,16 @@ static int autoAudio(const char *porque) {
 
 static void autoFalhou(int semReferencia) {
   if (semReferencia) { autoEncerrar("sem referencia para julgar outra"); return; }
-  if (L.autoTrocasEp == 0 && L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
+  printf("[legsync] automatico: referencia recusou a legenda %d (%s, %d falas)\n", L.autoTrocasEp + 1,
+         autosync_motivo(L.autoFalha), L.primN); fflush(stdout);
+  if (L.autoTrocasEp < LS_AUTO_MAX - 1 && L.nAutoTent < LS_AUTO_MAX && L.primIdioma[0]) {
     L.autoPend = 1;
-    printf("[legsync] automatico: referencia recusou; troca uma vez\n"); fflush(stdout);
+    printf("[legsync] automatico: troca %d de %d\n", L.autoTrocasEp + 1, LS_AUTO_MAX - 1); fflush(stdout);
   } else if (!L.audTent && autoAudio("a faixa do video recusou")) return;
-  else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
+  else if (L.autoTrocou && L.nAutoTent > 1) {
+    printf("[legsync] automatico: nenhuma das %d serviu; volta a escolhida\n", L.nAutoTent); fflush(stdout);
+    L.autoPend = 2;
+  } else autoEncerrar(L.autoTrocasEp ? "ja trocou neste episodio" : "sem outra do idioma");
 }
 
 // R4: o motor do plano. Um passo por quadro, com M. Nunca bloqueia.

@@ -429,16 +429,28 @@ static int autoTroca(const char *idioma, const uint64_t *tent, int n, int voltar
   int nv, j, k;
   if (!v) return 0;
   nv = addons_legendas_copiar(v, LEG_MAX, NULL, NULL);
-  for (j = 0; j < nv; j++) {
-    int jaFoi = 0;
-    uint64_t h = legsync_hash_url(v[j].url);
-    if (!v[j].url[0]) continue;
-    if (voltar) { if (n < 1 || h != tent[0]) continue; }
-    else {
-      if (!idioma || !idioma[0] || strcasecmp(idioma, v[j].idioma)) continue;
-      for (k = 0; k < n; k++) if (tent[k] == h) jaFoi = 1;
-      if (jaFoi || hashAvisou(h) || provAvisou(&v[j])) continue;
+  if (voltar) { for (j = 0; j < nv; j++) if (v[j].url[0] && n > 0 && legsync_hash_url(v[j].url) == tent[0]) break; }
+  else {
+    // A mais parecida com o arquivo que toca entre as que faltam (antes: a primeira da lista), sem o mesmo
+    // arquivo vindo por outro addon.
+    static uint64_t ex[LEG_MAX];
+    int i, nex = 0;
+    if (!idioma || !idioma[0]) { free(v); return 0; }
+    for (i = 0; i < nv && i < LEG_MAX; i++) {
+      uint64_t h = legsync_hash_url(v[i].url);
+      int fora = strcasecmp(idioma, v[i].idioma) || hashAvisou(h) || provAvisou(&v[i]);
+      for (k = 0; k < n && !fora; k++) {
+        if (tent[k] == h) fora = 1;
+        else if (v[i].arquivo[0]) for (j = 0; j < nv && !fora; j++)
+          if (legsync_hash_url(v[j].url) == tent[k] && !strcmp(v[j].arquivo, v[i].arquivo)) fora = 1;
+      }
+      if (fora) ex[nex++] = h;
     }
+    j = legauto_escolher(v, nv, idioma, legauto_midia(video_url_atual()), ex, nex, 0);
+    if (j < 0) j = nv;
+  }
+  if (j < nv) {
+    uint64_t h = legsync_hash_url(v[j].url);
     snprintf(nome, tamNome, "%s", v[j].provedor[0] ? v[j].provedor : v[j].rotulo);
     pil.troca = 1;   // a pilula segue em "Sincronizando…" com a nova
     emTroca = 1; faixas_escolher_externa(&v[j]); emTroca = 0;
