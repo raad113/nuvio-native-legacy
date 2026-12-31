@@ -867,7 +867,7 @@ void cleanstream_marcar(long ini, long fim, const char *cat, const char *sev, co
   CleanFala *f = NULL; int nf = 0; char fonte[16] = ""; long dur = 0;
   pthread_mutex_lock(&trava);
   p->g = geracao;
-  int ok = base[0] && tituloAtual[0];
+  int ok = base[0] && tituloAtual[0], semTitulo = base[0] && !tituloAtual[0];
   if (ok) {
     char idc[128]; codificar(idc, sizeof idc, tituloAtual);
     size_t lb = strlen(base);
@@ -880,8 +880,9 @@ void cleanstream_marcar(long ini, long fim, const char *cat, const char *sev, co
   size_t cap = (size_t)nf * 26 + 2048;
   if (ok) p->corpo = malloc(cap);
   if (!ok || !p->corpo || clean_marca_json(p->corpo, cap, ini, fim, cat, sev, canal, com, f, nf, fonte, dur, copia) < 0) {
+    printf("[nuvioclean] mark not sent: %s\n", ok ? "couldn't be written" : semTitulo ? "this title has no IMDb number" : "no server"); fflush(stdout);
     free(f); free(p->corpo); free(p);
-    pthread_mutex_lock(&trava); marcaResultado = -1; pthread_mutex_unlock(&trava);
+    pthread_mutex_lock(&trava); marcaResultado = semTitulo ? -3 : -1; pthread_mutex_unlock(&trava);
     return;
   }
   free(f);

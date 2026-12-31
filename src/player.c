@@ -177,6 +177,7 @@ extern int trakt_scrobble_alvo(int, const TraktScrobbleAlvo *, double, double,
 #include "salto.h"
 #include "seekgesto.h"    // .tpk: seek gesture (owner-tuned values, SEEKG_PADRAO)
 #include "video_seekretry.h"
+#include "js.h"
 #include "cleanstream.h"   // Nuvio Clean Legacy: scene skipping and muting (stage 1)
 #include "iaaula.h"
 #include "iatv.h"          // Nuvio Clean Legacy: the AI on this TV (Android)
@@ -6108,15 +6109,56 @@ static void cleanChaveCopia(char *dst, size_t n, const char *titulo, const char 
   snprintf(dst, n, "%016lx", h);
 }
 
-static void cleanIniciar(const char *imdb, int t, int e) {
-  char chave[96];
-  snprintf(chave, sizeof chave, "%s:%d:%d", imdb ? imdb : "", t, e);
+// O titulo so com o numero do TMDB (o dono, 31/12/2026: "can't share... the Internet is good"): as cenas sao
+// guardadas pelo numero do IMDb, entao sem ele nao ha lista e uma marca nunca saia. O TMDB diz qual e.
+static struct { pthread_mutex_t m; char de[40], tt[24]; int fase; } cleanId = { PTHREAD_MUTEX_INITIALIZER, "", "", 0 };   // 1 = procurando, 2 = chegou, 3 = nao ha
+typedef struct { char de[40]; long tmdb; int serie; } CleanIdPedido;
+static void *cleanIdFio(void *arg) {
+  CleanIdPedido *p = arg;
+  char url[200], tt[24] = "", *corpo = NULL;
+  const char *ch = desc_chave_tmdb_reserva();
+  if (ch && ch[0]) {
+    snprintf(url, sizeof url, "https://api.themoviedb.org/3/%s/%ld/external_ids?api_key=%s", p->serie ? "tv" : "movie", p->tmdb, ch);
+    corpo = rede_baixar(url, 10);
+    if (corpo) { js_texto(corpo, NULL, "imdb_id", tt, sizeof tt); free(corpo); }
+  }
+  if (strncmp(tt, "tt", 2)) tt[0] = 0;
+  printf("[nuvioclean] title with no IMDb number (%s): %s\n", p->de, tt[0] ? tt : corpo ? "TMDB has none" : "TMDB didn't answer"); fflush(stdout);
+  pthread_mutex_lock(&cleanId.m);
+  if (!strcmp(cleanId.de, p->de)) { snprintf(cleanId.tt, sizeof cleanId.tt, "%s", tt); cleanId.fase = tt[0] ? 2 : 3; }
+  pthread_mutex_unlock(&cleanId.m);
+  free(p);
+  return NULL;
+}
+// O id a usar: o do IMDb quando ja se sabe; senao o mesmo, e a procura comeca
+static void cleanIdDe(char *dst, size_t n, const char *imdb, int serie) {
+  const CatItem *c = item();
+  long tmdb = !strncmp(imdb, "tmdb:", 5) ? atol(imdb + 5) : c ? c->tmdb : 0;
+  snprintf(dst, n, "%s", imdb);
+  if (!strncmp(imdb, "tt", 2) || tmdb <= 0) return;
+  pthread_mutex_lock(&cleanId.m);
+  if (!strcmp(cleanId.de, imdb) && cleanId.fase == 2) snprintf(dst, n, "%s", cleanId.tt);
+  else if (strcmp(cleanId.de, imdb) || cleanId.fase != 1) {
+    CleanIdPedido *p = calloc(1, sizeof *p); pthread_t fio;
+    snprintf(cleanId.de, sizeof cleanId.de, "%s", imdb); cleanId.tt[0] = 0; cleanId.fase = 3;
+    if (p) {
+      snprintf(p->de, sizeof p->de, "%s", imdb); p->tmdb = tmdb; p->serie = serie; cleanId.fase = 1;
+      if (pthread_create(&fio, NULL, cleanIdFio, p) == 0) pthread_detach(fio); else { free(p); cleanId.fase = 3; }
+    }
+  }
+  pthread_mutex_unlock(&cleanId.m);
+}
+
+static void cleanIniciar(const char *imdbDado, int t, int e) {
+  char chave[96], imdb[40];
+  cleanIdDe(imdb, sizeof imdb, imdbDado ? imdbDado : "", e > 0);
+  snprintf(chave, sizeof chave, "%s:%d:%d", imdb, t, e);
   if (!strcmp(chave, cleanChave)) return;
   iaParar(); iaChave[0] = 0; iaParadaEngasgo = 0;   // antes do titulo novo: as dicas vao para o titulo certo
   snprintf(cleanChave, sizeof cleanChave, "%s", chave);
   cleanZerar();
   cleanMudosLimpar(); cleanInglesPedido = 0; cleanMudoFilme = -1; cleanCobreFilme = -1;
-  snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb ? imdb : ""); cleanT = t; cleanE = e;
+  snprintf(cleanImdb, sizeof cleanImdb, "%s", imdb); cleanT = t; cleanE = e;
   if (cleanLeitor) legref_cancelar(cleanLeitor);
   cleanLeituraFase = 0; cleanLeituraDesde = SDL_GetTicks(); cleanLegendaChave = -1;
   cleanAlinhadoVisto = cleanNotou = cleanDurEnviada = 0;
@@ -6258,6 +6300,12 @@ static void cleanExtras(char *dst, size_t n, const char *url) {
 }
 
 static void cleanLeituraPasso(double folga, int sensivel) {
+  // O numero do IMDb chegou: a lista e as marcas passam a ser do titulo certo (nao no meio de uma marca)
+  if (cleanChave[0] && cleanImdb[0] && strncmp(cleanImdb, "tt", 2) && !cleanMarcando && !cleanEscolha) {
+    char de[40]; int chegou;
+    pthread_mutex_lock(&cleanId.m); chegou = cleanId.fase == 2 && !strcmp(cleanId.de, cleanImdb); pthread_mutex_unlock(&cleanId.m);
+    if (chegou) { snprintf(de, sizeof de, "%s", cleanImdb); cleanIniciar(de, cleanT, cleanE); }
+  }
   if (!cleanChave[0] || !cleanstream_ligado()) return;
   // A fonte que toca define a copia: na primeira vez e a cada troca de fonte (outra copia do
   // mesmo titulo), esquece as falas, a duracao e o resultado da anterior e le de novo
@@ -6581,7 +6629,8 @@ static void cleanMarcaQuadro(void) {
   else if (r == 1) player_toast(i18n("Enviado ✓ Vale para você agora, e para todos depois de confirmado."), 4500u);
   else if (r == 3) player_toast(i18n("Sem resposta do servidor. A cena ficou guardada nesta TV e será enviada sozinha."), 6000u);
   else if (r == -2) player_toast(i18n("O servidor recusou esta marca (longa demais?)."), 4500u);
-  else if (r < 0) player_toast(i18n("Não foi possível enviar a cena. Confira a internet."), 4500u);
+  else if (r == -3) player_toast(i18n("Este título não tem número do IMDb, então a cena não pode ser enviada."), 6000u);
+  else if (r < 0) player_toast(i18n("Não foi possível enviar a cena. Envie o log para sabermos o motivo."), 6000u);
   if (cleanMarcando) {
     long s = ((long)(posSeg * 1000.0f) - cleanMarcaIni) / 1000; if (s < 0) s = 0;
     char t[64]; snprintf(t, sizeof t, i18n("● Marcando %ld:%02ld"), s / 60, s % 60);

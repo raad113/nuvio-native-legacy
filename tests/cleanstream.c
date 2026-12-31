@@ -536,7 +536,7 @@ static void marca_sem_titulo_valido(void) {
   nPosts = 0; postResposta = "{\"status\":\"approved\"}";
   cleanstream_marcar(120000, 125000, "sex", "low", "both", "Kissing (marked on TV)", "");
   usleep(300000);
-  assert(nPosts == 0 && cleanstream_marca_resultado() == -1);
+  assert(nPosts == 0 && cleanstream_marca_resultado() == -3);
   postResposta = "";
 }
 

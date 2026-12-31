@@ -86,6 +86,7 @@ void cleanstream_marcar(long ini_ms, long fim_ms, const char *categoria, const c
 // Uma vez por resposta: 0 nada ainda, 1 enviada (espera confirmacao), 2 aprovada, -1 falhou (rede),
 // 3 kept on the TV and sent by itself later (cleanmarcas.h),
 // -2 o servidor recusou (4xx: longa demais, marcas demais).
+// -3 the title has no IMDb number, so there is nothing to file the scene under.
 int  cleanstream_marca_resultado(void);
 // --- As cenas da IA desta TV, partilhadas como dicas (POST /api/hints/<id>, source "ai") ---
 typedef struct { long ini, fim; char tipo[12]; float pico; int fotos; } CleanIaDica;
