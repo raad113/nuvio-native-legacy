@@ -21,7 +21,7 @@ out=${TMPDIR:-/tmp}
 cc ${flags[@]+"${flags[@]}"} src/cwordem.c src/cwretido.c tests/cwordem.c -Isrc \
   -o "$out/nuvio-cwordem-tests" -O1 -g -Wall -Wextra
 "$out/nuvio-cwordem-tests"
-cc ${flags[@]+"${flags[@]}"} src/catalogo.c src/progresso.c src/cwordem.c src/cwretido.c tests/cwordem_desc.c \
+cc ${flags[@]+"${flags[@]}"} src/catalogo.c src/progresso.c src/cwordem.c src/cwretido.c tests/cwordem_desc.c tests/cw_faltam.c \
   src/cotacat.c src/js.c src/metaprov.c src/colecoes.c src/redeurl.c src/catordem.c \
   -Isrc -I/opt/homebrew/include -I/opt/homebrew/include/SDL2 \
   -o "$out/nuvio-cwordem-desc-tests" -O1 -g \

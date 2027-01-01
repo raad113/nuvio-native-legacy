@@ -3560,6 +3560,27 @@ static int contaASeguir(CatItem *lista, int n, int max, int comOutraFonte) {
 }
 
 
+// NUVIO CLEAN LEGACY: A DATA DO CARTAO E A DA ULTIMA VEZ QUE A SERIE FOI VISTA (o dono, 31/12/2026: viu
+// The Handmaid's Tale agora, e The Americans estava na frente). Quando duas fontes falam da mesma obra, fica
+// UM item, e ele trazia so a data dele: um pausado antigo (o S2E13 desmarcado em 25/12) valia mais que os
+// episodios vistos hoje. A ordem usa a data mais nova entre todos os itens da obra e o que tocou nesta TV
+// (`regs`, k linhas). Posicao alcancada so por avanco (tocou 0) nao conta, nem data no futuro (relogio errado).
+static long long ultimaVezVista(const CatItem *c, long long ms, const CatItem *a, int nA,
+                                const CatItem *b, int nB, const ProgRegistro *regs, int k) {
+  long long teto = (long long)time(NULL) * 1000LL + 300000LL;
+  char id[24];
+  int i;
+  for (i = 0; i < nA; i++)
+    if (a[i].retomadoMs > ms && a[i].retomadoMs <= teto && mesmaObra(c, &a[i])) ms = a[i].retomadoMs;
+  for (i = 0; b && i < nB; i++)
+    if (b[i].retomadoMs > ms && b[i].retomadoMs <= teto && mesmaObra(c, &b[i])) ms = b[i].retomadoMs;
+  prog_content_id(id, sizeof id, c->imdb, NULL, NULL);
+  for (i = 0; id[0] && i < k; i++)
+    if (regs[i].tocou != 0 && regs[i].lastWatchedMs > ms && regs[i].lastWatchedMs <= teto &&
+        !strcmp(regs[i].contentId, id)) ms = regs[i].lastWatchedMs;
+  return ms;
+}
+
 static int montarContinuar(CatItem *saida, int max) {
   // Discovery also runs for tracker-only users, without Nuvio cloud sync.
   if (contapend_reenviar) contapend_reenviar();
@@ -3771,6 +3792,16 @@ static int montarContinuar(CatItem *saida, int max) {
       int k;
       for (k = 0; k < nAjustados; k++) aj[k] = ajustadosIds[k];
       descCwoDefinir(cwo_ajustados_definir, aj, nAjustados);
+    } }
+
+  { int k = prog_ler(contRegs, PROG_MAX);
+    for (i = 0; i < nJ; i++) {
+      long long ms = ultimaVezVista(juntos[i].item, juntos[i].ms, doTrakt, nT, doSimkl, nS, contRegs, k);
+      if (ms <= juntos[i].ms) continue;
+      if (ms - juntos[i].ms > 3600000LL)
+        printf("[nuvioclean] continue watching: %s was last watched later than its card says (%lld -> %lld)\n",
+               juntos[i].item->imdb, juntos[i].ms, ms);
+      juntos[i].ms = juntos[i].item->retomadoMs = ms;
     } }
 
   // Insercao: estavel, nJ <= 36, e roda uma vez por ciclo de descoberta.
@@ -4022,6 +4053,8 @@ static int montarContinuar(CatItem *saida, int max) {
   }
   for (i = 0; i < nJ; i++) {
     saida[i] = *juntos[i].item;
+    if (i < 5) printf("[nuvioclean] continue watching: place %d %s, last watched %lld\n", i + 1,
+                      saida[i].imdb, juntos[i].ms);
     if (getenv("NUVIO_CW_LOG"))
       printf("[desc] cw[%d] %s T%dE%d %d%% ms=%lld %s\n", i, saida[i].imdb, saida[i].temporada,
              saida[i].episodio, saida[i].progresso, juntos[i].ms,

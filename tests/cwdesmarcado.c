@@ -148,9 +148,9 @@ int sessao_logada(void) { return 0; }
 
 // Trakt: um "a seguir" (tkId) OU um pausado (tkProg > 0), com o instante do
 // ultimo visto (tkMs). Simkl: um "a seguir". Conta: uma semente.
-static const char *tkId, *skId, *ctId;
+static const char *tkId, *tk2Id, *skId, *ctId;
 static int tkProg, ctT, ctE;
-static long long tkMs, skMs, ctMs;
+static long long tkMs, tk2Ms, skMs, ctMs;
 static int simklAtivoTeste, traktAtivoTeste;
 static int regSet(const char *id, const char *a) { return a && !strcmp(id, a); }
 int trakt_ativo(void) { return traktAtivoTeste; }
@@ -174,7 +174,9 @@ static void item(CatItem *s, const char *id, int prog, long long ms) {
 int trakt_continuar(CatItem *s, int m) {
   if (!tkId || m < 1) return 0;
   item(&s[0], tkId, tkProg, tkMs);
-  return 1;
+  if (!tk2Id || m < 2) return 1;
+  item(&s[1], tk2Id, 40, tk2Ms);
+  return 2;
 }
 int simkl_continuar(CatItem *s, int m) {
   if (!skId || m < 1) return 0;
@@ -197,7 +199,8 @@ static void confere(const char *o_que, int ok) {
   printf("  %-72s %s\n", o_que, ok ? "ok" : "FALHOU");
   if (!ok) falhas++;
 }
-static long long relogioProg(void) { return 1000000; }
+static long long relogioP = 1000000;
+static long long relogioProg(void) { return relogioP; }
 
 // Desmarca T2E<de>..T2E<ate> da Silo AGORA (relogio da desmarcacao = relogioNao).
 static void desmarcar(int de, int ate) {
@@ -208,7 +211,7 @@ static void desmarcar(int de, int ate) {
 }
 static void limpar(void) {
   vistonao_esquecer();
-  tkId = skId = ctId = NULL; tkProg = 0;
+  tkId = tk2Id = skId = ctId = NULL; tkProg = 0;
 }
 // Monta a fileira e devolve o 1o item (ou NULL se vazia).
 static CatItem *primeiro(void) {
@@ -293,6 +296,34 @@ int main(void) {
   limpar(); desmarcar(7, 10);
   ctId = SILO; ctT = 2; ctE = 11; ctMs = relogioNao + 3600LL * 1000;
   confere("conta: visto da conta mais novo -> nao ajusta", eh(primeiro(), 2, 11));
+
+  // ---------------- A SERIE VISTA POR ULTIMO NA FRENTE (The Handmaid's Tale / The Americans, 31/12/2026) ----
+#define OUTRA "tt2149175"
+  fonteTeste = 0; traktAtivoTeste = simklAtivoTeste = 1;
+  limpar();
+  tkId = SILO ":2:10"; tkProg = 40; tkMs = agoraMs - 6 * DIA;     // um pausado antigo fica com o cartao
+  tk2Id = OUTRA ":2:7"; tk2Ms = agoraMs - DIA / 4;
+  c = primeiro();
+  confere("ordem: so a data antiga -> a outra serie na frente", c && !strncmp(c->imdb, OUTRA, 9));
+  skId = SILO ":2:11"; skMs = agoraMs - DIA / 24;                 // o Simkl sabe do episodio visto agora
+  c = primeiro();
+  confere("ordem: outra fonte viu esta serie depois -> ela na frente", c && !strncmp(c->imdb, SILO, 10));
+  skMs = agoraMs + 30 * DIA;
+  c = primeiro();
+  confere("ordem: data no futuro nao conta", c && !strncmp(c->imdb, OUTRA, 9));
+  skId = NULL;
+  relogioP = agoraMs - DIA / 24;
+  prog_gravar_local(SILO, 2, 9, 3200, 3300, 0);
+  c = primeiro();
+  confere("ordem: posicao so por avanco nao conta", c && !strncmp(c->imdb, OUTRA, 9));
+  prog_gravar_local(SILO, 2, 9, 3200, 3300, 1);
+  c = primeiro();
+  confere("ordem: episodio terminado nesta TV -> a serie na frente", c && !strncmp(c->imdb, SILO, 10));
+  prog_gravar_local(OUTRA, 2, 7, 5, 3300, 1);
+  relogioP = agoraMs;
+  prog_gravar_local(OUTRA, 2, 7, 1500, 3300, 1);
+  c = primeiro();
+  confere("ordem: a outra vista depois -> ela volta para a frente", c && !strncmp(c->imdb, OUTRA, 9));
 
   printf("%s\n", falhas ? "FALHOU" : "tudo ok");
   return falhas ? 1 : 0;
