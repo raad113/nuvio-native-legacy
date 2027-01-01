@@ -42,6 +42,16 @@
 #define AS_GRUPO_MAX 8.0
 #define AS_MIN_ATIVIDADE .55 /* pico grosso; o score final e AS_MIN_SCORE */
 #define AS_MIN_SCORE .78
+/* NUVIO CLEAN LEGACY: legenda quase toda casada, recusada por 0,007 (o dono, 31/12/2026: The Handmaid's
+ * Tale S2E12, arabe: 388 de 390 falas, erro 286 ms, 3 de 3 segmentos, score 0,768). O score mede tempo de
+ * tela em comum, e cada tradutor deixa a fala na tela mais ou menos tempo. Com um offset unico e prova
+ * fala a fala bem acima dos portoes, basta um score menor com margem clara. Medido com 109 legendas reais
+ * de 7 episodios: nenhum par de episodios diferentes chega aqui. */
+#define AS_FORTE_SCORE .70
+#define AS_FORTE_MARGEM .03
+#define AS_FORTE_COBERTURA .97
+#define AS_FORTE_CASADAS 100
+#define AS_FORTE_ERRO 600
 #define AS_MIN_MARGEM .02
 #define AS_MIN_COBERTURA .84
 #define AS_MIN_COBERTURA_D .90
@@ -825,7 +835,10 @@ AutoSyncResultado autosync_alinhar(const LegendaDocumento *doc,const LegendaDocu
     if(!ok){r.motivo=AUTOSYNC_MEMORY;goto fim;}
     r.confianca=pontuar(&x,&rf,0);bitsLiberar(&x);
   }
-  if(r.confianca<AS_MIN_SCORE){r.motivo=AUTOSYNC_LOW_CONFIDENCE;goto fim;}
+  int forte=!janela&&np==1&&pc[0].t.p==1&&!ambiguo&&r.confianca>=AS_FORTE_SCORE&&
+    r.confianca-r.alternativa>=AS_FORTE_MARGEM&&md.cobertura>=AS_FORTE_COBERTURA&&
+    md.casadas>=AS_FORTE_CASADAS&&md.erro<=AS_FORTE_ERRO&&md.tercos>=nseg;
+  if(r.confianca<AS_MIN_SCORE&&!forte){r.motivo=AUTOSYNC_LOW_CONFIDENCE;goto fim;}
   r.trechos=np;r.escala=pc[0].t.p;
   r.tipo=np>1||r.ancoras?AUTOSYNC_T_TRECHOS:pc[0].t.p!=1?AUTOSYNC_T_ESCALA:AUTOSYNC_T_OFFSET;
   {

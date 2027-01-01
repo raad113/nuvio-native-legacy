@@ -27,6 +27,7 @@
 #include "mediaurl.h"
 #include "horafmt.h"
 #include "player.h"
+#include "legatraso.h"
 #include "legfontes.h"
 #include "memlog.h"
 #include "dvtela.h"
@@ -1409,9 +1410,13 @@ static VideoLegendaEstilo legEstilo = { 120, 0, 0, 3, 1, 0, 0, TXT_FAMILIA_TINOS
 // valer so ate desligar a TV.
 static int legTocado = PLR_LEG_NADA;
 
+// Nuvio Clean Legacy: de quem e o atraso a mao (legatraso.h)
+static int atrasoDe, atrasoGravado, atrasoDono, atrasoAceita;
+
 static int prefsGravar(void);
 static void prefsLer(void) {
   prefsLidas = 1;
+  atrasoDe = 0;
   legEstilo.corBorda = -1;
   FILE *f = fopen(prefsArquivo(), "r");
   char chave[64]; int v, sinalNovo = 0, temAtraso = 0, bordaExplicita = 0, tinosNc = 0;
@@ -1432,6 +1437,7 @@ static void prefsLer(void) {
     else if (!strcmp(chave, "leg_borda")   && v >= 0 && v <= 2)  legEstilo.borda = v;
     else if (!strcmp(chave, "leg_atraso")  && v >= -LEG_ATRASO_MANUAL_MAX && v <= LEG_ATRASO_MANUAL_MAX) { legEstilo.atrasoMs = v; temAtraso = 1; }
     else if (!strcmp(chave, "leg_atraso_sinal") && v == 1) sinalNovo = 1;
+    else if (!strcmp(chave, "leg_atraso_de")) atrasoDe = v;
     else if (!strcmp(chave, "leg_cor_borda") && v >= -1 && v < VIDEO_LEG_NCORES) legEstilo.corBorda = v;
     else if (!strcmp(chave, "leg_cor_borda_explicita") && v == 1) bordaExplicita = 1;
     else if (!strcmp(chave, "leg_opacidade") && v >= 0 && v <= 3) legEstilo.opacidade = v;
@@ -1441,13 +1447,14 @@ static void prefsLer(void) {
     else if (!strcmp(chave, "leg_tinos_nc") && v == 1) tinosNc = 1;
   }
   fclose(f);
+  atrasoGravado = legEstilo.atrasoMs;
   // Older players wrote default Black even when no border colour was chosen.
   if (!bordaExplicita && legEstilo.corBorda == 0 && !(legTocado & PLR_LEG_COR_BORDA))
     legEstilo.corBorda = -1;
   // One-time migration: leg_atraso saved before the sign fix (positive =
   // later) was tuned under the inverted sign. Negate once; the marker written
   // by prefsGravar keeps this from running again.
-  if (!sinalNovo && temAtraso) { legEstilo.atrasoMs = -legEstilo.atrasoMs; prefsGravar(); }
+  if (!sinalNovo && temAtraso) { atrasoGravado = legEstilo.atrasoMs = -legEstilo.atrasoMs; prefsGravar(); }
   // Nuvio Clean Legacy: Tinos uma vez em cada TV; depois a escolha da pessoa fica (a marca abaixo).
   if (!tinosNc) { legEstilo.familia = TXT_FAMILIA_TINOS; prefsGravar(); }
 }
@@ -1466,6 +1473,11 @@ static int prefsGravar(void) {
   fprintf(f, "leg_borda %d\n",   legEstilo.borda);
   fprintf(f, "leg_atraso %d\n",  legEstilo.atrasoMs);
   fprintf(f, "leg_atraso_sinal 1\n");
+  if (legEstilo.atrasoMs != atrasoGravado) {
+    atrasoDe = aberto && atrasoDono ? atrasoDono : LEGATRASO_AJUSTES;
+    atrasoGravado = legEstilo.atrasoMs;
+  }
+  fprintf(f, "leg_atraso_de %d\n", atrasoDe);
   fprintf(f, "leg_opacidade %d\n", legEstilo.opacidade);
   fprintf(f, "leg_familia %d\n", legEstilo.familia);
   fprintf(f, "leg_tinos_nc 1\n");
@@ -1486,6 +1498,25 @@ void player_leg_estilo_carregar(void) { if (!prefsLidas) prefsLer(); }
 void player_leg_estilo_mudou(void) {
   video_legenda_estilo(&legEstilo);
   if (prefsGravar()) sync_proteger_ajustes_locais();
+}
+// Por quadro, com o video andando: o episodio aqui ja e o definitivo.
+static void atrasoPasso(void) {
+  const CatItem *c = item();
+  int dono = c && c->imdb[0] ? legatraso_dono(c->imdb, epT, epE) : 0;
+  int aceita = legsync_visao(0).fase == LEGSYNC_ACEITA, ms = legEstilo.atrasoMs, novo = ms;
+  const char *porque = "the subtitle was synced";
+  if (dono && dono != atrasoDono) {
+    atrasoDono = dono; atrasoAceita = 0;
+    novo = legatraso_ao_abrir(ms, atrasoDe, dono);
+    porque = "it was set for another video";
+  }
+  if (aceita && !atrasoAceita && novo) novo = legatraso_ao_sincronizar(novo, atrasoDe);
+  atrasoAceita = aceita;
+  if (novo == ms) return;
+  printf("[nuvioclean] this copy's timing: the delay set by hand (%d ms) was taken off: %s\n", ms, porque);
+  fflush(stdout);
+  legEstilo.atrasoMs = novo;
+  player_leg_estilo_mudou();
 }
 const VideoLegendaEstilo *player_leg_estilo_padrao(void) {
   static const VideoLegendaEstilo padrao = {120, 0, 0, 3, 1, 0, 0, TXT_FAMILIA_INTER, 0, 0};
@@ -4845,6 +4876,7 @@ void player_atualizar(float dt, Uint32 agora) {
       legsync_audio_habilitar(ajustes_legenda_sync_audio());
       legsync_passo(xtream_url_limitada(video_url_atual()) ? "" : video_url_atual(), posSeg, bf > 0.5 ? bf - (double)posSeg : -1.0,
                     scrubbing || video_bufferando_ms() > 0, agora);
+      atrasoPasso();
       cleanLeituraPasso(bf > 0.5 ? bf - (double)posSeg : -1.0, scrubbing || video_bufferando_ms() > 0); }
     if (d > 1.0) {
       duracaoSeg = (float)d; duracaoReal = 1;
