@@ -940,6 +940,30 @@ static void irParaTemporada(int c, int moverFoco) {
   if (moverFoco && epVisiveis() > 0) { foco.fileira = SEC_EPISODIOS; foco.coluna = 0; }
 }
 
+// NUVIO CLEAN LEGACY: A TEMPORADA ESCOLHIDA E UM NUMERO, NAO UMA POSICAO (o dono, 01/01/2027: depois do S2E13
+// tocou o S3E13). `temporada` e a posicao na lista de temporadas; quando a lista mudava com a pagina aberta
+// (outra fonte publicou os episodios) a mesma posicao virava outra temporada e o foco ficava na mesma coluna.
+// Chamada antes de cada evento e de cada quadro: lista igual = anota o numero; lista outra = volta para ele.
+static int tempNumero = -1, tempListaN, tempLista[CAT_TEMP_MAX];
+static void temporadaFixar(void) {
+  const CatItem *ci = cat_item(idx);
+  int k, nt = ci ? ci->nTemporadas : 0;
+  if (nt < 1) return;   // lista vazia e transitoria
+  if (nt > CAT_TEMP_MAX) nt = CAT_TEMP_MAX;
+  if (tempNumero >= 0 && (nt != tempListaN || memcmp(tempLista, ci->temporadas, sizeof(int) * (size_t)nt)) &&
+      temporadaEm(temporada) != tempNumero) {
+    for (k = 0; k < nt; k++) if (ci->temporadas[k] == tempNumero) break;
+    if (k < nt) {
+      printf("[nuvioclean] show page: the season list changed, staying on season %d\n", tempNumero); fflush(stdout);
+      temporada = k;
+      foco.colunaLembrada[SEC_TEMPORADAS] = colTemp(k);
+      if (foco.fileira == SEC_TEMPORADAS && nivel > 0 && foco.coluna > 0) foco.coluna = colTemp(k);
+    }
+  }
+  tempNumero = temporadaEm(temporada);
+  tempListaN = nt; memcpy(tempLista, ci->temporadas, sizeof(int) * (size_t)nt);
+}
+
 // OK NUMA COLUNA DO GRAFICO "Seu progresso": a pagina passa para aquela
 // temporada e o foco sobe para a fileira de episodios, no primeiro episodio
 // que voce ainda nao viu (o primeiro de todos se ja viu a temporada inteira).
@@ -1705,6 +1729,7 @@ static void abrirInterno(const HomeItem *it) {
   // titulo — sem depender do /shows/<id>/progress/watched, que ainda nao
   // respondeu neste instante.
   temporada = 0;
+  tempNumero = -1;
   epAncora = 0;
   epEscolhido = 0;
   comentEp = 0;  // Every title opens on show comments, never a previous episode.
@@ -2136,6 +2161,8 @@ int detail_ep_foco(int *temp, int *epis) {
   if (!aberto) return 0;
   return episodioAlvo(temp, epis, NULL);
 }
+
+int detail_ep_no_cartao(void) { return aberto && nivel > 0 && foco.fileira == SEC_EPISODIOS; }
 
 int detail_assentado(void) {
   return aberto && !saindo && t > 0.985f && nivel == 0;
@@ -3899,6 +3926,7 @@ static void detail_atualizar_(float dt, Uint32 agora) {
         desc_episodios(idx, ci ? ci->temporada : 0);
       }
     } }
+  temporadaFixar();
   sincronizarEpisodioPadrao();
   sincronizarColunas();
   // Solta o pedido de episodios que ficou guardado por ter chegado com outro
@@ -8425,7 +8453,7 @@ int detail_sob_menu_ativo(void) { return sobMenu; }
 
 // ESCALA DE TEXTO E COMPONENTES (escala.h): as entradas publicas ligam a camada
 // de texto; o corpo mede NV_TELA_W/H na tela virtual dela.
-void detail_evento(const SDL_Event *e) { TXT_INI(); detail_evento_(e); TXT_FIM(); }
+void detail_evento(const SDL_Event *e) { if (aberto) temporadaFixar(); TXT_INI(); detail_evento_(e); TXT_FIM(); }
 void detail_atualizar(float dt, Uint32 agora) { TXT_INI(); detail_atualizar_(dt, agora); TXT_FIM(); }
 void detail_desenhar(Uint32 agora) {
   int clip = gfx_cortar_invisiveis;

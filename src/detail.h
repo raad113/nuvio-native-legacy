@@ -54,6 +54,7 @@ int  detail_indice(void);
 int  detail_arte_titulo(const CatItem *titulo, char *saida, size_t tam, int *poster);
 // Temporada e episodio em foco (1 = ha episodio; 0 = titulo sem episodios).
 int  detail_ep_foco(int *temporada, int *episodio);
+int  detail_ep_no_cartao(void);   // 1: o foco esta num cartao de episodio (o OK toca ele)
 int  detail_pediu_reproduzir(void);   // consome o pedido
 void detail_pedir_reproduzir(void);   // arma o pedido (OK no card de retomada)
 

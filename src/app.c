@@ -2456,6 +2456,7 @@ static void abrirProximoEpisodio(int t, int e, int apontar) {
   }
   player_abrir(cat_indice_vivo(titulo, imdb), NULL);
   player_definir_episodio(t, e);
+  printf("[nuvioclean] play S%dE%d, chosen by %s\n", t, e, apontar ? "the next-episode card" : "the player's buttons"); fflush(stdout);
   // Abrir/fechar nao seguram a trava de identidade. Conferir outra vez antes
   // de publicar a lista e seu orcamento como uma unica transferencia curta.
   if (!nv_perfil_sessao_travar(sessaoPerfil)) {
@@ -5940,6 +5941,7 @@ void app_atualizar(float dt, Uint32 agora) {
         preparoEspera = 1; preparoLembradaPlay = lembradaPreparo;
       }
       diagnostico_cancelar_vazao();
+      const char *tocarDe = detail_ep_no_cartao() ? "the episode card in focus" : "the Play button of the show page";
       player_abrir(detail_indice(), NULL);
       episodioDoDetalhe();
       // CW direto (issue #93): o episodio que o card anunciava vale sobre o
@@ -5948,7 +5950,11 @@ void app_atualizar(float dt, Uint32 agora) {
       if (cwTocarT >= 0 && cwTocarE > 0) {
         player_definir_episodio(cwTocarT, cwTocarE);
         cwTocarT = cwTocarE = 0;
+        tocarDe = "the card on Home";
       }
+      // NUVIO CLEAN LEGACY: no registro, quem escolheu o episodio (o S3E13 tocado depois do S2E13, 01/01/2027)
+      { int tl = 0, el = 0; player_episodio_atual(&tl, &el);
+        if (el > 0) { printf("[nuvioclean] play S%dE%d, chosen by %s\n", tl, el, tocarDe); fflush(stdout); } }
       if (doInicio) player_do_inicio();
       // O episodio so fica definitivo DEPOIS de abrir o player. Refaça sempre
       // o pedido de legenda nesse ponto; a busca de prefetch pode ter comecado
@@ -6750,6 +6756,7 @@ void app_atualizar(float dt, Uint32 agora) {
       diagnostico_cancelar_vazao();
       player_encerrar(); player_abrir(cat_indice_vivo(titulo, imdb),NULL);
       player_definir_episodio(t,e);
+      printf("[nuvioclean] play S%dE%d, chosen by the player's episode list\n", t, e); fflush(stdout);
       buscaNextAlvo[0] = 0;   // episodio escolhido na lista: a memoria do titulo, nao o Next
       marco("buscando fontes"); buscarParaPlayer();
       // "Reusar o ultimo link": o episodio ja tocou com um link que vale? Abre

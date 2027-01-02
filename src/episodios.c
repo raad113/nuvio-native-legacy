@@ -98,6 +98,7 @@ static int localizarAtual;
 // Guardando o NUMERO do episodio o foco sobrevive ao desaparecimento da lista:
 // quando ela volta, a linha e reencontrada.
 static int alvoE;
+static int tempNum;   // a temporada escolhida, pelo NUMERO: a posicao muda quando a lista muda (01/01/2027)
 // A ROLAGEM DO PRIMEIRO QUADRO E A FINAL, sem mola — a outra metade do #102.
 // A folha nascia com scroll=0 e a mola levava ate o episodio atual: para quem
 // olha, ela "carrega no E1 e depois salta". Abrir ja no lugar nao e animacao
@@ -331,6 +332,14 @@ static int numTemporada(int i) {
   const CatItem *c = cat_item(titulo);
   return c && c->nTemporadas > 0 ? c->temporadas[i] : atualT;
 }
+// A lista de temporadas pode mudar com a folha aberta: a posicao volta para a temporada escolhida.
+static void temporadaFixar(void) {
+  const CatItem *c = cat_item(titulo);
+  if (!c || c->nTemporadas < 1) return;
+  for (int i = 0; i < c->nTemporadas; i++) if (c->temporadas[i] == tempNum) { temporada = i; return; }
+  if (temporada >= c->nTemporadas) temporada = 0;
+  tempNum = c->temporadas[temporada];
+}
 static const CatEp *epLinha(int linha) {
   int n = cat_n_episodios(titulo);
   for (int i = 0, j = 0; i < n; i++) {
@@ -462,7 +471,7 @@ void episodios_abrir(int idx, int t, int e) {
   temporada = foco = 0; grupo = 1; pedidoE = 0; scroll = 0;
   focoLinIdx = focoLinAntIdx = -1; focoLin = focoLinAnt = 0.0f; segFoc = 0.0f;
   vmAberto = 0; vmSegurando = 0; vmConsumir = 0;
-  localizarAtual = 1; alvoE = e; semMolaScroll = 1;
+  localizarAtual = 1; alvoE = e; tempNum = t; semMolaScroll = 1;
   for (int i = 0; i < nTemporadas(); i++) if (numTemporada(i) == t) temporada = i;
   for (int i = 0; i < nLinhas(); i++) if (epLinha(i)->episodio == e) foco = i;
   desc_episodios(titulo, t);
@@ -841,6 +850,7 @@ void episodios_evento(const SDL_Event *ev) {
   if (k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_DELETE || k == SDLK_AC_BACK) {
     aberto = 0; return;
   }
+  temporadaFixar();
   int nt = nTemporadas(), n = nLinhas();
   if (k == SDLK_UP) { if (grupo == 1 && foco > 0) foco--; else grupo--; }
   if (k == SDLK_DOWN) { if (grupo < 1) grupo++; else if (foco < n - 1) foco++; }
@@ -858,6 +868,7 @@ void episodios_evento(const SDL_Event *ev) {
       // nova (o sincronizador em episodios_atualizar o escreve no proximo
       // quadro, quando a lista ja e a dela).
       localizarAtual = 0; semMolaScroll = 1;
+      { const CatEp *l = epLinha(0); alvoE = l ? l->episodio : 1; tempNum = numTemporada(temporada); }   // nunca o numero antigo na temporada nova
       desc_episodios(titulo, numTemporada(temporada));
     }
   }
@@ -883,6 +894,7 @@ void episodios_atualizar(float dt) {
   if (!vmSo) menuAtualizar(dt);   // o menu sobre a pagina anda em episodios_menu_atualizar
   if(!aberto && anim<.005f) return;
   revalidar();
+  temporadaFixar();
   desc_episodios_pendente();
   int n = nLinhas();
   // A LISTA SUMIU: NAO E "VOLTE PARA O COMECO", E "ESPERE" — issue #102.
@@ -940,6 +952,7 @@ static void ponteiroEpTemporada(int i, int b) {
   toquerol_limpar(&toqueEp);
 #endif
   localizarAtual = 0; semMolaScroll = 1;
+  { const CatEp *l = epLinha(0); alvoE = l ? l->episodio : 1; tempNum = numTemporada(temporada); }   // nunca o numero antigo na temporada nova
   desc_episodios(titulo, numTemporada(temporada));
 }
 
